@@ -40,10 +40,10 @@ public class SecurityConfig {
     static final String PROMETHEUS_PATH = "/actuator/prometheus";
     // 등록 API 는 정확히 이 경로 하나지만 끝 슬래시·하위 경로까지 등록 영역으로 묶는다. 차량 경로 패턴이 register 를
     // vehicleId 로 읽으면 잘못 쓴 등록 URL 에 차량 토큰용 UNAUTHORIZED 가 나가, 차량이 이를 재등록 신호로 받아 반복한다
-    static final String REGISTER_PATHS = "/api/v1/vehicles/register/**";
-    static final String VEHICLE_PATHS = "/api/v1/vehicles/**";
-    static final String ADMIN_PATHS = "/api/v1/admin/**";
-    static final String DASHBOARD_PATHS = "/api/v1/dashboard/**";
+    public static final String REGISTER_PATHS = "/api/v1/vehicles/register/**";
+    public static final String VEHICLE_PATHS = "/api/v1/vehicles/**";
+    public static final String ADMIN_PATHS = "/api/v1/admin/**";
+    public static final String DASHBOARD_PATHS = "/api/v1/dashboard/**";
     static final String[] API_DOCS_PATHS = {"/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"};
 
     // 차량 토큰 필터가 토큰 차량과 비교할 vehicleId 를 경로에서 꺼낼 수 있도록 변수로 둔다
