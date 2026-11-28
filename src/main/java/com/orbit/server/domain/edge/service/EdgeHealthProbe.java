@@ -5,8 +5,8 @@ import com.orbit.server.domain.edge.domain.Edge;
 /**
  * Edge 가 지금 파일을 배포할 수 있는 상태인지 한 번 확인한다.
  *
- * <p>Edge 는 외부 시스템(nginx)이고 확인 방식(HTTP {@code /healthz})은 연동 구현의 일이므로 인터페이스로 두고, 구현은 global/external 에
- * 둔다.
+ * <p>Edge 는 외부 시스템(nginx)이고 확인 방식(HTTP {@code /healthz})은 연동 구현의 일이므로 인터페이스로 두고, 구현은 이 컨텍스트의
+ * infra 에 둔다.
  */
 public interface EdgeHealthProbe {
 

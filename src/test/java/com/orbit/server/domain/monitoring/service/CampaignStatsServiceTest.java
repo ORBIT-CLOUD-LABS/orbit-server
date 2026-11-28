@@ -7,8 +7,8 @@ import static org.assertj.core.api.Assertions.entry;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
-import com.orbit.server.domain.monitoring.domain.UpdateFailureReason;
 import com.orbit.server.domain.monitoring.service.result.CampaignStats;
+import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -56,7 +56,7 @@ class CampaignStatsServiceTest {
         assertThat(stats.succeeded()).isZero();
         assertThat(stats.failed()).isZero();
         assertThat(stats.inProgress()).isZero();
-        assertThat(stats.failureReasons()).hasSize(UpdateFailureReason.values().length);
+        assertThat(stats.failureReasons()).hasSize(FailureReason.values().length);
     }
 
     @Test
@@ -80,9 +80,9 @@ class CampaignStatsServiceTest {
         assertThat(stats.targetVehicles()).isEqualTo(7);
         assertThat(stats.failureReasons())
                 .contains(
-                        entry(UpdateFailureReason.DOWNLOAD_FAILED, 1L),
-                        entry(UpdateFailureReason.INSTALL_FAILED, 2L),
-                        entry(UpdateFailureReason.HASH_MISMATCH, 0L));
+                        entry(FailureReason.DOWNLOAD_FAILED, 1L),
+                        entry(FailureReason.INSTALL_FAILED, 2L),
+                        entry(FailureReason.HASH_MISMATCH, 0L));
     }
 
     @Test

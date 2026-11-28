@@ -1,7 +1,7 @@
 package com.orbit.server.domain.monitoring.service;
 
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
-import com.orbit.server.domain.campaign.service.CampaignQueryService;
+import com.orbit.server.domain.campaign.service.CampaignTargetingService;
 import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
 import com.orbit.server.domain.monitoring.repository.CampaignProgressRepository;
 import com.orbit.server.domain.monitoring.service.count.CampaignResultCounts;
@@ -17,14 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
  * 캠페인 진행 현황을 조회한다.
  *
  * <p>결과 집계와 결과를 보고하지 않은 차량은 테이블에서 바로 읽고, 그 차량이 대상인지는 다른 컨텍스트인 캠페인에
- * {@link CampaignQueryService} 로 묻는다. 버전 범위를 숫자 자리로 비교하는 규칙을 캠페인 도메인 한 곳에만 두기 위해서다.
+ * {@link CampaignTargetingService} 로 묻는다. 버전 범위를 숫자 자리로 비교하는 규칙을 캠페인 도메인 한 곳에만 두기 위해서다.
  */
 @Service
 @RequiredArgsConstructor
 public class CampaignStatsService {
 
     private final CampaignDetailService campaignDetailService;
-    private final CampaignQueryService campaignQueryService;
+    private final CampaignTargetingService campaignTargetingService;
     private final CampaignProgressRepository campaignProgressRepository;
 
     /**
@@ -44,7 +44,7 @@ public class CampaignStatsService {
                 campaignProgressRepository.findUnreportedVehicles(campaignId, model).stream()
                         .map(CampaignStatsService::toCriteria)
                         .toList();
-        long inProgress = campaignQueryService.countPendingTargets(campaignId, unreported);
+        long inProgress = campaignTargetingService.countPendingTargets(campaignId, unreported);
         return CampaignStats.of(campaignId, results, inProgress);
     }
 

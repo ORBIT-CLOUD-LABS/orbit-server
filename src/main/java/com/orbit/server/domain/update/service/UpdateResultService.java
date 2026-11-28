@@ -1,6 +1,6 @@
 package com.orbit.server.domain.update.service;
 
-import com.orbit.server.domain.campaign.service.CampaignQueryService;
+import com.orbit.server.domain.campaign.service.CampaignTargetingService;
 import com.orbit.server.domain.update.domain.UpdateOutcome;
 import com.orbit.server.domain.update.repository.UpdateResultRepository;
 import com.orbit.server.domain.update.repository.VehicleEventRepository;
@@ -15,14 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 차량이 체크인으로 보고한 업데이트 결과를 기록한다. 같은 결과가 다시 와도 결과는 같다. (UPDATE-REQ-001 / UPDATE-POL-001)
  *
- * <p>다른 컨텍스트인 캠페인은 {@link CampaignQueryService} 로만 확인한다.
+ * <p>다른 컨텍스트인 캠페인은 {@link CampaignTargetingService} 로만 확인한다.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class UpdateResultService {
 
-    private final CampaignQueryService campaignQueryService;
+    private final CampaignTargetingService campaignTargetingService;
     private final UpdateResultRepository updateResultRepository;
     private final VehicleEventRepository vehicleEventRepository;
 
@@ -62,7 +62,7 @@ public class UpdateResultService {
     }
 
     private boolean campaignExists(Long vehicleId, ReportUpdateResultCommand report) {
-        if (campaignQueryService.exists(report.campaignId())) {
+        if (campaignTargetingService.exists(report.campaignId())) {
             return true;
         }
         log.warn(

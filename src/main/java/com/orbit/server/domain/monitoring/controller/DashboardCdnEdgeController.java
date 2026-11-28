@@ -2,8 +2,8 @@ package com.orbit.server.domain.monitoring.controller;
 
 import com.orbit.server.domain.monitoring.dto.response.CdnEdgesResponse;
 import com.orbit.server.domain.monitoring.service.CdnEdgeStatusService;
-import com.orbit.server.global.common.ApiResponse;
-import com.orbit.server.global.config.ApiTags;
+import com.orbit.server.global.openapi.ApiTags;
+import com.orbit.server.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

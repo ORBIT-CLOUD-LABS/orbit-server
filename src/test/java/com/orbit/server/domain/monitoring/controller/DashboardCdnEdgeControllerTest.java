@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.orbit.server.domain.monitoring.service.CdnEdgeStatusService;
 import com.orbit.server.domain.monitoring.service.count.EdgeDownloadCount;
 import com.orbit.server.domain.monitoring.service.result.CdnEdgeStatus;
-import com.orbit.server.global.common.SuccessCode;
 import com.orbit.server.global.error.GlobalExceptionHandler;
+import com.orbit.server.global.response.SuccessCode;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

@@ -81,7 +81,7 @@ orbit 저장소의 GitHub Actions 설정이다.
 ## 코드 규칙 테스트
 
 `src/test/java/CodingRulesTest.java` 는 바이트코드로 판단할 수 있는 코드 작성 규칙을 ArchUnit 으로 검사한다. `./gradlew build` 에 테스트로 포함된다.
-ArchUnit 의존성은 [package-structure.md](package-structure.md) 의 스니펫으로 추가한다. 컴파일된 main 클래스만 읽는다.
+ArchUnit 의존성(`com.tngtech.archunit:archunit-junit5`)은 `build.gradle` 의 `testImplementation` 으로 둔다. 컴파일된 main 클래스만 읽는다.
 
 | 규칙 | 근거 문서 |
 | --- | --- |
@@ -97,8 +97,7 @@ ArchUnit 의존성은 [package-structure.md](package-structure.md) 의 스니펫
 ### 기준선
 
 모든 규칙은 `FreezingArchRule` 로 감싸 있다. 이미 있는 위반은 기준선(`src/test/resources/archunit_store`)에 기록해 두고 **새 위반만** 실패시킨다.
-다른 ArchUnit 테스트는 다르다. `LayerArchitectureTest` 의 순환 규칙은 기준선 대신 코드의 허용 목록(`ignoreDependency`)을 쓰고,
-orbit 의 `ContextBoundaryTest` 는 컨텍스트 간 내부 참조 금지 규칙만 기준선에 둔다. `global/external` 포트 규칙은 위반하면 바로 실패한다.
+Spring 프리셋의 `SpringCodingRulesTest` 도 같은 방식이다.
 위반을 고치면 기준선에서 줄어든다. 기준선은 커밋해서 팀이 같은 기준으로 검사한다.
 
 처음 도입할 때 기준선을 만드는 절차:
@@ -109,6 +108,9 @@ orbit 의 `ContextBoundaryTest` 는 컨텍스트 간 내부 참조 금지 규칙
 
 - `allowStoreCreation` 은 평소에 `false` 로 둔다. 기준선 파일이 없을 때 새로 만들면 모든 위반이 조용히 통과하기 때문이다. `false` 이면 기준선이 없을 때 테스트가 실패한다.
 - 기준선(`archunit_store`)을 손으로 고치거나 지우지 않는다. 테스트가 실패해서 기준선을 지우거나 줄이고 싶어질 때는 위반 코드를 고친다.
+  예외는 위반 수가 그대로인 두 경우뿐이다.
+  - 클래스를 옮기거나 이름을 바꿔 기준선에 적힌 경로만 바뀌면, 그 항목을 새 경로로 고친다. 기준선은 전체 경로로 기록돼 있어 그대로 두면 같은 위반이 새 위반으로 실패한다.
+  - 규칙을 지우면 그 규칙의 기준선 파일과 `stored.rules` 의 줄을 함께 지운다.
 - `allowStoreCreation=false` 는 기준선 파일이 통째로 없을 때만 막는다. 기준선이 이미 있을 때 **규칙을 새로 추가하거나 규칙 설명(`.because(...)` 문구 포함)을 바꾸면**
   ArchUnit 이 새 규칙으로 보고 그 시점의 위반을 모두 `archunit_store` 에 기록한다. 그래서 PR 에서는 `archunit_store` 의 diff 를 반드시 함께 리뷰한다.
   규칙을 추가하거나 설명을 바꾼 PR 에서 기준선이 늘었다면 의도한 것인지 확인한다.

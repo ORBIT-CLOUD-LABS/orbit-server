@@ -1,7 +1,7 @@
 package com.orbit.server.domain.edge.domain;
 
-import com.orbit.server.global.common.Preconditions;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.error.Preconditions;
 import java.net.URI;
 import java.util.Locale;
 import java.util.Set;

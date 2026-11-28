@@ -6,7 +6,7 @@ import java.time.Instant;
 /**
  * 차량이 업데이트 파일을 CDN Edge 에서 받을 다운로드 URL 을 만든다.
  *
- * <p>CDN 은 외부 시스템이고 Edge 와 함께 쓰는 비밀 값으로 이 URL 에 서명을 붙이므로 인터페이스로 둔다. 구현은 global/external 에 둔다.
+ * <p>CDN 은 외부 시스템이고 Edge 와 함께 쓰는 비밀 값으로 이 URL 에 서명을 붙이므로 인터페이스로 둔다. 구현은 이 컨텍스트의 infra 에 둔다.
  */
 public interface DownloadUrlIssuer {
 
