@@ -2,7 +2,7 @@ package com.orbit.server.domain.artifact.service.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.orbit.server.domain.artifact.service.FirmwarePublicKeys;
+import com.orbit.server.domain.artifact.service.signature.FirmwarePublicKeys;
 import java.util.Base64;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

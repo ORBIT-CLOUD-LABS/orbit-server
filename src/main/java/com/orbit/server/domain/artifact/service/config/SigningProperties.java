@@ -1,6 +1,6 @@
 package com.orbit.server.domain.artifact.service.config;
 
-import com.orbit.server.domain.artifact.service.FirmwarePublicKeys;
+import com.orbit.server.domain.artifact.service.signature.FirmwarePublicKeys;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

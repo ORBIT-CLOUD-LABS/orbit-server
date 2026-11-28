@@ -1,4 +1,4 @@
-package com.orbit.server.domain.artifact.service;
+package com.orbit.server.domain.artifact.service.signature;
 
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;

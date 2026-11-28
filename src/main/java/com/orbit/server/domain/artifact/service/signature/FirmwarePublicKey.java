@@ -1,4 +1,4 @@
-package com.orbit.server.domain.artifact.service;
+package com.orbit.server.domain.artifact.service.signature;
 
 import com.orbit.server.global.error.InvalidValueException;
 import java.security.GeneralSecurityException;
