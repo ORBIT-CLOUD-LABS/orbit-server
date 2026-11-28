@@ -1,4 +1,4 @@
-package com.orbit.server.global.config;
+package com.orbit.server.global.openapi;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;

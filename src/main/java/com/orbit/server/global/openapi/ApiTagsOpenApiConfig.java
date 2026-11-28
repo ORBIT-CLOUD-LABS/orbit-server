@@ -1,4 +1,4 @@
-package com.orbit.server.global.config;
+package com.orbit.server.global.openapi;
 
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;

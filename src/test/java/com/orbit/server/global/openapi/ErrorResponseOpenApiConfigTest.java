@@ -1,9 +1,10 @@
-package com.orbit.server.global.error;
+package com.orbit.server.global.openapi;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.orbit.server.TestcontainersConfiguration;
+import com.orbit.server.global.error.CommonErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

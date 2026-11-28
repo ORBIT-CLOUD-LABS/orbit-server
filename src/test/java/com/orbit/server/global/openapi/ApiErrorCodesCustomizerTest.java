@@ -1,8 +1,10 @@
-package com.orbit.server.global.error;
+package com.orbit.server.global.openapi;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.orbit.server.global.error.ErrorCode;
+import com.orbit.server.global.error.InvalidValueException;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import java.util.Set;

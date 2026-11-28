@@ -1,4 +1,4 @@
-package com.orbit.server.global.config;
+package com.orbit.server.global.openapi;
 
 import io.swagger.v3.oas.models.tags.Tag;
 import java.util.List;

@@ -1,8 +1,9 @@
-package com.orbit.server.global.security;
+package com.orbit.server.global.openapi;
 
 import com.orbit.server.global.error.CommonErrorCode;
-import com.orbit.server.global.error.ErrorApiResponses;
 import com.orbit.server.global.error.ErrorCode;
+import com.orbit.server.global.security.AuthErrorCode;
+import com.orbit.server.global.security.SecurityConfig;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;

@@ -1,5 +1,6 @@
-package com.orbit.server.global.error;
+package com.orbit.server.global.openapi;
 
+import com.orbit.server.global.error.ErrorCode;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Repeatable;
