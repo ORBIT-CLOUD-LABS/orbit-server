@@ -25,7 +25,7 @@ orbit 은 `@WebMvcTest`·`MockMvcTester`·`@DataJpaTest` 를 쓰지 않는다. �
 - Testcontainers 컨테이너는 `@ServiceConnection` 을 붙인 `@TestConfiguration` 빈으로 두고 테스트에서 `@Import` 한다.
   같은 설정의 테스트끼리 컨텍스트 캐시를 함께 써서 컨테이너를 한 번만 띄운다.
 - 테스트마다 `@MockitoBean` 조합이나 설정이 다르면 컨텍스트를 새로 띄운다. 공통 조합은 기반 클래스나 설정으로 모은다.
-- 기존 위반은 ArchUnit 기준선(`src/test/resources/archunit_store`)에 두고 새 위반만 막는다. 기준선을 손으로 고치거나 지우지 않는다.
+- 기존 위반은 ArchUnit 기준선(`src/test/resources/archunit_store`)에 두고 새 위반만 막는다. 기준선을 손으로 고치거나 지우지 않는다. (경로만 바뀐 경우 등 예외 → [../java/lint-and-ci.md](../java/lint-and-ci.md) 의 기준선)
 
 ## Spring 코드 규칙 테스트
 

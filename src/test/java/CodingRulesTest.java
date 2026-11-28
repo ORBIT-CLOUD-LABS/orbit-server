@@ -25,7 +25,7 @@ import java.util.Set;
  * <p>루트 패키지를 몰라도 되도록 기본 패키지에 두고, 테스트 클래스와 jar·jrt 를 뺀 프로젝트의 main 클래스만 읽는다.
  *
  * <p>모든 규칙은 {@link FreezingArchRule} 로 감싸서, 도입 시점에 이미 있던 위반은 기준선(src/test/resources/archunit_store)에
- * 두고 새 위반만 실패시킨다. 기준선은 손으로 고치거나 지우지 않는다. 위반을 고치면 기준선에서 줄어든다.
+ * 두고 새 위반만 실패시킨다. 기준선은 손으로 고치거나 지우지 않는다(경로만 바뀐 경우 등 예외는 아래 문서). 위반을 고치면 기준선에서 줄어든다.
  * 절차는 docs/java/lint-and-ci.md 의 "코드 규칙 테스트" 를 따른다.
  */
 @AnalyzeClasses(importOptions = {ImportOption.DoNotIncludeTests.class, ImportOption.DoNotIncludeArchives.class})
