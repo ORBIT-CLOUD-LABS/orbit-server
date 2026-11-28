@@ -22,7 +22,7 @@ import java.util.Set;
 /**
  * 바이트코드로 판단할 수 있는 Java 코드 작성 규칙을 검사한다. 근거는 docs/java/ 의 각 문서다.
  *
- * <p>PackageSizeTest 와 같이 기본 패키지에 두고, 테스트 클래스와 jar·jrt 를 뺀 프로젝트의 main 클래스만 읽는다.
+ * <p>루트 패키지를 몰라도 되도록 기본 패키지에 두고, 테스트 클래스와 jar·jrt 를 뺀 프로젝트의 main 클래스만 읽는다.
  *
  * <p>모든 규칙은 {@link FreezingArchRule} 로 감싸서, 도입 시점에 이미 있던 위반은 기준선(src/test/resources/archunit_store)에
  * 두고 새 위반만 실패시킨다. 기준선은 손으로 고치거나 지우지 않는다. 위반을 고치면 기준선에서 줄어든다.
