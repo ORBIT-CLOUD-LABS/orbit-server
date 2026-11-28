@@ -1,7 +1,7 @@
 package com.orbit.server.domain.monitoring.service.result;
 
-import com.orbit.server.domain.monitoring.domain.UpdateFailureReason;
 import com.orbit.server.domain.monitoring.service.count.CampaignResultCounts;
+import com.orbit.server.domain.shared.FailureReason;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
@@ -20,7 +20,7 @@ import java.util.Objects;
  * @param inProgress 결과를 보고하지 않았고 대상 조건에 맞으며 아직 목표 버전이 아닌 차량 수
  */
 public record CampaignStats(
-        Long campaignId, long succeeded, long failed, Map<UpdateFailureReason, Long> failureReasons, long inProgress) {
+        Long campaignId, long succeeded, long failed, Map<FailureReason, Long> failureReasons, long inProgress) {
 
     public CampaignStats {
         Objects.requireNonNull(campaignId, "campaignId");

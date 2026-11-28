@@ -1,7 +1,7 @@
 package com.orbit.server.domain.monitoring.dto.response;
 
-import com.orbit.server.domain.monitoring.domain.UpdateFailureReason;
 import com.orbit.server.domain.monitoring.service.result.CampaignStats;
+import com.orbit.server.domain.shared.FailureReason;
 import java.util.Map;
 
 /**
@@ -19,7 +19,7 @@ public record CampaignStatsResponse(
         long targetVehicles,
         long succeeded,
         long failed,
-        Map<UpdateFailureReason, Long> failureReasons,
+        Map<FailureReason, Long> failureReasons,
         long inProgress) {
 
     /**
