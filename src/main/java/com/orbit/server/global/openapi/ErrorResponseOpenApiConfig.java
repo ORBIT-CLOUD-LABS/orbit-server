@@ -1,7 +1,7 @@
 package com.orbit.server.global.openapi;
 
-import com.orbit.server.global.common.ApiResponse;
 import com.orbit.server.global.error.CommonErrorCode;
+import com.orbit.server.global.response.ApiResponse;
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.OpenAPI;

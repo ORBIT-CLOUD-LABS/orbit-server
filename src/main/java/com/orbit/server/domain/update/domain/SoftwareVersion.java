@@ -1,8 +1,8 @@
 package com.orbit.server.domain.update.domain;
 
 import com.orbit.server.domain.shared.DottedVersion;
-import com.orbit.server.global.common.Preconditions;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.error.Preconditions;
 import jakarta.persistence.Embeddable;
 
 /**

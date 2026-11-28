@@ -1,6 +1,4 @@
-package com.orbit.server.global.common;
-
-import com.orbit.server.global.error.InvalidValueException;
+package com.orbit.server.global.error;
 
 /**
  * 값 객체 생성자에서 쓰는 입력 검증 도구.

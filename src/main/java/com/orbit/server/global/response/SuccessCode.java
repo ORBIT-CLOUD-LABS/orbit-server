@@ -1,4 +1,4 @@
-package com.orbit.server.global.common;
+package com.orbit.server.global.response;
 
 import lombok.Getter;
 import org.springframework.http.HttpStatus;

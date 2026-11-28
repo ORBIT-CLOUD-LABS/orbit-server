@@ -32,7 +32,7 @@ class ErrorApiResponsesTest {
                         .getExamples()
                         .get("INVALID_INPUT")
                         .getValue())
-                .isEqualTo(com.orbit.server.global.common.ApiResponse.failure(CommonErrorCode.INVALID_INPUT));
+                .isEqualTo(com.orbit.server.global.response.ApiResponse.failure(CommonErrorCode.INVALID_INPUT));
     }
 
     @Test

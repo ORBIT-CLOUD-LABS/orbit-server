@@ -1,4 +1,4 @@
-package com.orbit.server.global.common;
+package com.orbit.server.global.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;

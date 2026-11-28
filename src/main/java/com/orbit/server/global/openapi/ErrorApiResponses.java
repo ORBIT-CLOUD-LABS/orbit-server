@@ -21,7 +21,7 @@ import java.util.Optional;
  */
 public final class ErrorApiResponses {
 
-    /** API 문서에 등록하는 오류 응답({@link com.orbit.server.global.common.ApiResponse#failure}) 스키마 이름. */
+    /** API 문서에 등록하는 오류 응답({@link com.orbit.server.global.response.ApiResponse#failure}) 스키마 이름. */
     public static final String SCHEMA_NAME = "ErrorResponse";
 
     private static final String SCHEMA_REF = "#/components/schemas/" + SCHEMA_NAME;
@@ -97,6 +97,6 @@ public final class ErrorApiResponses {
     private static Example example(ErrorCode errorCode) {
         return new Example()
                 .summary(errorCode.getMessage())
-                .value(com.orbit.server.global.common.ApiResponse.failure(errorCode));
+                .value(com.orbit.server.global.response.ApiResponse.failure(errorCode));
     }
 }

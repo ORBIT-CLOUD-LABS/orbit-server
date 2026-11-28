@@ -1,6 +1,6 @@
 package com.orbit.server.global.error;
 
-import com.orbit.server.global.common.ApiResponse;
+import com.orbit.server.global.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
