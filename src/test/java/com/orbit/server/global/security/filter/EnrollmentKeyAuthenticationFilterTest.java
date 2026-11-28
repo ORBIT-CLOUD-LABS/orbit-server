@@ -10,7 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.security.AuthErrorCode;
-import com.orbit.server.global.security.EnrollmentProperties;
+import com.orbit.server.global.security.config.EnrollmentProperties;
 import com.orbit.server.global.security.handler.SecurityErrorResponder;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;

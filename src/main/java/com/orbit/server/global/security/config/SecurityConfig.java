@@ -1,5 +1,6 @@
-package com.orbit.server.global.security;
+package com.orbit.server.global.security.config;
 
+import com.orbit.server.global.security.VehicleTokenAuthenticator;
 import com.orbit.server.global.security.filter.AdminTokenAuthenticationFilter;
 import com.orbit.server.global.security.filter.EnrollmentKeyAuthenticationFilter;
 import com.orbit.server.global.security.filter.VehicleTokenAuthenticationFilter;
