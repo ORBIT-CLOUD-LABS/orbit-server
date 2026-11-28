@@ -12,6 +12,7 @@ orbit 에서 기능 하나는 DDD 의 바운디드 컨텍스트다. → [../arch
 
 - 컨텍스트 이름은 [요구사항](../requirements.md)의 용어(유비쿼터스 언어)를 따른다.
 - 서비스의 입출력은 `dto` 가 아니라 `service` 쪽(`XxxCommand`, `XxxResult`, 조회 결과 `XxxSummary` / `XxxDetail`)에 둔다. `dto` 는 API 계약(요청·응답)만 둔다.
+- 외부 시스템 연동 구현(포트의 구현)과 그 설정은 포트를 쓰는 컨텍스트의 `infra` 에 둔다. 포트는 `service` 에 둔다. (예: `artifact/infra/S3OriginStorage`)
 - `global` 에는 특정 도메인을 모르는 기술 기반만 둔다. 여러 컨텍스트가 같은 의미와 규칙으로 쓰는 값 객체는 Shared Kernel(`domain/shared`)에 둔다.
 
 ## 의존 방향
@@ -54,7 +55,7 @@ controller → service → repository
 | domain | 비즈니스 규칙, 상태 변경, 검증 | 트랜잭션, HTTP, 외부 API 호출 |
 | service | 유스케이스 흐름 조율, 트랜잭션, 권한 확인 | 비즈니스 판단 (`if` 로 도메인 규칙 판단) |
 | repository | DB 접근 | 비즈니스 규칙 |
-| 외부 연동 구현 | 외부 시스템 연동 구현 | 비즈니스 규칙 |
+| infra | 외부 시스템 연동 구현 | 비즈니스 규칙 |
 | controller, dto | 요청 검증(형식), DTO 변환, 응답 코드 | 비즈니스 로직 |
 
 ## 서비스가 커질 때
