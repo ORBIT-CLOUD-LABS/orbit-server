@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.edge.infra;
 
 import com.orbit.server.domain.edge.domain.Edge;
 import com.orbit.server.domain.edge.service.EdgeHealthProbe;

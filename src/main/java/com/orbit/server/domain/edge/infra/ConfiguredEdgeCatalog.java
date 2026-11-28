@@ -1,8 +1,8 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.edge.infra;
 
 import com.orbit.server.domain.edge.domain.Edges;
+import com.orbit.server.domain.edge.infra.config.CdnProperties;
 import com.orbit.server.domain.edge.service.EdgeCatalog;
-import com.orbit.server.global.external.cdn.config.CdnProperties;
 import org.springframework.stereotype.Component;
 
 /**

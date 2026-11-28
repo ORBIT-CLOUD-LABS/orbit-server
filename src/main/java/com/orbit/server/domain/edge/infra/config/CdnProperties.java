@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.cdn.config;
+package com.orbit.server.domain.edge.infra.config;
 
 import com.orbit.server.domain.edge.domain.Coordinates;
 import com.orbit.server.domain.edge.domain.Edge;

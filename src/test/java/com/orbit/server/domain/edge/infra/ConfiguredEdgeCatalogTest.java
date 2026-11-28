@@ -1,13 +1,13 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.edge.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.domain.edge.domain.Coordinates;
 import com.orbit.server.domain.edge.domain.Edge;
 import com.orbit.server.domain.edge.domain.Edges;
+import com.orbit.server.domain.edge.infra.config.CdnConfig;
 import com.orbit.server.domain.edge.service.EdgeCatalog;
 import com.orbit.server.global.error.InvalidValueException;
-import com.orbit.server.global.external.cdn.config.CdnConfig;
 import java.net.URI;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

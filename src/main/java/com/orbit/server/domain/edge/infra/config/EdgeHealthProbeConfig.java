@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.cdn.config;
+package com.orbit.server.domain.edge.infra.config;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;

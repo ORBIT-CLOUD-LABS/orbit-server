@@ -1,8 +1,8 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.edge.infra;
 
 import com.orbit.server.domain.edge.domain.Edge;
+import com.orbit.server.domain.edge.infra.config.EdgeHealthProbeProperties;
 import com.orbit.server.domain.edge.service.EdgeHealthProbe;
-import com.orbit.server.global.external.cdn.config.EdgeHealthProbeProperties;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
