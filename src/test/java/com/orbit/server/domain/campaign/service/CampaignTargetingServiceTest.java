@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 @Transactional
-class CampaignQueryServiceTest {
+class CampaignTargetingServiceTest {
 
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final Instant NOW = START.plus(Duration.ofHours(1));
@@ -44,7 +44,7 @@ class CampaignQueryServiceTest {
     private static final TargetVehicleCriteria VEHICLE = new TargetVehicleCriteria("model-a", "hw-1", "KR", "1.0.0");
 
     @Autowired
-    private CampaignQueryService service;
+    private CampaignTargetingService service;
 
     @Autowired
     private CampaignRepository campaignRepository;

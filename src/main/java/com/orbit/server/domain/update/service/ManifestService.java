@@ -1,7 +1,7 @@
 package com.orbit.server.domain.update.service;
 
 import com.orbit.server.domain.artifact.service.result.ArtifactSummary;
-import com.orbit.server.domain.campaign.service.CampaignQueryService;
+import com.orbit.server.domain.campaign.service.CampaignTargetingService;
 import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
 import com.orbit.server.domain.update.service.result.EdgeAssignment;
 import com.orbit.server.domain.update.service.result.ManifestResult;
@@ -26,7 +26,7 @@ public class ManifestService {
 
     private final VehicleQueryService vehicleQueryService;
     private final VehicleStateService vehicleStateService;
-    private final CampaignQueryService campaignQueryService;
+    private final CampaignTargetingService campaignTargetingService;
     private final EdgeAssigner edgeAssigner;
     private final Clock clock;
 
@@ -55,7 +55,7 @@ public class ManifestService {
                 state.currentVersion().value());
         // 적용 기간 판정과 URL 만료 시각이 같은 시각을 기준으로 하도록 한 번만 읽는다
         Instant now = clock.instant();
-        ArtifactSummary artifact = campaignQueryService.getTargetArtifact(campaignId, target, now);
+        ArtifactSummary artifact = campaignTargetingService.getTargetArtifact(campaignId, target, now);
         EdgeAssignment assignment = edgeAssigner.assign(state, artifact.path(), now);
         return ManifestResult.of(campaignId, artifact, assignment);
     }

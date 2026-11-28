@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class CampaignQueryService {
+public class CampaignTargetingService {
 
     private static final String TARGET_VERSION_NAME = "목표 버전";
 
