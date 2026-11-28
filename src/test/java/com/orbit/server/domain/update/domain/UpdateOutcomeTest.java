@@ -3,6 +3,7 @@ package com.orbit.server.domain.update.domain;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.global.error.InvalidValueException;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;

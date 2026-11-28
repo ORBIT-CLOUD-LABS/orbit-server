@@ -2,7 +2,7 @@ package com.orbit.server.domain.monitoring.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.orbit.server.domain.update.domain.FailureReason;
+import com.orbit.server.domain.shared.FailureReason;
 import java.util.Arrays;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,5 +1,6 @@
 package com.orbit.server.domain.update.domain;
 
+import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.global.error.InvalidValueException;
 import com.orbit.server.global.error.Preconditions;
 import jakarta.persistence.Column;

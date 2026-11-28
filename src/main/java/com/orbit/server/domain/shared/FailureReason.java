@@ -1,4 +1,4 @@
-package com.orbit.server.domain.update.domain;
+package com.orbit.server.domain.shared;
 
 /**
  * 차량이 보고하는 업데이트 실패 사유. 차량 측 검증·설치 단계와 일대일로 대응한다.
