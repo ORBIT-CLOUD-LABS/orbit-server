@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.origin.config;
+package com.orbit.server.domain.artifact.infra.config;
 
 import java.net.URI;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

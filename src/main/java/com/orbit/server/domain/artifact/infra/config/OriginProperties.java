@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.origin.config;
+package com.orbit.server.domain.artifact.infra.config;
 
 import jakarta.validation.constraints.NotBlank;
 import java.net.URI;

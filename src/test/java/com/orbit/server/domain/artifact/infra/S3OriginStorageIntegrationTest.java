@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.origin;
+package com.orbit.server.domain.artifact.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
 import com.orbit.server.domain.artifact.exception.OriginFileExistsException;
 import com.orbit.server.domain.artifact.exception.OriginUploadException;
-import com.orbit.server.global.external.origin.config.OriginProperties;
-import com.orbit.server.global.external.origin.config.OriginStorageConfig;
+import com.orbit.server.domain.artifact.infra.config.OriginProperties;
+import com.orbit.server.domain.artifact.infra.config.OriginStorageConfig;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterAll;
