@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.update.infra;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;

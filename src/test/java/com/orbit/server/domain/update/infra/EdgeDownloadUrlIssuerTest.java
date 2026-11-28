@@ -1,8 +1,8 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.update.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.orbit.server.global.external.cdn.config.UrlSigningProperties;
+import com.orbit.server.domain.update.infra.config.UrlSigningProperties;
 import java.net.URI;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;

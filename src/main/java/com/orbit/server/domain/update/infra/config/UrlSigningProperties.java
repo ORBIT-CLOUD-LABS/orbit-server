@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.cdn.config;
+package com.orbit.server.domain.update.infra.config;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;

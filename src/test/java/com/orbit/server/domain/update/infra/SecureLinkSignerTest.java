@@ -1,8 +1,8 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.update.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.orbit.server.global.external.cdn.config.UrlSigningConfig;
+import com.orbit.server.domain.update.infra.config.UrlSigningConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

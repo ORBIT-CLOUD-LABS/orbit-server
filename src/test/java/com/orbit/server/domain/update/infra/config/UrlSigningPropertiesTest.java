@@ -1,4 +1,4 @@
-package com.orbit.server.global.external.cdn.config;
+package com.orbit.server.domain.update.infra.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

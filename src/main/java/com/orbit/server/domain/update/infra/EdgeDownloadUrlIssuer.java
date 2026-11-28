@@ -1,7 +1,7 @@
-package com.orbit.server.global.external.cdn;
+package com.orbit.server.domain.update.infra;
 
+import com.orbit.server.domain.update.infra.config.UrlSigningProperties;
 import com.orbit.server.domain.update.service.DownloadUrlIssuer;
-import com.orbit.server.global.external.cdn.config.UrlSigningProperties;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
