@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-class FirmwareSignatureVerifier {
+public class FirmwareSignatureVerifier {
 
     private final FirmwarePublicKeys publicKeys;
 
@@ -33,7 +33,7 @@ class FirmwareSignatureVerifier {
      * @return 형식이 맞고 공개 키가 있는 서명. 아직 서명 대상과 대조하지 않았다
      * @throws BusinessException 서명·키 버전이 없거나 형식이 틀리거나, 모르는 키 버전이면 SIGNATURE_INVALID
      */
-    ArtifactSignature parse(String signature, String keyId) {
+    public ArtifactSignature parse(String signature, String keyId) {
         ArtifactSignature parsed = toSignature(signature, keyId);
         publicKeyOf(parsed);
         return parsed;
@@ -44,7 +44,7 @@ class FirmwareSignatureVerifier {
      * @param signature {@link #parse} 로 확인한 서명
      * @throws BusinessException 서명이 서명 대상과 맞지 않으면 SIGNATURE_INVALID
      */
-    void verify(FirmwareSignaturePayload payload, ArtifactSignature signature) {
+    public void verify(FirmwareSignaturePayload payload, ArtifactSignature signature) {
         if (!publicKeyOf(signature).verifies(payload.toBytes(), signature.signatureBytes())) {
             throw rejected(Reason.MISMATCH);
         }
