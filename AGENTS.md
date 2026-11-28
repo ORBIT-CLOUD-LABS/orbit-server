@@ -16,7 +16,6 @@ orbit 이 프리셋과 다르게 정한 규칙은 따로 두지 않고 해당 �
 프리셋 버전을 올릴 때는 `agentsmd init --force` 로 덮어쓰지 않는다. 이전 원본과 지금 문서의 차이(orbit 수정분)를 새 원본에 다시 적용한다.
 
 프리셋 문서가 설명하는 `CodingRulesTest`·`SpringCodingRulesTest` 는 템플릿 그대로 `src/test/java/`(기본 패키지)에 있다.
-프리셋의 패키지 구조 검사(`LayerArchitectureTest`·`PackageSizeTest`)와 `docs/java/package-structure.md` 는 패키지 재구성을 막아 orbit 에서 지웠다. orbit 이 따로 둔 `ContextBoundaryTest` 도 같은 이유로 지웠다. 프리셋 버전을 올릴 때 다시 넣지 않는다. (#166)
 
 | 문서 | 읽는 시점 |
 | --- | --- |
