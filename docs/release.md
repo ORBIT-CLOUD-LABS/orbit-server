@@ -24,7 +24,7 @@
 배포 PR과 그 커밋 메시지에는 버전, 소스 커밋 SHA, 이미지 digest, Actions 실행 링크가 남는다.
 
 - 새 배포 PR이 열리면 더 낮은 버전의 열린 배포 PR은 봇이 닫는다. 오래된 PR을 나중에 머지해 버전이 내려가지 않게 한다.
-- 배포 PR은 Squash로 머지해도 된다. orbit-gitops에는 갈라질 다른 브랜치가 없다.
+- 배포 PR은 **Create a merge commit**으로 머지한다. orbit-gitops `main` ruleset은 Merge만 허용한다.
 
 ## 태그
 
@@ -40,7 +40,7 @@
 
 - 릴리스 라벨은 `develop` → `main` PR에 붙인다. 그 PR에 모인 변경 전체를 보고 기준([java/lint-and-ci.md](java/lint-and-ci.md)의 "릴리스 라벨")에 맞는 것 하나를 고른다.
 - `develop` → `main` PR은 **Create a merge commit**으로 머지한다. Squash나 Rebase로 머지하면 `develop`과 `main`의 이력이 갈라져 다음 PR에서 충돌이 나고, 워크플로가 머지 커밋으로 PR을 찾지 못한다.
-- 잘못 나간 릴리스는 태그를 지우거나 옮기지 않고 다음 버전으로 고친다. 급하면 orbit-gitops `main`에서 배포 PR의 커밋을 revert하는 PR을 머지해 이전 버전으로 되돌린 뒤 고친다.
+- 잘못 나간 릴리스는 태그를 지우거나 옮기지 않고 다음 버전으로 고친다. 급하면 orbit-gitops 배포 PR 화면의 Revert 버튼으로 머지 커밋을 되돌리는 PR을 만들어 머지해 이전 버전으로 되돌린 뒤 고친다.
 - 버전은 커밋 순서를 따른다. 직전 릴리스 태그가 이번 커밋의 조상이 아니면 (더 새 커밋이 이미 릴리스됨) 워크플로가 멈춘다.
 - 릴리스는 한 번에 하나만 진행한다 (`concurrency`). 대기 중인 릴리스가 있을 때 또 머지되면 GitHub가 먼저 대기하던 실행을 취소한다.
   취소된 PR의 변경은 다음 릴리스 이미지에 함께 들어가지만, 그 PR의 라벨은 쓰이지 않는다. 그 버전이 꼭 필요하면 다음 PR 라벨을 그에 맞춰 붙인다.
