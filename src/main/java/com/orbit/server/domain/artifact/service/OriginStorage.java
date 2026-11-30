@@ -8,7 +8,7 @@ import org.springframework.core.io.InputStreamSource;
 /**
  * 업데이트 원본 파일을 보관하는 Origin File Server.
  *
- * <p>Origin 은 외부 시스템이고 테스트에서 대체해야 하므로 인터페이스로 둔다. 구현은 global/external 에 둔다.
+ * <p>Origin 은 외부 시스템이고 테스트에서 대체해야 하므로 인터페이스로 둔다. 구현은 이 컨텍스트의 infra 에 둔다.
  */
 public interface OriginStorage {
 

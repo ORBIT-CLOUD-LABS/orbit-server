@@ -3,7 +3,7 @@ package com.orbit.server.domain.monitoring.service.count;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
-import com.orbit.server.domain.monitoring.domain.UpdateFailureReason;
+import com.orbit.server.domain.shared.FailureReason;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,7 +18,7 @@ class CampaignResultCountsTest {
         assertThat(counts.succeeded()).isZero();
         assertThat(counts.failed()).isZero();
         assertThat(counts.failureReasons())
-                .hasSize(UpdateFailureReason.values().length)
+                .hasSize(FailureReason.values().length)
                 .allSatisfy((reason, count) -> assertThat(count).isZero());
     }
 
@@ -34,11 +34,11 @@ class CampaignResultCountsTest {
         assertThat(counts.failed()).isEqualTo(5);
         assertThat(counts.failureReasons())
                 .containsExactly(
-                        entry(UpdateFailureReason.DOWNLOAD_FAILED, 2L),
-                        entry(UpdateFailureReason.HASH_MISMATCH, 0L),
-                        entry(UpdateFailureReason.SIGNATURE_INVALID, 0L),
-                        entry(UpdateFailureReason.DOWNGRADE_REJECTED, 0L),
-                        entry(UpdateFailureReason.INSTALL_FAILED, 3L));
+                        entry(FailureReason.DOWNLOAD_FAILED, 2L),
+                        entry(FailureReason.HASH_MISMATCH, 0L),
+                        entry(FailureReason.SIGNATURE_INVALID, 0L),
+                        entry(FailureReason.DOWNGRADE_REJECTED, 0L),
+                        entry(FailureReason.INSTALL_FAILED, 3L));
     }
 
     @Test

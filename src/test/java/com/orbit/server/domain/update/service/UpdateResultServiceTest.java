@@ -13,7 +13,7 @@ import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
-import com.orbit.server.domain.update.domain.FailureReason;
+import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.domain.update.domain.UpdateStatus;
 import com.orbit.server.domain.update.service.command.ReportUpdateResultCommand;
 import com.orbit.server.domain.vehicle.domain.Vehicle;

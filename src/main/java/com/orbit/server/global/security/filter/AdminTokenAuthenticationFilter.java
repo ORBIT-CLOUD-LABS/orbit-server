@@ -1,6 +1,6 @@
 package com.orbit.server.global.security.filter;
 
-import com.orbit.server.global.security.AdminProperties;
+import com.orbit.server.global.security.config.AdminProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

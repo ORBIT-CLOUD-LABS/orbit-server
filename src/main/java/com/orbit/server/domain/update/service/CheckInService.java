@@ -1,6 +1,6 @@
 package com.orbit.server.domain.update.service;
 
-import com.orbit.server.domain.campaign.service.CampaignQueryService;
+import com.orbit.server.domain.campaign.service.CampaignTargetingService;
 import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
 import com.orbit.server.domain.update.service.command.CheckInCommand;
 import com.orbit.server.domain.update.service.config.CheckInProperties;
@@ -32,7 +32,7 @@ public class CheckInService {
 
     private final VehicleQueryService vehicleQueryService;
     private final CheckInRecorder checkInRecorder;
-    private final CampaignQueryService campaignQueryService;
+    private final CampaignTargetingService campaignTargetingService;
     private final CheckInProperties checkInProperties;
     private final Clock clock;
 
@@ -51,7 +51,7 @@ public class CheckInService {
         checkInRecorder.record(vehicle.vehicleId(), command);
         TargetVehicleCriteria target = new TargetVehicleCriteria(
                 vehicle.model(), vehicle.hwVersion(), vehicle.region(), command.currentVersion());
-        Optional<Long> campaignId = campaignQueryService.findTargetCampaignId(target, clock.instant());
+        Optional<Long> campaignId = campaignTargetingService.findTargetCampaignId(target, clock.instant());
         return new CheckInResult(campaignId, checkInProperties.intervalSeconds());
     }
 }
