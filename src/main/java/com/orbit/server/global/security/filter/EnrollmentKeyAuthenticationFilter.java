@@ -2,7 +2,7 @@ package com.orbit.server.global.security.filter;
 
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.security.AuthErrorCode;
-import com.orbit.server.global.security.EnrollmentProperties;
+import com.orbit.server.global.security.config.EnrollmentProperties;
 import com.orbit.server.global.security.handler.ErrorResponseAuthenticationEntryPoint;
 import com.orbit.server.global.security.handler.SecurityErrorResponder;
 import jakarta.servlet.FilterChain;

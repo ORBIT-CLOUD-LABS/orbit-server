@@ -6,6 +6,7 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.update.domain.SoftwareVersion;
 import com.orbit.server.domain.update.domain.VehicleLocation;
 import com.orbit.server.domain.update.domain.VehicleState;
+import com.orbit.server.domain.update.service.result.ManifestStateRow;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
@@ -55,8 +56,7 @@ class VehicleStateLocationRecordTest {
         ManifestStateRow row = manifestState();
         assertThat(locationOf(row)).isEqualTo(SEOUL);
         // 방금 DB 시계로 기록했으므로 같은 시계로 잰 경과 시간은 0 에 가깝다
-        assertThat(row.getLocationAgeMicros())
-                .isBetween(0L, Duration.ofSeconds(5).toNanos() / 1_000);
+        assertThat(row.locationAgeMicros()).isBetween(0L, Duration.ofSeconds(5).toNanos() / 1_000);
     }
 
     @Test
@@ -74,10 +74,10 @@ class VehicleStateLocationRecordTest {
     void readsNoLocationBeforeFirstReport() {
         ManifestStateRow row = manifestState();
 
-        assertThat(row.getCurrentVersion()).isEqualTo("1.0.0");
-        assertThat(row.getLatitude()).isNull();
-        assertThat(row.getLongitude()).isNull();
-        assertThat(row.getLocationAgeMicros()).isNull();
+        assertThat(row.currentVersion()).isEqualTo("1.0.0");
+        assertThat(row.latitude()).isNull();
+        assertThat(row.longitude()).isNull();
+        assertThat(row.locationAgeMicros()).isNull();
     }
 
     @Test
@@ -91,7 +91,6 @@ class VehicleStateLocationRecordTest {
     }
 
     private static VehicleLocation locationOf(ManifestStateRow row) {
-        return new VehicleLocation(
-                row.getLatitude().doubleValue(), row.getLongitude().doubleValue());
+        return new VehicleLocation(row.latitude().doubleValue(), row.longitude().doubleValue());
     }
 }

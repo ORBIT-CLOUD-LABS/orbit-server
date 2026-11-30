@@ -1,7 +1,7 @@
 package com.orbit.server.domain.vehicle.domain;
 
-import com.orbit.server.global.common.Preconditions;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.error.Preconditions;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 

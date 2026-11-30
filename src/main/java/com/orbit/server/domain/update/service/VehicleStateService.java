@@ -3,8 +3,8 @@ package com.orbit.server.domain.update.service;
 import com.orbit.server.domain.update.domain.SoftwareVersion;
 import com.orbit.server.domain.update.domain.VehicleLocation;
 import com.orbit.server.domain.update.domain.VehicleState;
-import com.orbit.server.domain.update.repository.ManifestStateRow;
 import com.orbit.server.domain.update.repository.VehicleStateRepository;
+import com.orbit.server.domain.update.service.result.ManifestStateRow;
 import com.orbit.server.domain.update.service.result.ManifestVehicleState;
 import com.orbit.server.domain.update.service.result.ManifestVehicleState.LastLocation;
 import com.orbit.server.global.error.InvalidValueException;
@@ -97,7 +97,7 @@ public class VehicleStateService {
         ManifestStateRow row = vehicleStateRepository
                 .findManifestStateById(vehicleId)
                 .orElseThrow(() -> new IllegalStateException("차량의 상태가 없습니다: " + vehicleId));
-        return new ManifestVehicleState(vehicleId, new SoftwareVersion(row.getCurrentVersion()), lastLocationOf(row));
+        return new ManifestVehicleState(vehicleId, new SoftwareVersion(row.currentVersion()), lastLocationOf(row));
     }
 
     /**
@@ -117,11 +117,11 @@ public class VehicleStateService {
 
     // 위도·경도·갱신 시각은 DB 검사 제약으로 함께 있거나 함께 없으므로 위도만 보고 위치 유무를 판단한다
     private static Optional<LastLocation> lastLocationOf(ManifestStateRow row) {
-        if (row.getLatitude() == null) {
+        if (row.latitude() == null) {
             return Optional.empty();
         }
         VehicleLocation location = new VehicleLocation(
-                row.getLatitude().doubleValue(), row.getLongitude().doubleValue());
-        return Optional.of(new LastLocation(location, Duration.of(row.getLocationAgeMicros(), ChronoUnit.MICROS)));
+                row.latitude().doubleValue(), row.longitude().doubleValue());
+        return Optional.of(new LastLocation(location, Duration.of(row.locationAgeMicros(), ChronoUnit.MICROS)));
     }
 }

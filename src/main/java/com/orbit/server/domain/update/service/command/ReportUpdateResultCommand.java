@@ -1,6 +1,6 @@
 package com.orbit.server.domain.update.service.command;
 
-import com.orbit.server.domain.update.domain.FailureReason;
+import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.domain.update.domain.UpdateFailure;
 import com.orbit.server.domain.update.domain.UpdateOutcome;
 import com.orbit.server.domain.update.domain.UpdateStatus;

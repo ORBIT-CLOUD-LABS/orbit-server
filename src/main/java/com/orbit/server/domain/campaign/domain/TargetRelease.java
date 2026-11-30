@@ -1,8 +1,8 @@
 package com.orbit.server.domain.campaign.domain;
 
 import com.orbit.server.domain.shared.DottedVersion;
-import com.orbit.server.global.common.Preconditions;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.error.Preconditions;
 
 /**
  * 캠페인이 배포하려는 차종과 목표 버전. 고른 파일과 차종·버전이 모두 같아야 등록할 수 있다.

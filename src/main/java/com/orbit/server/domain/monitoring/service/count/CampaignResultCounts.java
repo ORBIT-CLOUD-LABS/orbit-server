@@ -1,6 +1,6 @@
 package com.orbit.server.domain.monitoring.service.count;
 
-import com.orbit.server.domain.monitoring.domain.UpdateFailureReason;
+import com.orbit.server.domain.shared.FailureReason;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -44,9 +44,9 @@ public class CampaignResultCounts {
      *
      * @return 모든 실패 사유와 그 차량 수. 사유 선언 순서이고 수정할 수 없다
      */
-    public Map<UpdateFailureReason, Long> failureReasons() {
-        Map<UpdateFailureReason, Long> reasons = new EnumMap<>(UpdateFailureReason.class);
-        for (UpdateFailureReason reason : UpdateFailureReason.values()) {
+    public Map<FailureReason, Long> failureReasons() {
+        Map<FailureReason, Long> reasons = new EnumMap<>(FailureReason.class);
+        for (FailureReason reason : FailureReason.values()) {
             reasons.put(reason, sumOfFailure(reason));
         }
         return Collections.unmodifiableMap(reasons);
@@ -59,7 +59,7 @@ public class CampaignResultCounts {
                 .sum();
     }
 
-    private long sumOfFailure(UpdateFailureReason reason) {
+    private long sumOfFailure(FailureReason reason) {
         return counts.stream()
                 .filter(count -> count.result().equals(FAILED))
                 .filter(count -> reason.name().equals(count.failureReason()))
