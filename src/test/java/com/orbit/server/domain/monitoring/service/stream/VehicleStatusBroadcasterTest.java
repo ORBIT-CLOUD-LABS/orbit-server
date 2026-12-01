@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.orbit.server.domain.monitoring.service.VehicleStatusQueryService;
 import com.orbit.server.domain.monitoring.service.config.DashboardStreamProperties;
@@ -116,6 +117,33 @@ class VehicleStatusBroadcasterTest {
         broadcaster.broadcastChanges();
 
         verify(query, times(2)).getChangesSince(STARTED_AT.minus(OVERLAP));
+    }
+
+    @Test
+    @DisplayName("MONITORING-POL-001: 연결된 대시보드가 없으면 변경분을 조회하지 않는다")
+    void skipsQueryWithoutSubscribers() {
+        given(subscribers.isEmpty()).willReturn(true);
+
+        broadcaster.broadcastChanges();
+
+        verifyNoInteractions(query);
+        verify(subscribers, never()).broadcast(any());
+    }
+
+    @Test
+    @DisplayName("MONITORING-POL-001: 구독자 없이 건너뛴 뒤에는 마지막으로 건너뛴 시각보다 겹침 시간만큼 앞선 시각부터 조회한다")
+    void queriesFromLastSkipMinusOverlapAfterIdle() {
+        Instant idleAt = Instant.parse("2026-10-01T13:00:00Z");
+        Clock clock = mock(Clock.class);
+        given(clock.instant()).willReturn(STARTED_AT, idleAt);
+        VehicleStatusBroadcaster idleBroadcaster = new VehicleStatusBroadcaster(query, subscribers, PROPERTIES, clock);
+        given(subscribers.isEmpty()).willReturn(true, false);
+        given(query.getChangesSince(any())).willReturn(changes(SECOND_AS_OF));
+
+        idleBroadcaster.broadcastChanges();
+        idleBroadcaster.broadcastChanges();
+
+        verify(query).getChangesSince(idleAt.minus(OVERLAP));
     }
 
     private VehicleStatusChanges changes(Instant asOf, VehicleStatus... statuses) {

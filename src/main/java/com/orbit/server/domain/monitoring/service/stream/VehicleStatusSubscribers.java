@@ -46,6 +46,11 @@ public class VehicleStatusSubscribers {
         emitters.remove(emitter);
     }
 
+    /** @return 이 pod 에 연결된 대시보드가 없으면 true */
+    public boolean isEmpty() {
+        return emitters.isEmpty();
+    }
+
     /**
      * 변경분을 한 연결에만 {@code event: vehicles} 로 보낸다. 재연결한 대시보드가 놓친 변경분을 따라잡을 때 쓴다.
      *

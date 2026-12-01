@@ -114,6 +114,23 @@ class VehicleStatusSubscribersTest {
     }
 
     @Test
+    @DisplayName("MONITORING-POL-001: 연결된 대시보드가 없으면 구독자가 없다고 알린다")
+    void isEmptyWithoutSubscribers() {
+        assertThat(subscribers.isEmpty()).isTrue();
+    }
+
+    @Test
+    @DisplayName("MONITORING-POL-001: 연결이 모두 끝나면 다시 구독자가 없다고 알린다")
+    void isEmptyAfterAllSubscribersLeave() {
+        RecordingEmitter emitter = subscribe();
+        assertThat(subscribers.isEmpty()).isFalse();
+
+        emitter.completionCallback.run();
+
+        assertThat(subscribers.isEmpty()).isTrue();
+    }
+
+    @Test
     @DisplayName("MONITORING-REQ-001: 모든 구독자에게 keep-alive 주석을 보낸다")
     void sendsKeepAliveCommentToAllSubscribers() {
         RecordingEmitter first = subscribe();
