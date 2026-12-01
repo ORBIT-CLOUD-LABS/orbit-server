@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class VehicleStatusQueryService {
 
     private final VehicleStatusViewRepository vehicleStatusViewRepository;
@@ -25,7 +26,6 @@ public class VehicleStatusQueryService {
      *
      * @return DB 시각 기준의 스냅샷. 차량은 vehicleId 오름차순, 없으면 빈 목록
      */
-    @Transactional(readOnly = true)
     public VehicleStatusSnapshot getSnapshot() {
         return vehicleStatusViewRepository.findSnapshot();
     }
@@ -40,7 +40,6 @@ public class VehicleStatusQueryService {
      * @return DB 시각 기준의 변경분. 차량은 vehicleId 오름차순, 없으면 빈 목록
      */
     // 기준 시각 조회와 차량 조회가 따로 커넥션을 잡지 않도록 한 트랜잭션으로 묶는다. SSE 는 이 조회를 1초마다 돌린다
-    @Transactional(readOnly = true)
     public VehicleStatusChanges getChangesSince(Instant since) {
         return vehicleStatusViewRepository.findChangesSince(since);
     }
@@ -52,7 +51,6 @@ public class VehicleStatusQueryService {
      * @return 차량 상세
      * @throws BusinessException 차량이 없으면 VEHICLE_NOT_FOUND
      */
-    @Transactional(readOnly = true)
     public VehicleDetail getDetail(String vehicleId) {
         return vehicleStatusViewRepository
                 .findDetail(vehicleId)

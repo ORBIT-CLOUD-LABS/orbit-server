@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class VehicleUpdateHistoryService {
 
     // 대시보드 차량 상세 패널에서 최근 흐름을 보는 용도라 페이지 없이 최근 이력만 준다
@@ -30,7 +31,6 @@ public class VehicleUpdateHistoryService {
      * @throws BusinessException 차량이 없으면 VEHICLE_NOT_FOUND
      */
     // 차량 확인과 이력 조회를 두 번에 나눠 읽으므로 같은 스냅샷에서 읽도록 한 트랜잭션으로 묶는다
-    @Transactional(readOnly = true)
     public List<VehicleUpdateAttempt> getRecentAttempts(String vehicleId) {
         Long vehicleKey = vehicleUpdateHistoryRepository
                 .findVehicleKey(vehicleId)
