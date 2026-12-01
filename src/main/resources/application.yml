@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: orbit-server
+  autoconfigure:
+    # 인증은 Bearer 토큰 필터가 맡아 사용자 저장소가 필요 없다.
+    # 켜 두면 기본 사용자를 만들고 그 비밀번호를 로그에 남기므로 끈다
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    # DB 기본값(CURRENT_TIMESTAMP)으로 채우는 시각과 애플리케이션이 넘기는 시각의 기준을 UTC 로 맞춘다.
+    # DB_URL 은 환경마다 주입되므로 URL 파라미터가 아닌 드라이버 속성으로 고정한다.
+    # 'UTC' 대신 오프셋을 쓰는 이유: 시간대 테이블이 없는 MySQL 에서도 세션 time_zone 설정이 실패하지 않게 하기 위해서다.
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "+00:00"
+        forceConnectionTimeZoneToSession: true
+  servlet:
+    multipart:
+      # 펌웨어 최대 크기. 요청 전체는 파일과 함께 오는 폼 필드(model, version, sha256, signature, keyId)만큼 여유를 둔다
+      max-file-size: 1GB
+      max-request-size: 1025MB
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+
+orbit:
+  origin:
+    # 비우면 AWS S3 기본 엔드포인트로 접속한다. S3 호환 서버(SeaweedFS)로 시험할 때만 주소를 넣는다
+    endpoint: ${ORIGIN_ENDPOINT:}
+    # AWS 는 리전으로 엔드포인트를 정하므로 잘못된 기본값으로 뜨지 않도록 빈 기본값을 줘서 @NotBlank 검증에 걸리게 한다
+    region: ${ORIGIN_REGION:}
+    bucket: ${ORIGIN_BUCKET}
+    access-key: ${ORIGIN_ACCESS_KEY}
+    secret-key: ${ORIGIN_SECRET_KEY}
+  enrollment:
+    # 환경 변수가 없으면 플레이스홀더 원문(${ENROLLMENT_KEY})이 그대로 키가 되므로,
+    # 빈 기본값을 줘서 @NotBlank 검증으로 앱이 뜨지 않게 한다
+    key: ${ENROLLMENT_KEY:}
+  admin:
+    # 환경 변수가 없으면 플레이스홀더 원문(${ADMIN_TOKEN})이 그대로 토큰이 되므로,
+    # 빈 기본값을 줘서 @NotBlank 검증으로 앱이 뜨지 않게 한다
+    token: ${ADMIN_TOKEN:}
+  # 펌웨어 서명 공개 키(artifact 컨텍스트 SigningProperties): orbit.signing.public-keys.{키 버전} = Vault
+  # transit/keys/firmware-signing 의 public_key(raw 32바이트의 base64). 비밀이 아니라 ConfigMap 으로 넣는다.
+  # 키 버전이 배포 환경마다 달라 기본값을 두지 않는다. 없거나 잘못되면 앱이 뜨지 않는다.
+  # 환경 변수로 넣을 때는 ORBIT_SIGNING_PUBLICKEYS_V1 처럼 키 버전을 이름 끝에 붙인다
+  check-in:
+    # 기본값은 요구사항 예시(30초). 데모처럼 빠른 반응이 필요하면 환경 변수로 줄인다
+    interval-seconds: ${CHECK_IN_INTERVAL_SECONDS:30}
+  dashboard:
+    stream:
+      # 요구사항의 약 1초 주기. pod 마다 이 주기로 변경분을 한 번 조회해 연결된 대시보드 전체에 보낸다
+      poll-interval: ${DASHBOARD_STREAM_POLL_INTERVAL:1s}
+      # 협의안(15초). 프록시·로드밸런서의 유휴 연결 타임아웃보다 짧게 둔다
+      keep-alive-interval: ${DASHBOARD_STREAM_KEEP_ALIVE_INTERVAL:15s}
+      # 체크인 트랜잭션 타임아웃(3초)보다 넉넉히 길게 둔다. 트랜잭션 타임아웃은 커밋 지연까지는 막지 못하기 때문이다.
+      # 5초보다 짧으면 앱이 뜨지 않는다
+      overlap: ${DASHBOARD_STREAM_OVERLAP:10s}
+  cdn:
+    # 매니페스트 다운로드 URL 은 고른 Edge 의 base-url 뒤에 Origin 경로(/firmware/...)를 붙여 만든다
+    # Edge 선택 규칙(edge 컨텍스트 EdgeSelectionProperties): 매니페스트 fallbackUrls 개수
+    fallback-count: ${CDN_FALLBACK_COUNT:2}
+    # Edge 선택 규칙: 이보다 오래된 차량 위치는 Edge 선택에 쓰지 않는다
+    location-max-age: ${CDN_LOCATION_MAX_AGE:30m}
+    # 다운로드 URL 서명의 유효 기간(update 컨텍스트 SignedUrlProperties). 재시도와 예비 Edge 까지 포함해 다운로드가 끝날 시간보다 길게 둔다
+    signed-url-ttl: ${CDN_SIGNED_URL_TTL:1h}
+    url-signing:
+      # 다운로드 URL 서명(nginx secure_link)에 쓰는 비밀 값과 그 버전(URL 의 kid). Edge 가 같은 kid 로 같은 비밀 값을 갖고 있어야 한다
+      # 환경 변수가 없으면 플레이스홀더 원문이 그대로 값이 되므로, 빈 기본값을 줘서 검증으로 앱이 뜨지 않게 한다
+      key-id: ${CDN_URL_SIGNING_KEY_ID:}
+      secret: ${CDN_URL_SIGNING_SECRET:}
+    # default-edge-id 와 edges 는 기본값을 두지 않는다. 배포 환경마다 Edge 구성이 다르기 때문이다.
+    # edges 는 중첩 리스트라 환경 변수가 아니라 외부 YAML 파일(spring.config.import)로 넣는다
+    health-check:
+      # 기본값은 협의안(10초, 연속 3회 실패). 장애 Edge 가 빠지기까지 최대 약 주기 × 실패 기준만큼 걸린다
+      interval: ${CDN_HEALTH_CHECK_INTERVAL:10s}
+      failure-threshold: ${CDN_HEALTH_CHECK_FAILURE_THRESHOLD:3}
+      # Edge 를 차례로 확인하므로 응답 없는 Edge 하나가 주기를 넘기지 않도록 주기보다 충분히 짧게 둔다
+      timeout: ${CDN_HEALTH_CHECK_TIMEOUT:2s}
+
+# API 문서(Swagger UI)는 인증 없이 열리므로 기본은 끄고, 필요한 프로필에서만 켠다
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  # 응답 본문은 모두 JSON 이다. 지정하지 않으면 문서에 */* 로 나온다 (SSE 는 produces 로 따로 정한다)
+  default-produces-media-type: application/json
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # prometheus 는 클러스터 안 수집기가 API 와 같은 포트(8080)로 긁어 간다. 인증 없이 열리므로 그 밖의 엔드포인트는 노출하지 않는다
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db

@@ -1,0 +1,114 @@
+package com.orbit.server.domain.campaign.controller;
+
+import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
+import com.orbit.server.domain.campaign.dto.request.DeactivateCampaignRequest;
+import com.orbit.server.domain.campaign.dto.request.RegisterCampaignRequest;
+import com.orbit.server.domain.campaign.dto.response.CampaignDetailResponse;
+import com.orbit.server.domain.campaign.dto.response.CampaignListResponse;
+import com.orbit.server.domain.campaign.dto.response.CampaignRegistrationResponse;
+import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
+import com.orbit.server.domain.campaign.service.CampaignDeactivationService;
+import com.orbit.server.domain.campaign.service.CampaignDetailService;
+import com.orbit.server.domain.campaign.service.CampaignFilter;
+import com.orbit.server.domain.campaign.service.CampaignListService;
+import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
+import com.orbit.server.global.openapi.ApiErrorCodes;
+import com.orbit.server.global.openapi.ApiTags;
+import com.orbit.server.global.response.ApiResponse;
+import com.orbit.server.global.response.SuccessCode;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 관리자용 캠페인 API. */
+@Tag(name = ApiTags.ADMIN_CAMPAIGN)
+@RestController
+@RequestMapping("/api/v1/admin/campaigns")
+@RequiredArgsConstructor
+public class CampaignAdminController {
+
+    private final CampaignRegistrationService campaignRegistrationService;
+    private final CampaignListService campaignListService;
+    private final CampaignDetailService campaignDetailService;
+    private final CampaignDeactivationService campaignDeactivationService;
+
+    /**
+     * 대상 조건·목표 버전·기간으로 캠페인을 등록한다. 등록 즉시 활성 상태가 된다. (CAMPAIGN-REQ-001 / CAMPAIGN-POL-001)
+     *
+     * @param request 이름, 파일 ID, 목표 버전, 대상 조건, 적용 기간
+     * @return 201 과 등록한 캠페인 ID
+     */
+    @PostMapping
+    // 공통 응답 타입 ApiResponse 와 이름이 같아 Swagger 어노테이션은 전체 이름으로 쓴다
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "201",
+            description = "등록 성공",
+            useReturnTypeSchema = true)
+    @ApiErrorCodes(
+            type = CampaignErrorCode.class,
+            codes = {"ACTIVE_CAMPAIGN_EXISTS"})
+    @ApiErrorCodes(
+            type = ArtifactErrorCode.class,
+            codes = {"ARTIFACT_NOT_FOUND"})
+    public ResponseEntity<ApiResponse<CampaignRegistrationResponse>> register(
+            @Valid @RequestBody RegisterCampaignRequest request) {
+        Long campaignId = campaignRegistrationService.register(request.toCommand());
+        return ResponseEntity.status(SuccessCode.CREATED.getStatus())
+                .body(ApiResponse.success(SuccessCode.CREATED, new CampaignRegistrationResponse(campaignId)));
+    }
+
+    /**
+     * 등록한 캠페인 목록을 상태·차종으로 필터링해 조회한다. 목표 버전은 캠페인이 배포하는 Artifact 의 버전이다.
+     *
+     * @param status 캠페인 상태. 선택이며, 없으면 모든 상태. 정의되지 않은 값이면 400 INVALID_INPUT
+     * @param model 대상 차종. 선택이며, 없으면 모든 차종
+     * @return 200 과 최근 등록한 순서의 캠페인 목록
+     */
+    @GetMapping
+    public ApiResponse<CampaignListResponse> findAll(
+            @RequestParam(required = false) CampaignStatus status, @RequestParam(required = false) String model) {
+        return ApiResponse.success(
+                CampaignListResponse.from(campaignListService.findAll(new CampaignFilter(status, model))));
+    }
+
+    /**
+     * 캠페인 한 건의 대상 조건·기간·상태와 배포하는 Artifact 를 조회한다. 비활성 캠페인도 조회한다.
+     *
+     * @param campaignId 캠페인 ID
+     * @return 200 과 캠페인 상세
+     */
+    @GetMapping("/{campaignId}")
+    @ApiErrorCodes(
+            type = CampaignErrorCode.class,
+            codes = {"CAMPAIGN_NOT_FOUND"})
+    public ApiResponse<CampaignDetailResponse> findById(@PathVariable Long campaignId) {
+        return ApiResponse.success(CampaignDetailResponse.from(campaignDetailService.getById(campaignId)));
+    }
+
+    /**
+     * 활성 캠페인을 비활성으로 바꿔 배포를 중지한다. 이후 체크인 대상 판정과 매니페스트 발급에서 빠진다. 이미 비활성이면 그대로 두고
+     * 200 으로 응답한다.
+     *
+     * @param campaignId 캠페인 ID
+     * @param request 바꿀 상태. {@code INACTIVE} 만 허용하고, 그 밖의 값이면 400 INVALID_INPUT
+     * @return 200 과 비활성화한 캠페인 상세
+     */
+    @PatchMapping("/{campaignId}")
+    @ApiErrorCodes(
+            type = CampaignErrorCode.class,
+            codes = {"CAMPAIGN_NOT_FOUND"})
+    public ApiResponse<CampaignDetailResponse> deactivate(
+            @PathVariable Long campaignId, @Valid @RequestBody DeactivateCampaignRequest request) {
+        return ApiResponse.success(CampaignDetailResponse.from(campaignDeactivationService.deactivate(campaignId)));
+    }
+}

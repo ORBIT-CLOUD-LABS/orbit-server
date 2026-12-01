@@ -1,0 +1,9 @@
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+.gradle
+**/build
+.env
+*.md
