@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CampaignListService {
 
     private final CampaignRepository campaignRepository;
@@ -31,7 +32,6 @@ public class CampaignListService {
      * @return 필터에 맞는 캠페인과 목표 버전. 최근 등록한 순서. 없으면 빈 목록
      */
     // 캠페인 요약과 목표 버전을 두 번에 나눠 읽으므로 같은 스냅샷에서 읽도록 한 트랜잭션으로 묶는다
-    @Transactional(readOnly = true)
     public List<CampaignListItem> findAll(CampaignFilter filter) {
         List<CampaignSummary> campaigns = campaignRepository.findAllSummaries(filter);
         Map<Long, String> targetVersions = targetVersionsOf(campaigns);

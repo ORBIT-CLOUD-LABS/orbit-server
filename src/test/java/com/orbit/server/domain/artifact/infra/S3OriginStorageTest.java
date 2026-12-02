@@ -14,10 +14,16 @@ import com.orbit.server.domain.artifact.exception.OriginFileExistsException;
 import com.orbit.server.domain.artifact.exception.OriginUploadException;
 import com.orbit.server.domain.artifact.infra.config.OriginProperties;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.InputStreamSource;
@@ -26,6 +32,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 class S3OriginStorageTest {
@@ -113,15 +120,30 @@ class S3OriginStorageTest {
     }
 
     @Test
+    @DisplayName("ORIGIN-REQ-001: 되감을 수 없는 업로드 파일도 SDK 가 본문을 다시 읽을 때 처음부터 읽게 한다")
+    void rereadsContentThatCannotReset(@TempDir Path dir) throws IOException {
+        Path uploaded = Files.write(dir.resolve("firmware.bin"), CONTENT);
+        // Tomcat 은 multipart 임시 파일을 Files.newInputStream 으로 연다. SDK 가 되감기를 대신해 주는 FileInputStream 과 달리
+        // mark/reset 을 지원하지 않는다
+        InputStreamSource tempFile = () -> Files.newInputStream(uploaded);
+        List<byte[]> reads = readBodyOnPut(2);
+
+        originStorage.upload(FILE, tempFile);
+
+        assertThat(reads).containsExactly(CONTENT, CONTENT);
+    }
+
+    @Test
     @DisplayName("ORIGIN-REQ-001: 업로드한 파일을 읽지 못하면 업로드 실패로 알린다")
     void throwsUploadFailureWhenContentUnreadable() {
         InputStreamSource unreadable = () -> {
             throw new IOException("temp file removed");
         };
+        readBodyOnPut(1);
 
         assertThatThrownBy(() -> originStorage.upload(FILE, unreadable))
                 .isInstanceOf(OriginUploadException.class)
-                .hasCauseInstanceOf(IOException.class);
+                .hasRootCauseInstanceOf(IOException.class);
     }
 
     @Test
@@ -143,6 +165,26 @@ class S3OriginStorageTest {
                 .willThrow(SdkClientException.create("connection refused"));
 
         assertThatCode(() -> originStorage.delete(FILE)).doesNotThrowAnyException();
+    }
+
+    // 실제 SDK 처럼 업로드 중에 본문을 읽는다. HTTP 엔드포인트의 서명 해시 계산과 재시도 때는 본문을 다시 읽는다
+    private List<byte[]> readBodyOnPut(int times) {
+        List<byte[]> reads = new ArrayList<>();
+        given(s3Client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .willAnswer(invocation -> {
+                    RequestBody body = invocation.getArgument(1);
+                    for (int i = 0; i < times; i++) {
+                        reads.add(readAll(body));
+                    }
+                    return PutObjectResponse.builder().build();
+                });
+        return reads;
+    }
+
+    private static byte[] readAll(RequestBody body) throws IOException {
+        try (InputStream in = body.contentStreamProvider().newStream()) {
+            return in.readAllBytes();
+        }
     }
 
     private static S3Exception s3ExceptionOf(int statusCode) {

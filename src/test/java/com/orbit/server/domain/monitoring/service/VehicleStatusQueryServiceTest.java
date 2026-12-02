@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import com.orbit.server.domain.monitoring.repository.VehicleStatusViewRepository;
 import com.orbit.server.domain.monitoring.service.result.VehicleDetail;
 import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
+import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
 import com.orbit.server.domain.monitoring.service.result.VehicleStatusFixture;
 import com.orbit.server.domain.monitoring.service.result.VehicleStatusSnapshot;
 import com.orbit.server.domain.vehicle.exception.VehicleErrorCode;
@@ -32,6 +33,18 @@ class VehicleStatusQueryServiceTest {
         VehicleStatusQueryService service = new VehicleStatusQueryService(query);
 
         assertThat(service.getSnapshot()).isEqualTo(snapshot);
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-001: 주어진 시각 이후 상태가 바뀐 차량을 기준 시각과 함께 조회한다")
+    void getsChangesSince() {
+        Instant since = AS_OF.minusSeconds(10);
+        VehicleStatusChanges changes = new VehicleStatusChanges(AS_OF, List.of(VEHICLE));
+        VehicleStatusViewRepository query = mock(VehicleStatusViewRepository.class);
+        given(query.findChangesSince(since)).willReturn(changes);
+        VehicleStatusQueryService service = new VehicleStatusQueryService(query);
+
+        assertThat(service.getChangesSince(since)).isEqualTo(changes);
     }
 
     // 차량 상세는 보조 API(제안)라 요구사항 ID 가 없다
