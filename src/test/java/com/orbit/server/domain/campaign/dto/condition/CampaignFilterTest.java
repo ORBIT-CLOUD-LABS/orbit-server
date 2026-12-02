@@ -1,4 +1,4 @@
-package com.orbit.server.domain.campaign.service;
+package com.orbit.server.domain.campaign.dto.condition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

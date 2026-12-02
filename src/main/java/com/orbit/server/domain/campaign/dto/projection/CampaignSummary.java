@@ -1,4 +1,4 @@
-package com.orbit.server.domain.campaign.service.result;
+package com.orbit.server.domain.campaign.dto.projection;
 
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import java.time.Instant;

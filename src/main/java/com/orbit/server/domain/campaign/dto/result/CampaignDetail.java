@@ -1,4 +1,4 @@
-package com.orbit.server.domain.campaign.service.result;
+package com.orbit.server.domain.campaign.dto.result;
 
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;

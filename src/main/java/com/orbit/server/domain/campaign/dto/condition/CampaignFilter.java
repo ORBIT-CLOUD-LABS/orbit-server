@@ -1,4 +1,4 @@
-package com.orbit.server.domain.campaign.service;
+package com.orbit.server.domain.campaign.dto.condition;
 
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import org.springframework.util.StringUtils;
