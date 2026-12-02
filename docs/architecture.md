@@ -38,6 +38,6 @@ orbit 의 도메인 구조는 DDD 를 따른다. [spring-java/architecture.md](s
 ## 컨텍스트 간 통신
 
 - 다른 컨텍스트의 `domain`, `repository` 를 직접 참조하지 않는다.
-- 동기 호출은 상대 컨텍스트의 `service` 를 통한다.
+- 동기 호출은 상대 컨텍스트의 `service` 를 통한다. 주고받는 값은 상대 컨텍스트 `dto` 의 `command`·`result`·`projection` 을 쓴다.
 - 즉시 결과가 필요 없으면 도메인 이벤트로 비동기 처리한다.
 - 다른 컨텍스트의 Aggregate 는 ID 로만 참조한다.

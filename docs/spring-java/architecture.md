@@ -11,30 +11,50 @@ orbit 에서 기능 하나는 DDD 의 바운디드 컨텍스트다. → [../arch
 배치를 강제하는 규칙과 검사는 두지 않는다. 처음 보는 사람이 디렉터리 트리만 보고 특정 기능의 코드가 어디 있는지 짐작할 수 있는지를 기준으로 판단한다.
 
 - 컨텍스트 이름은 [요구사항](../requirements.md)의 용어(유비쿼터스 언어)를 따른다.
-- 서비스의 입출력은 `dto` 가 아니라 `service` 쪽(`XxxCommand`, `XxxResult`, 조회 결과 `XxxSummary` / `XxxDetail`)에 둔다. `dto` 는 API 계약(요청·응답)만 둔다.
+- 레이어 사이에 주고받는 값은 `dto` 에 둔다. → 아래 [dto](#dto)
 - 외부 시스템 연동 구현(포트의 구현)과 그 설정은 포트를 쓰는 컨텍스트의 `infra` 에 둔다. 포트는 `service` 에 둔다. (예: `artifact/infra/S3OriginStorage`)
 - `global` 에는 특정 도메인을 모르는 기술 기반만 둔다. 여러 컨텍스트가 같은 의미와 규칙으로 쓰는 값 객체는 Shared Kernel(`domain/shared`)에 둔다.
+
+### dto
+
+`dto` 는 controller·service·repository 가 함께 쓰는 말단 패키지다. 역할별 하위 패키지로 나누고, 쓰는 것만 만든다.
+
+| 하위 패키지 | 두는 것 | 예 |
+| --- | --- | --- |
+| `request` | API 요청 본문. 형식 검증(Bean Validation)을 둔다 | `RegisterVehicleRequest` |
+| `response` | API 응답 본문 | `VehicleRegistrationResponse` |
+| `command` | 서비스 입력 | `RegisterVehicleCommand` |
+| `result` | 서비스가 만들어 돌려주는 값 | `VehicleRegistrationResult` |
+| `projection` | repository 가 만드는 조회 결과 | `VehicleProfile` |
+
+- `result` 와 `projection` 은 누가 만드는지로 나눈다. repository 가 만들면 `projection`, service 가 만들면 `result` 다.
+- 요청과 서비스 입력을 나누는 이유: 서비스는 값이 HTTP 의 어디(본문·경로·인증)에서 왔는지 모르게 한다. (`CheckInRequest.toCommand(vehicleId)`)
+- 서비스 결과와 응답을 나누는 이유: 응답 형식이 바뀌어도 서비스와 다른 컨텍스트가 영향을 받지 않게 한다.
 
 ## 의존 방향
 
 ```text
-controller → service → repository
-                │          │
-                └──▶ domain ◀┘
+controller ──▶ service ──▶ repository ──▶ domain
+    │             │             │            ▲
+    └─────────────┴─────────────┴──▶ dto ────┘
 ```
+
+화살표는 의존할 수 있는 방향이다. 같은 방향이면 중간 레이어를 건너뛰어도 된다. (service → domain)
 
 이 절의 규칙은 테스트로 검사하지 않는다. 리뷰에서 확인한다.
 
 - `domain` 은 다른 레이어를 모른다. Spring 에 의존하지 않는다. (JPA 매핑 어노테이션만 예외)
   - 예외: Shared Kernel(`domain/shared`)의 값 객체는 쓸 수 있다.
+- `dto` 는 `domain`·`exception` 과 다른 `dto` 만 안다. controller·service·repository 를 참조하지 않는다.
+- controller 는 `request` 를 `command` 로 바꿔(`request.toCommand()`) 서비스에 넘기고, 서비스가 돌려준 `result`·`projection` 을 `response` 로 바꿔(`XxxResponse.from(result)`) 응답한다.
+- service 는 `request` 를 받지 않는다. `response` 는 SSE 처럼 서비스가 직접 내보내는 응답을 만들 때만 쓴다.
 - `global` 은 기능 패키지에 의존하지 않는다.
 - 외부 시스템 연동은 서비스가 쓰는 포트(interface)를 두고 구현과 나눈다. 구현은 포트(interface·`record`)와 `domain`·`exception` 에만 의존한다. 유스케이스 서비스나 도메인 서비스를 직접 부르지 않는다.
 - `exception` 은 어느 레이어에서든 쓸 수 있다.
-- 목록·검색·대시보드처럼 필요한 컬럼만 읽는 조회는 Repository 의 `@Query` 에서 JPQL 생성자 표현식으로 조회 결과(`XxxSummary` 등)를 바로 만든다.
-  조회 결과 타입은 `service` 에 두므로, `repository → service` 의존은 service 의 `record`(조회 결과, 집계 행, 검색 조건)에만 허용한다. (예: `ArtifactRepository.findAllSummaries()`)
-  - 서비스·포트·정책·일급 컬렉션 같은 class 는 참조하지 않는다. repository 는 행을 record 로 돌려주고, 감싸거나 계산하는 일은 service 가 한다. (`CampaignResultCounts` 는 `CampaignStatsService` 가 만든다)
+- 목록·검색·대시보드처럼 필요한 컬럼만 읽는 조회는 Repository 의 `@Query` 에서 JPQL 생성자 표현식으로 `dto/projection` 의 record 를 바로 만든다. (예: `ArtifactRepository.findAllSummaries()`)
+  - repository 는 `dto` 중 `projection` 만 참조한다. repository 는 행을 record 로 돌려주고, 감싸거나 계산하는 일은 service 가 한다. 그렇게 만든 일급 컬렉션은 `result` 에 둔다. (`CampaignResultCounts` 는 `CampaignStatsService` 가 만든다)
   - `JpaRepository` 기본 메서드와 헷갈리지 않도록 메서드 이름에 결과 종류를 넣는다. (`findById` 가 아니라 `findSummaryById`)
-- 다른 컨텍스트의 `domain`·`repository` 를 직접 참조하지 않는다. → [../architecture.md](../architecture.md) 의 컨텍스트 간 통신
+- 다른 컨텍스트의 `domain`·`repository` 를 직접 참조하지 않는다. 그 컨텍스트의 서비스를 부를 때 주고받는 `command`·`result`·`projection` 은 쓸 수 있다. → [../architecture.md](../architecture.md) 의 컨텍스트 간 통신
 - 기능 사이에 즉시 결과가 필요 없는 일은 도메인 이벤트(`ApplicationEventPublisher`, `@TransactionalEventListener`)로 나눈다.
 - 기능끼리 순환하지 않는다. 순환이 생기면 아래 순서로 끊는다. 순환을 피하려고 기능을 한 패키지로 합치지 않는다.
 
@@ -56,7 +76,8 @@ controller → service → repository
 | service | 유스케이스 흐름 조율, 트랜잭션, 권한 확인 | 비즈니스 판단 (`if` 로 도메인 규칙 판단) |
 | repository | DB 접근 | 비즈니스 규칙 |
 | infra | 외부 시스템 연동 구현 | 비즈니스 규칙 |
-| controller, dto | 요청 검증(형식), DTO 변환, 응답 코드 | 비즈니스 로직 |
+| controller | 요청 검증(형식), DTO 변환, 응답 코드 | 비즈니스 로직 |
+| dto | 레이어 사이에 주고받는 값, 다른 DTO·엔티티로부터의 변환 | 비즈니스 판단, 다른 레이어 참조 |
 
 ## 서비스가 커질 때
 
@@ -78,7 +99,7 @@ controller → service → repository
 
 - 컨트롤러는 엔티티를 요청으로 받거나 응답으로 돌려주지 않는다. 지연 로딩 예외, 순환 참조, 내부 필드 노출이 생긴다.
 - 요청·응답 DTO 는 `record` 로 만든다.
-- 엔티티 → 응답 변환은 DTO 의 정적 팩토리(`OrderResponse.from(order)`)에 둔다. 엔티티가 DTO 를 모르게 한다.
+- 엔티티·서비스 결과 → 응답 변환은 DTO 의 정적 팩토리(`OrderResponse.from(order)`)에 둔다. 엔티티가 DTO 를 모르게 한다.
 
 ```java
 public record OrderResponse(Long id, String status, int totalPrice) {

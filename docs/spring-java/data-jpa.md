@@ -72,7 +72,7 @@ spring:
   - `JpaRepository` 의 삭제·일괄 저장 메서드도 노출되지만, 도메인 규칙상 지우지 않는 Aggregate 에서는 쓰지 않는다. 리뷰에서 확인한다.
   - `@Immutable` 뷰처럼 쓰기가 없는 대상은 쓰기 메서드가 없는 `Repository<Xxx, ID>` 를 상속한다. (`VehicleStatusViewRepository`)
 - 값 객체를 컬럼 값으로 풀어야 하는 쿼리는 `default` 메서드로 감싸고, 서비스는 `default` 메서드를 쓴다. (`UpdateResultRepository.record`)
-- 목록 조회의 projection 은 조회 결과 타입을 `service` 에 두고 `@Query` 의 JPQL 생성자 표현식으로 만든다. → [architecture.md](architecture.md) 의 의존 방향
+- 목록 조회의 projection 은 조회 결과 타입을 `dto/projection` 에 두고 `@Query` 의 JPQL 생성자 표현식으로 만든다. → [architecture.md](architecture.md) 의 의존 방향
 - 메서드 이름 쿼리가 길어지면 `@Query` 로 쓴다.
 - 없을 때의 처리는 서비스에서 기능 예외로 바꾼다. (`findById(id).orElseThrow(() -> new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND))`)
   예외 클래스를 경우마다 만들지 않고 `ErrorCode` 로 구분한다. → [api.md](api.md) 의 오류 응답
