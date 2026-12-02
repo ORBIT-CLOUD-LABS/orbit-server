@@ -4,7 +4,7 @@ import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadFactory;
+import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -29,7 +29,7 @@ public class VehicleStatusSubscribers {
 
     // 전송은 대부분 상대가 읽기를 기다리는 시간이라, 연결 수만큼 플랫폼 스레드를 두지 않고 가상 스레드에서 돌린다
     public VehicleStatusSubscribers() {
-        this(virtualThreadExecutor());
+        this(new VirtualThreadTaskExecutor(SENDER_THREAD_PREFIX));
     }
 
     /** @param senderExecutor 연결마다 이벤트를 보낼 작업을 돌릴 실행기. 테스트는 호출한 스레드에서 바로 돌리는 실행기를 넘긴다 */
@@ -55,7 +55,8 @@ public class VehicleStatusSubscribers {
      * @param emitter 뺄 연결
      */
     public void remove(SseEmitter emitter) {
-        DashboardConnection connection = connections.remove(emitter);
+        // 목록에서 빼는 일은 연결을 닫을 때 부르는 정리 작업이 맡는다
+        DashboardConnection connection = connections.get(emitter);
         if (connection != null) {
             connection.close();
         }
@@ -102,10 +103,5 @@ public class VehicleStatusSubscribers {
                 .name(VEHICLES_EVENT)
                 .id(changes.asOf().toString())
                 .data(changes.vehicles(), MediaType.APPLICATION_JSON);
-    }
-
-    private static Executor virtualThreadExecutor() {
-        ThreadFactory threads = Thread.ofVirtual().name(SENDER_THREAD_PREFIX, 0).factory();
-        return task -> threads.newThread(task).start();
     }
 }
