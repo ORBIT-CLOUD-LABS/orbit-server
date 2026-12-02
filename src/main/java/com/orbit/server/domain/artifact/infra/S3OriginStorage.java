@@ -7,15 +7,18 @@ import com.orbit.server.domain.artifact.infra.config.OriginProperties;
 import com.orbit.server.domain.artifact.service.OriginStorage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Base64;
 import java.util.HexFormat;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.InputStreamSource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.ContentStreamProvider;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -35,11 +38,11 @@ class S3OriginStorage implements OriginStorage {
 
     @Override
     public void upload(ArtifactFile file, InputStreamSource content) {
-        try (InputStream in = content.getInputStream()) {
-            s3Client.putObject(requestOf(file), RequestBody.fromInputStream(in, file.sizeBytes()));
+        try {
+            s3Client.putObject(requestOf(file), bodyOf(file, content));
         } catch (S3Exception e) {
             throw translate(file, e);
-        } catch (IOException | SdkException e) {
+        } catch (UncheckedIOException | SdkException e) {
             throw uploadFailed(file, e);
         }
     }
@@ -84,6 +87,21 @@ class S3OriginStorage implements OriginStorage {
                 // 같은 경로에 객체가 있으면 Origin 이 거부해, 동시 등록 중 늦은 요청이 먼저 올린 파일을 덮어쓰지 못하게 한다
                 .ifNoneMatch(ANY_EXISTING_OBJECT)
                 .build();
+    }
+
+    // SDK 는 HTTP 엔드포인트의 서명 해시 계산과 재시도 때 본문을 다시 읽는다. 업로드 파일 스트림은 되감을 수 없으므로
+    // (Tomcat 은 Files.newInputStream 으로 연다) 읽을 때마다 새로 연다. 이전 스트림과 마지막 스트림은 SDK 가 닫는다
+    private RequestBody bodyOf(ArtifactFile file, InputStreamSource content) {
+        ContentStreamProvider provider = ContentStreamProvider.fromInputStreamSupplier(() -> open(content));
+        return RequestBody.fromContentProvider(provider, file.sizeBytes(), MediaType.APPLICATION_OCTET_STREAM_VALUE);
+    }
+
+    private InputStream open(InputStreamSource content) {
+        try {
+            return content.getInputStream();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     // S3 체크섬 헤더는 16진수가 아닌 Base64 표기를 요구한다
