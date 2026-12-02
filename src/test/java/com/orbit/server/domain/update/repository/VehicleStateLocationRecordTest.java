@@ -6,7 +6,7 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.update.domain.SoftwareVersion;
 import com.orbit.server.domain.update.domain.VehicleLocation;
 import com.orbit.server.domain.update.domain.VehicleState;
-import com.orbit.server.domain.update.service.result.ManifestStateRow;
+import com.orbit.server.domain.update.dto.projection.ManifestStateRow;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;

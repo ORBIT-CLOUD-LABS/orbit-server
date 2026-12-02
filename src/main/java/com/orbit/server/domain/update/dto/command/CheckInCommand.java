@@ -1,4 +1,4 @@
-package com.orbit.server.domain.update.service.command;
+package com.orbit.server.domain.update.dto.command;
 
 import com.orbit.server.domain.update.domain.VehicleLocation;
 import java.util.Objects;

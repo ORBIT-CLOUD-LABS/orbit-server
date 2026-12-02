@@ -7,8 +7,8 @@ import com.orbit.server.domain.monitoring.repository.VehicleStatusViewRepository
 import com.orbit.server.domain.monitoring.service.config.DashboardStreamProperties;
 import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
 import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
+import com.orbit.server.domain.update.dto.command.CheckInCommand;
 import com.orbit.server.domain.update.service.CheckInService;
-import com.orbit.server.domain.update.service.command.CheckInCommand;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
 import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;

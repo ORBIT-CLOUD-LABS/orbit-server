@@ -1,4 +1,4 @@
-package com.orbit.server.domain.update.service.result;
+package com.orbit.server.domain.update.dto.result;
 
 import java.util.Objects;
 import java.util.Optional;

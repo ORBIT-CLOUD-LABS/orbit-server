@@ -1,4 +1,4 @@
-package com.orbit.server.domain.update.service.result;
+package com.orbit.server.domain.update.dto.result;
 
 import com.orbit.server.domain.update.domain.SoftwareVersion;
 import com.orbit.server.domain.update.domain.VehicleLocation;

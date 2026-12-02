@@ -1,8 +1,8 @@
-package com.orbit.server.domain.update.service.result;
+package com.orbit.server.domain.update.dto.result;
 
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.edge.dto.result.SelectedEdge;
-import com.orbit.server.domain.update.service.result.EdgeAssignment.FallbackUrl;
+import com.orbit.server.domain.update.dto.result.EdgeAssignment.FallbackUrl;
 import java.time.Instant;
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package com.orbit.server.domain.update.service.result;
+package com.orbit.server.domain.update.dto.projection;
 
 import java.math.BigDecimal;
 

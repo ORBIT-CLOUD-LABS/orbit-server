@@ -1,4 +1,4 @@
-package com.orbit.server.domain.update.service.command;
+package com.orbit.server.domain.update.dto.command;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
