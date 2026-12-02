@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CampaignStatsService {
 
     private final CampaignDetailService campaignDetailService;
@@ -35,7 +36,6 @@ public class CampaignStatsService {
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
     // 결과 집계와 미보고 차량 조회 사이에 결과가 들어와 한 차량이 두 번 세이지 않도록 한 트랜잭션의 같은 스냅샷에서 읽는다
-    @Transactional(readOnly = true)
     public CampaignStats getStats(Long campaignId) {
         String model = campaignDetailService.getById(campaignId).target().model();
         CampaignResultCounts results =

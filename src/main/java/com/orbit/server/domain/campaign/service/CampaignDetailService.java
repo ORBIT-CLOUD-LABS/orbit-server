@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CampaignDetailService {
 
     private final CampaignRepository campaignRepository;
@@ -28,7 +29,6 @@ public class CampaignDetailService {
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
     // open-in-view 가 꺼져 있어 HW 버전·지역을 지연 로딩하려면 트랜잭션 안에서 변환해야 한다
-    @Transactional(readOnly = true)
     public CampaignDetail getById(Long campaignId) {
         Campaign campaign = campaignRepository
                 .findById(campaignId)

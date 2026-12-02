@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class VehicleAuthenticationService implements VehicleTokenAuthenticator {
 
     private final VehicleCredentialRepository vehicleCredentialRepository;
@@ -30,7 +31,6 @@ public class VehicleAuthenticationService implements VehicleTokenAuthenticator {
      * @throws InvalidValueException 경로의 차량 식별자가 비어 있거나 64자를 넘는 경우
      */
     @Override
-    @Transactional(readOnly = true)
     public void authenticate(String token, String vehicleId) {
         VehicleExternalId owner = vehicleCredentialRepository
                 .findActiveVehicleExternalId(toToken(token).hash())

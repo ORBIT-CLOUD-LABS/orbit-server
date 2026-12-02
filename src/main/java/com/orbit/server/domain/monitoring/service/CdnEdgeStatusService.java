@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CdnEdgeStatusService {
 
     private final EdgeHealthBoard edgeHealthBoard;
@@ -31,7 +32,6 @@ public class CdnEdgeStatusService {
      * @return 설정 순서대로의 Edge 상태. 배정 차량이 없으면 0, 다운로드 기록이 없으면 빈 목록
      */
     // Edge 정상 여부는 Pod 메모리에서 읽어 외부 호출이 없으므로 트랜잭션 안에서 함께 읽어도 커넥션을 오래 잡지 않는다
-    @Transactional(readOnly = true)
     public List<CdnEdgeStatus> getStatuses() {
         EdgeVehicleCounts vehicles = new EdgeVehicleCounts(edgeUsageRepository.findAssignedVehicleCounts());
         EdgeDownloadCounts downloads = new EdgeDownloadCounts(edgeUsageRepository.findDownloadCounts());
