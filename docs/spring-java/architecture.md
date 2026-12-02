@@ -24,6 +24,7 @@ orbit 에서 기능 하나는 DDD 의 바운디드 컨텍스트다. → [../arch
 | `request` | API 요청 본문. 형식 검증(Bean Validation)을 둔다 | `RegisterVehicleRequest` |
 | `response` | API 응답 본문 | `VehicleRegistrationResponse` |
 | `command` | 서비스 입력 | `RegisterVehicleCommand` |
+| `condition` | 목록·검색 조회의 검색 조건. 서비스가 받아 repository 에 그대로 넘긴다 | `CampaignFilter` |
 | `result` | 서비스가 만들어 돌려주는 값 | `VehicleRegistrationResult` |
 | `projection` | repository 가 만드는 조회 결과 | `VehicleProfile` |
 
@@ -52,7 +53,7 @@ controller ──▶ service ──▶ repository ──▶ domain
 - 외부 시스템 연동은 서비스가 쓰는 포트(interface)를 두고 구현과 나눈다. 구현은 포트(interface·`record`)와 `domain`·`exception` 에만 의존한다. 유스케이스 서비스나 도메인 서비스를 직접 부르지 않는다.
 - `exception` 은 어느 레이어에서든 쓸 수 있다.
 - 목록·검색·대시보드처럼 필요한 컬럼만 읽는 조회는 Repository 의 `@Query` 에서 JPQL 생성자 표현식으로 `dto/projection` 의 record 를 바로 만든다. (예: `ArtifactRepository.findAllSummaries()`)
-  - repository 는 `dto` 중 `projection` 만 참조한다. repository 는 행을 record 로 돌려주고, 감싸거나 계산하는 일은 service 가 한다. 그렇게 만든 일급 컬렉션은 `result` 에 둔다. (`CampaignResultCounts` 는 `CampaignStatsService` 가 만든다)
+  - repository 는 `dto` 중 `projection`(조회 결과)과 `condition`(검색 조건)만 참조한다. repository 는 행을 record 로 돌려주고, 감싸거나 계산하는 일은 service 가 한다. 그렇게 만든 일급 컬렉션은 `result` 에 둔다. (`CampaignResultCounts` 는 `CampaignStatsService` 가 만든다)
   - `JpaRepository` 기본 메서드와 헷갈리지 않도록 메서드 이름에 결과 종류를 넣는다. (`findById` 가 아니라 `findSummaryById`)
 - 다른 컨텍스트의 `domain`·`repository` 를 직접 참조하지 않는다. 그 컨텍스트의 서비스를 부를 때 주고받는 `command`·`result`·`projection` 은 쓸 수 있다. → [../architecture.md](../architecture.md) 의 컨텍스트 간 통신
 - 기능 사이에 즉시 결과가 필요 없는 일은 도메인 이벤트(`ApplicationEventPublisher`, `@TransactionalEventListener`)로 나눈다.

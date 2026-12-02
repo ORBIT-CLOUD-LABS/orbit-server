@@ -46,12 +46,12 @@ orbit 이 프리셋과 다르게 정한 규칙은 따로 두지 않고 해당 �
   배치를 강제하는 규칙은 두지 않는다. 디렉터리 트리만 보고 코드를 찾을 수 있는지로 판단한다.
 - 의존 방향은 `controller → service → repository → domain`, 최상위 `domain → global`. 다른 컨텍스트는 `service` 나 이벤트로만 접근한다.
   `dto` 는 controller·service·repository 를 모르는 말단 패키지이고, 세 레이어가 함께 쓴다.
-  하위 패키지는 `request`·`response`(API), `command`(서비스 입력), `result`(서비스가 만든 값), `projection`(repository 가 만든 조회 결과)이다.
+  하위 패키지는 `request`·`response`(API), `command`(서비스 입력), `condition`(검색 조건), `result`(서비스가 만든 값), `projection`(repository 가 만든 조회 결과)이다.
 - `global` 에는 설정·전역 예외·보안 같은 기술 기반만 둔다. 비즈니스 규칙은 두지 않는다.
   외부 시스템 연동은 서비스가 쓰는 포트(인터페이스)와 구현으로 나눈다.
 - `XxxService` 는 유스케이스를 조율하는 서비스만 쓴다. 도메인 서비스는 역할로 이름 짓는다. (`DispatchPolicy`)
 - Repository 는 `JpaRepository` 를 바로 상속하고 서비스가 직접 주입받는다. 포트와 구현으로 나누지 않는다.
-- 단건 상세 조회는 엔티티를 읽어 변환하고, 목록·대시보드는 Repository 의 `@Query` projection 으로 읽는다. 이때 repository 는 `dto/projection` 의 `record` 만 참조한다.
+- 단건 상세 조회는 엔티티를 읽어 변환하고, 목록·대시보드는 Repository 의 `@Query` projection 으로 읽는다. 이때 repository 는 `dto/projection`·`dto/condition` 의 `record` 만 참조한다.
 - API 는 성공·실패 모두 공통 응답 `ApiResponse` 로 응답한다. `ProblemDetail` 을 쓰지 않는다.
 - 빈 catch 금지. 커스텀 예외로 감싸고 cause 를 유지한다.
 - 인터페이스는 경계에만 둔다: 다른 모듈이 호출하는 진입점, 외부 시스템 연동, 구현이 둘 이상인 정책.
