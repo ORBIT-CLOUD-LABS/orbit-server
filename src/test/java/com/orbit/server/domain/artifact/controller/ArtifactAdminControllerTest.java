@@ -12,13 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.dto.command.RegisterArtifactCommand;
+import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
+import com.orbit.server.domain.artifact.dto.result.ArtifactRegistrationResult;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.exception.OriginUploadException;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.artifact.service.ArtifactRegistrationService;
-import com.orbit.server.domain.artifact.service.command.RegisterArtifactCommand;
-import com.orbit.server.domain.artifact.service.result.ArtifactRegistrationResult;
-import com.orbit.server.domain.artifact.service.result.ArtifactSummary;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.CommonErrorCode;
 import com.orbit.server.global.error.GlobalExceptionHandler;

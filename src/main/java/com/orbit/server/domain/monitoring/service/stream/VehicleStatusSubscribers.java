@@ -1,6 +1,6 @@
 package com.orbit.server.domain.monitoring.service.stream;
 
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;

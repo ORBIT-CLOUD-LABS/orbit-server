@@ -11,15 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.orbit.server.domain.monitoring.dto.projection.VehicleDetail;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleLastLocation;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleLastUpdate;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusSnapshot;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleUpdateAttempt;
 import com.orbit.server.domain.monitoring.service.VehicleStatusQueryService;
 import com.orbit.server.domain.monitoring.service.VehicleStatusStreamService;
 import com.orbit.server.domain.monitoring.service.VehicleUpdateHistoryService;
-import com.orbit.server.domain.monitoring.service.result.VehicleDetail;
-import com.orbit.server.domain.monitoring.service.result.VehicleLastLocation;
-import com.orbit.server.domain.monitoring.service.result.VehicleLastUpdate;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusSnapshot;
-import com.orbit.server.domain.monitoring.service.result.VehicleUpdateAttempt;
 import com.orbit.server.domain.vehicle.exception.VehicleErrorCode;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.CommonErrorCode;

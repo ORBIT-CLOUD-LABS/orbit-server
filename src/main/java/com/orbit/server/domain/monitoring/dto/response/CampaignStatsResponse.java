@@ -1,6 +1,6 @@
 package com.orbit.server.domain.monitoring.dto.response;
 
-import com.orbit.server.domain.monitoring.service.result.CampaignStats;
+import com.orbit.server.domain.monitoring.dto.result.CampaignStats;
 import com.orbit.server.domain.shared.FailureReason;
 import java.util.Map;
 

@@ -4,8 +4,8 @@ import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.S
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
-import com.orbit.server.domain.monitoring.service.count.CampaignResultCount;
-import com.orbit.server.domain.monitoring.service.result.UnreportedVehicle;
+import com.orbit.server.domain.monitoring.dto.projection.CampaignResultCount;
+import com.orbit.server.domain.monitoring.dto.projection.UnreportedVehicle;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;

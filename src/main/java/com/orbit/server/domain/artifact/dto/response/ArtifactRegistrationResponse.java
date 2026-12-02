@@ -1,6 +1,6 @@
 package com.orbit.server.domain.artifact.dto.response;
 
-import com.orbit.server.domain.artifact.service.result.ArtifactRegistrationResult;
+import com.orbit.server.domain.artifact.dto.result.ArtifactRegistrationResult;
 
 /**
  * Origin 파일 등록 응답.
