@@ -7,8 +7,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.orbit.server.domain.monitoring.repository.VehicleStatusViewRepository;
+import com.orbit.server.domain.monitoring.service.VehicleStatusQueryService;
 import com.orbit.server.domain.monitoring.service.config.DashboardStreamProperties;
 import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
 import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
@@ -32,7 +33,7 @@ class VehicleStatusBroadcasterTest {
     private static final Instant SECOND_AS_OF = Instant.parse("2026-10-01T12:00:02Z");
     private static final VehicleStatus VEHICLE = VehicleStatusFixture.withoutResult("vehicle-001", FIRST_AS_OF);
 
-    private final VehicleStatusViewRepository query = mock(VehicleStatusViewRepository.class);
+    private final VehicleStatusQueryService query = mock(VehicleStatusQueryService.class);
     private final VehicleStatusSubscribers subscribers = mock(VehicleStatusSubscribers.class);
     private final VehicleStatusBroadcaster broadcaster =
             new VehicleStatusBroadcaster(query, subscribers, PROPERTIES, Clock.fixed(STARTED_AT, ZoneOffset.UTC));
@@ -40,43 +41,43 @@ class VehicleStatusBroadcasterTest {
     @Test
     @DisplayName("MONITORING-POL-001: 연결 수와 관계없이 주기마다 변경분을 한 번만 조회한다")
     void queriesOncePerPeriodRegardlessOfSubscribers() {
-        VehicleStatusSubscribers realSubscribers = new VehicleStatusSubscribers();
+        VehicleStatusSubscribers realSubscribers = new VehicleStatusSubscribers(Runnable::run);
         List.of(new SseEmitter(), new SseEmitter(), new SseEmitter()).forEach(realSubscribers::add);
         VehicleStatusBroadcaster sharedBroadcaster = new VehicleStatusBroadcaster(
                 query, realSubscribers, PROPERTIES, Clock.fixed(STARTED_AT, ZoneOffset.UTC));
-        given(query.findChangesSince(any())).willReturn(changes(FIRST_AS_OF, VEHICLE), changes(SECOND_AS_OF));
+        given(query.getChangesSince(any())).willReturn(changes(FIRST_AS_OF, VEHICLE), changes(SECOND_AS_OF));
 
         sharedBroadcaster.broadcastChanges();
         sharedBroadcaster.broadcastChanges();
 
-        verify(query, times(2)).findChangesSince(any());
+        verify(query, times(2)).getChangesSince(any());
     }
 
     @Test
     @DisplayName("MONITORING-POL-001: 첫 주기는 시작 시각보다 겹침 시간만큼 앞선 시각부터 조회한다")
     void firstPeriodQueriesFromStartMinusOverlap() {
-        given(query.findChangesSince(any())).willReturn(changes(FIRST_AS_OF));
+        given(query.getChangesSince(any())).willReturn(changes(FIRST_AS_OF));
 
         broadcaster.broadcastChanges();
 
-        verify(query).findChangesSince(STARTED_AT.minus(OVERLAP));
+        verify(query).getChangesSince(STARTED_AT.minus(OVERLAP));
     }
 
     @Test
     @DisplayName("MONITORING-POL-001: 다음 주기는 이전 기준 시각보다 겹침 시간만큼 앞선 시각부터 조회한다")
     void nextPeriodQueriesFromPreviousAsOfMinusOverlap() {
-        given(query.findChangesSince(any())).willReturn(changes(FIRST_AS_OF), changes(SECOND_AS_OF));
+        given(query.getChangesSince(any())).willReturn(changes(FIRST_AS_OF), changes(SECOND_AS_OF));
 
         broadcaster.broadcastChanges();
         broadcaster.broadcastChanges();
 
-        verify(query).findChangesSince(FIRST_AS_OF.minus(OVERLAP));
+        verify(query).getChangesSince(FIRST_AS_OF.minus(OVERLAP));
     }
 
     @Test
     @DisplayName("MONITORING-REQ-001: 변경이 있으면 구독자 전체에 보낸다")
     void broadcastsChanges() {
-        given(query.findChangesSince(any())).willReturn(changes(FIRST_AS_OF, VEHICLE));
+        given(query.getChangesSince(any())).willReturn(changes(FIRST_AS_OF, VEHICLE));
 
         broadcaster.broadcastChanges();
 
@@ -86,7 +87,7 @@ class VehicleStatusBroadcasterTest {
     @Test
     @DisplayName("MONITORING-REQ-001: 변경이 없으면 보내지 않는다")
     void doesNotBroadcastWithoutChanges() {
-        given(query.findChangesSince(any())).willReturn(changes(FIRST_AS_OF));
+        given(query.getChangesSince(any())).willReturn(changes(FIRST_AS_OF));
 
         broadcaster.broadcastChanges();
 
@@ -96,7 +97,7 @@ class VehicleStatusBroadcasterTest {
     @Test
     @DisplayName("MONITORING-POL-001: 겹침 조회로 다시 잡힌 상태는 다시 보내지 않는다")
     void doesNotBroadcastOverlappedStatusAgain() {
-        given(query.findChangesSince(any())).willReturn(changes(FIRST_AS_OF, VEHICLE), changes(SECOND_AS_OF, VEHICLE));
+        given(query.getChangesSince(any())).willReturn(changes(FIRST_AS_OF, VEHICLE), changes(SECOND_AS_OF, VEHICLE));
 
         broadcaster.broadcastChanges();
         broadcaster.broadcastChanges();
@@ -107,7 +108,7 @@ class VehicleStatusBroadcasterTest {
     @Test
     @DisplayName("MONITORING-POL-001: 조회가 실패하면 다음 주기에 같은 구간부터 다시 조회한다")
     void retriesSameRangeAfterQueryFailure() {
-        given(query.findChangesSince(any()))
+        given(query.getChangesSince(any()))
                 .willThrow(new IllegalStateException("db down"))
                 .willReturn(changes(FIRST_AS_OF));
 
@@ -115,7 +116,34 @@ class VehicleStatusBroadcasterTest {
         assertThatThrownBy(broadcaster::broadcastChanges).isInstanceOf(IllegalStateException.class);
         broadcaster.broadcastChanges();
 
-        verify(query, times(2)).findChangesSince(STARTED_AT.minus(OVERLAP));
+        verify(query, times(2)).getChangesSince(STARTED_AT.minus(OVERLAP));
+    }
+
+    @Test
+    @DisplayName("MONITORING-POL-001: 연결된 대시보드가 없으면 변경분을 조회하지 않는다")
+    void skipsQueryWithoutSubscribers() {
+        given(subscribers.isEmpty()).willReturn(true);
+
+        broadcaster.broadcastChanges();
+
+        verifyNoInteractions(query);
+        verify(subscribers, never()).broadcast(any());
+    }
+
+    @Test
+    @DisplayName("MONITORING-POL-001: 구독자 없이 건너뛴 뒤에는 마지막으로 건너뛴 시각보다 겹침 시간만큼 앞선 시각부터 조회한다")
+    void queriesFromLastSkipMinusOverlapAfterIdle() {
+        Instant idleAt = Instant.parse("2026-10-01T13:00:00Z");
+        Clock clock = mock(Clock.class);
+        given(clock.instant()).willReturn(STARTED_AT, idleAt);
+        VehicleStatusBroadcaster idleBroadcaster = new VehicleStatusBroadcaster(query, subscribers, PROPERTIES, clock);
+        given(subscribers.isEmpty()).willReturn(true, false);
+        given(query.getChangesSince(any())).willReturn(changes(SECOND_AS_OF));
+
+        idleBroadcaster.broadcastChanges();
+        idleBroadcaster.broadcastChanges();
+
+        verify(query).getChangesSince(idleAt.minus(OVERLAP));
     }
 
     private VehicleStatusChanges changes(Instant asOf, VehicleStatus... statuses) {

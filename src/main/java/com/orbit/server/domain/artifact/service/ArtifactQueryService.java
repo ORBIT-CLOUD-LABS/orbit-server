@@ -17,6 +17,7 @@ import org.springframework.util.StringUtils;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ArtifactQueryService {
 
     private final ArtifactRepository artifactRepository;
@@ -27,7 +28,6 @@ public class ArtifactQueryService {
      * @param model 차종. 선택이며, null 이거나 공백이면 필터링하지 않는다
      * @return 최근 등록한 순서의 Origin 파일. 없으면 빈 목록
      */
-    @Transactional(readOnly = true)
     public List<ArtifactSummary> findAll(String model) {
         // ?model= 처럼 값 없이 온 필터는 필터가 없는 것으로 본다
         if (!StringUtils.hasText(model)) {
@@ -44,7 +44,6 @@ public class ArtifactQueryService {
      * @return 이 ID 의 Origin 파일
      * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND
      */
-    @Transactional(readOnly = true)
     public ArtifactSummary getById(Long artifactId) {
         return artifactRepository
                 .findSummaryById(artifactId)
@@ -57,7 +56,6 @@ public class ArtifactQueryService {
      * @param artifactIds Artifact ID. 비어 있으면 빈 목록
      * @return 이 ID 들의 Origin 파일. 순서는 정하지 않으며 없는 ID 는 빠진다
      */
-    @Transactional(readOnly = true)
     public List<ArtifactSummary> findAllByIds(Collection<Long> artifactIds) {
         return artifactRepository.findSummariesByIds(artifactIds);
     }

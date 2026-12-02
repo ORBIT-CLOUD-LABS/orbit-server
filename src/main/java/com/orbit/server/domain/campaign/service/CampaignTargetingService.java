@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CampaignTargetingService {
 
     private static final String TARGET_VERSION_NAME = "목표 버전";
@@ -39,7 +40,6 @@ public class CampaignTargetingService {
      * @return 대상 캠페인 ID. 대상이 아니면 빈 값
      */
     // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
-    @Transactional(readOnly = true)
     public Optional<Long> findTargetCampaignId(TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         return campaignRepository.findAllActiveByModel(vehicle.model()).stream()
@@ -58,7 +58,6 @@ public class CampaignTargetingService {
      * @param campaignId 캠페인 ID
      * @return 캠페인이 있으면 true
      */
-    @Transactional(readOnly = true)
     public boolean exists(Long campaignId) {
         return campaignRepository.existsById(campaignId);
     }
@@ -77,7 +76,6 @@ public class CampaignTargetingService {
      *     맞지 않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
      */
     // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
-    @Transactional(readOnly = true)
     public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
@@ -104,7 +102,6 @@ public class CampaignTargetingService {
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
     // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
-    @Transactional(readOnly = true)
     public long countPendingTargets(Long campaignId, List<TargetVehicleCriteria> candidates) {
         Campaign campaign = getCampaign(campaignId);
         return countPending(campaign, toTargetCampaign(campaign), candidates);
