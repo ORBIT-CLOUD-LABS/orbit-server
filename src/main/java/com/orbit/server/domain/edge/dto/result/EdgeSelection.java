@@ -1,4 +1,4 @@
-package com.orbit.server.domain.edge.service.result;
+package com.orbit.server.domain.edge.dto.result;
 
 import java.util.List;
 

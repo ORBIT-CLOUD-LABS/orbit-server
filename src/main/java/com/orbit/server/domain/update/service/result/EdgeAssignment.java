@@ -1,6 +1,6 @@
 package com.orbit.server.domain.update.service.result;
 
-import com.orbit.server.domain.edge.service.result.SelectedEdge;
+import com.orbit.server.domain.edge.dto.result.SelectedEdge;
 import java.time.Instant;
 import java.util.List;
 
