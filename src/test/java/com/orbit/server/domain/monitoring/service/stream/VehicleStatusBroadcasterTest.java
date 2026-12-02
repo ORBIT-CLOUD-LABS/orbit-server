@@ -22,6 +22,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.json.JsonMapper;
 
 class VehicleStatusBroadcasterTest {
 
@@ -41,7 +42,8 @@ class VehicleStatusBroadcasterTest {
     @Test
     @DisplayName("MONITORING-POL-001: 연결 수와 관계없이 주기마다 변경분을 한 번만 조회한다")
     void queriesOncePerPeriodRegardlessOfSubscribers() {
-        VehicleStatusSubscribers realSubscribers = new VehicleStatusSubscribers(Runnable::run);
+        VehicleStatusSubscribers realSubscribers =
+                new VehicleStatusSubscribers(JsonMapper.builder().build(), Runnable::run);
         List.of(new SseEmitter(), new SseEmitter(), new SseEmitter()).forEach(realSubscribers::add);
         VehicleStatusBroadcaster sharedBroadcaster = new VehicleStatusBroadcaster(
                 query, realSubscribers, PROPERTIES, Clock.fixed(STARTED_AT, ZoneOffset.UTC));

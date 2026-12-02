@@ -1,6 +1,7 @@
 package com.orbit.server.domain.monitoring.service.stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.orbit.server.domain.monitoring.dto.projection.VehicleLastLocation;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
@@ -10,15 +11,23 @@ import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusSnapshot;
 import com.orbit.server.domain.monitoring.dto.response.VehicleStatusResponse;
 import com.orbit.server.domain.monitoring.dto.response.VehicleStatusSnapshotResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,9 +37,11 @@ class VehicleStatusSubscribersTest {
     private static final VehicleStatus VEHICLE = VehicleStatusFixture.withoutResult("vehicle-001", AS_OF);
     private static final VehicleStatusChanges CHANGES = new VehicleStatusChanges(AS_OF, List.of(VEHICLE));
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+    private static final String VEHICLE_JSON =
+            JSON_MAPPER.writeValueAsString(List.of(VehicleStatusResponse.from(VEHICLE)));
 
     // 보내기를 호출한 스레드에서 바로 돌려 이벤트를 넣은 직후 보낸 내용을 확인한다
-    private final VehicleStatusSubscribers subscribers = new VehicleStatusSubscribers(Runnable::run);
+    private final VehicleStatusSubscribers subscribers = new VehicleStatusSubscribers(JSON_MAPPER, Runnable::run);
 
     @Test
     @DisplayName("MONITORING-REQ-001: 변경분을 모든 구독자에게 기준 시각을 id 로 한 vehicles 이벤트로 보낸다")
@@ -45,8 +56,38 @@ class VehicleStatusSubscribersTest {
                     .singleElement()
                     .satisfies(text ->
                             assertThat(text).contains("event:vehicles\n", "id:2026-10-01T12:00:00.123Z\n", "data:"));
-            assertThat(emitter.data).containsExactly(List.of(VehicleStatusResponse.from(VEHICLE)));
+            assertThat(emitter.json()).containsExactly(VEHICLE_JSON);
         });
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-001: 구독자가 여럿이어도 변경분은 한 번만 직렬화해 같은 JSON 을 보낸다")
+    void serializesChangesOnceForAllSubscribers() {
+        RecordingEmitter first = subscribe();
+        RecordingEmitter second = subscribe();
+
+        subscribers.broadcast(CHANGES);
+
+        assertThat(first.data).singleElement().isSameAs(second.data.getFirst());
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-001: 미리 직렬화한 vehicles 이벤트는 다시 감싸거나 문자셋을 바꾸지 않고 UTF-8 JSON 그대로 내보낸다")
+    void writesSerializedVehiclesAsRawUtf8Json() throws Exception {
+        VehicleStatus vehicle = VehicleStatusFixture.withoutResult("차량-001", AS_OF);
+        SseEmitter emitter = new SseEmitter();
+        subscribers.add(emitter);
+        subscribers.broadcast(new VehicleStatusChanges(AS_OF, List.of(vehicle)));
+        emitter.complete();
+        MockMvc mockMvc =
+                MockMvcBuilders.standaloneSetup(new EmitterController(emitter)).build();
+
+        MvcResult result = mockMvc.perform(get("/stream").accept(MediaType.TEXT_EVENT_STREAM))
+                .andReturn();
+
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains(
+                        "data:" + JSON_MAPPER.writeValueAsString(List.of(VehicleStatusResponse.from(vehicle))) + "\n");
     }
 
     @Test
@@ -58,10 +99,7 @@ class VehicleStatusSubscribersTest {
 
         subscribers.broadcast(CHANGES);
 
-        assertThat(emitter.data)
-                .singleElement()
-                .satisfies(data -> assertThat(JSON_MAPPER.writeValueAsString(data))
-                        .isEqualTo(JSON_MAPPER.writeValueAsString(snapshot.vehicles())));
+        assertThat(emitter.json()).containsExactly(JSON_MAPPER.writeValueAsString(snapshot.vehicles()));
     }
 
     @Test
@@ -83,15 +121,13 @@ class VehicleStatusSubscribersTest {
 
         subscribers.broadcast(new VehicleStatusChanges(AS_OF, List.of(located)));
 
-        assertThat(emitter.data)
-                .singleElement()
-                .satisfies(data -> assertThat(JSON_MAPPER.writeValueAsString(data))
-                        .isEqualTo("[{\"vehicleId\":\"vehicle-001\",\"model\":\"model-a\",\"currentVersion\":\"1.0.0\","
-                                + "\"lastSeenAt\":\"2026-10-01T12:00:00.123Z\",\"updatedAt\":\"2026-10-01T12:00:00.123Z\","
-                                + "\"campaignId\":7,\"lastResult\":\"FAILED\",\"failureReason\":\"SIGNATURE_INVALID\","
-                                + "\"location\":{\"latitude\":37.5665,\"longitude\":126.978,"
-                                + "\"updatedAt\":\"2026-10-01T12:00:00.123Z\"},"
-                                + "\"assignedEdgeId\":\"edge-seoul\",\"downloadedEdgeId\":\"edge-daejeon\"}]"));
+        assertThat(emitter.json())
+                .containsExactly("[{\"vehicleId\":\"vehicle-001\",\"model\":\"model-a\",\"currentVersion\":\"1.0.0\","
+                        + "\"lastSeenAt\":\"2026-10-01T12:00:00.123Z\",\"updatedAt\":\"2026-10-01T12:00:00.123Z\","
+                        + "\"campaignId\":7,\"lastResult\":\"FAILED\",\"failureReason\":\"SIGNATURE_INVALID\","
+                        + "\"location\":{\"latitude\":37.5665,\"longitude\":126.978,"
+                        + "\"updatedAt\":\"2026-10-01T12:00:00.123Z\"},"
+                        + "\"assignedEdgeId\":\"edge-seoul\",\"downloadedEdgeId\":\"edge-daejeon\"}]");
     }
 
     @Test
@@ -101,10 +137,10 @@ class VehicleStatusSubscribersTest {
 
         subscribers.broadcast(CHANGES);
 
-        assertThat(emitter.data)
+        assertThat(emitter.json())
                 .singleElement()
-                .satisfies(data -> assertThat(JSON_MAPPER.writeValueAsString(data))
-                        .contains("\"location\":null", "\"assignedEdgeId\":null", "\"downloadedEdgeId\":null"));
+                .asString()
+                .contains("\"location\":null", "\"assignedEdgeId\":null", "\"downloadedEdgeId\":null");
     }
 
     @Test
@@ -118,7 +154,7 @@ class VehicleStatusSubscribersTest {
         assertThat(target.texts)
                 .singleElement()
                 .satisfies(text -> assertThat(text).contains("event:vehicles\n", "id:2026-10-01T12:00:00.123Z\n"));
-        assertThat(target.data).containsExactly(List.of(VehicleStatusResponse.from(VEHICLE)));
+        assertThat(target.json()).containsExactly(VEHICLE_JSON);
         assertThat(other.texts).isEmpty();
     }
 
@@ -212,7 +248,7 @@ class VehicleStatusSubscribersTest {
     @Test
     @DisplayName("MONITORING-REQ-001: 한 연결의 전송이 막혀도 다른 구독자에게는 보낸다")
     void slowSubscriberDoesNotBlockOthers() throws InterruptedException {
-        VehicleStatusSubscribers concurrent = new VehicleStatusSubscribers();
+        VehicleStatusSubscribers concurrent = new VehicleStatusSubscribers(JSON_MAPPER);
         CountDownLatch release = new CountDownLatch(1);
         CountDownLatch received = new CountDownLatch(1);
         concurrent.add(new BlockingEmitter(release));
@@ -231,7 +267,7 @@ class VehicleStatusSubscribersTest {
     @DisplayName("MONITORING-REQ-001: 이벤트를 읽지 않아 대기열이 가득 찬 연결은 끊어 재연결로 따라잡게 한다")
     void closesSubscriberWhenPendingEventsOverflow() {
         List<Runnable> heldTasks = new ArrayList<>();
-        VehicleStatusSubscribers holding = new VehicleStatusSubscribers(heldTasks::add);
+        VehicleStatusSubscribers holding = new VehicleStatusSubscribers(JSON_MAPPER, heldTasks::add);
         RecordingEmitter stalled = new RecordingEmitter();
         holding.add(stalled);
 
@@ -249,7 +285,7 @@ class VehicleStatusSubscribersTest {
     @DisplayName("MONITORING-REQ-001: 한 연결에는 넣은 순서대로 보낸다")
     void sendsInEnqueuedOrder() {
         List<Runnable> heldTasks = new ArrayList<>();
-        VehicleStatusSubscribers holding = new VehicleStatusSubscribers(heldTasks::add);
+        VehicleStatusSubscribers holding = new VehicleStatusSubscribers(JSON_MAPPER, heldTasks::add);
         RecordingEmitter emitter = new RecordingEmitter();
         holding.add(emitter);
 
@@ -266,6 +302,22 @@ class VehicleStatusSubscribersTest {
         RecordingEmitter emitter = new RecordingEmitter();
         subscribers.add(emitter);
         return emitter;
+    }
+
+    // 실제 MVC 가 SSE 이벤트를 응답에 쓰는 경로(메시지 컨버터 선택·문자셋)를 거치도록 연결을 그대로 돌려준다
+    @RestController
+    static class EmitterController {
+
+        private final SseEmitter emitter;
+
+        EmitterController(SseEmitter emitter) {
+            this.emitter = emitter;
+        }
+
+        @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+        public SseEmitter stream() {
+            return emitter;
+        }
     }
 
     // 상대가 읽지 않아 TCP 버퍼가 찬 연결처럼 풀어 줄 때까지 보내기가 막힌다
@@ -307,7 +359,7 @@ class VehicleStatusSubscribersTest {
     private static class RecordingEmitter extends SseEmitter {
 
         private final List<String> texts = new ArrayList<>();
-        private final List<Object> data = new ArrayList<>();
+        private final List<byte[]> data = new ArrayList<>();
         private Runnable completionCallback;
         private Runnable timeoutCallback;
         private Consumer<Throwable> errorCallback;
@@ -326,13 +378,20 @@ class VehicleStatusSubscribersTest {
             if (failOnSend) {
                 throw new IOException("broken pipe");
             }
-            List<Object> parts =
-                    builder.build().stream().map(DataWithMediaType::getData).toList();
-            texts.add(parts.stream()
-                    .filter(String.class::isInstance)
-                    .map(String.class::cast)
+            // 이벤트 틀(event·id·data: 접두어)은 텍스트로, 본문은 JSON 으로 담기므로 미디어 타입으로 나눠 기록한다
+            Map<Boolean, List<DataWithMediaType>> parts = builder.build().stream()
+                    .collect(Collectors.partitioningBy(part -> MediaType.APPLICATION_JSON.equals(part.getMediaType())));
+            texts.add(parts.get(false).stream()
+                    .map(part -> (String) part.getData())
                     .collect(Collectors.joining()));
-            parts.stream().filter(part -> !(part instanceof String)).forEach(data::add);
+            parts.get(true).stream().map(part -> (byte[]) part.getData()).forEach(data::add);
+        }
+
+        // 본문은 응답에 쓰일 UTF-8 바이트로 담기므로 문자열로 풀어 비교한다
+        private List<String> json() {
+            return data.stream()
+                    .map(bytes -> new String(bytes, StandardCharsets.UTF_8))
+                    .toList();
         }
 
         @Override
