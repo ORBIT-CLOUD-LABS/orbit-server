@@ -1,4 +1,4 @@
-package com.orbit.server.domain.artifact.service.result;
+package com.orbit.server.domain.artifact.dto.projection;
 
 import java.time.Instant;
 

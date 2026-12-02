@@ -1,4 +1,4 @@
-package com.orbit.server.domain.artifact.service.command;
+package com.orbit.server.domain.artifact.dto.command;
 
 import com.orbit.server.domain.artifact.domain.ArtifactRelease;
 import java.util.Objects;

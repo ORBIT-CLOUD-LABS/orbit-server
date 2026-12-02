@@ -1,4 +1,4 @@
-package com.orbit.server.domain.artifact.service.result;
+package com.orbit.server.domain.artifact.dto.result;
 
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
 import com.orbit.server.domain.artifact.domain.ArtifactSignature;
