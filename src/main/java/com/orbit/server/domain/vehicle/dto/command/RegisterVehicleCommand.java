@@ -1,4 +1,4 @@
-package com.orbit.server.domain.vehicle.service.command;
+package com.orbit.server.domain.vehicle.dto.command;
 
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;

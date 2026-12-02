@@ -1,4 +1,4 @@
-package com.orbit.server.domain.vehicle.service.result;
+package com.orbit.server.domain.vehicle.dto.result;
 
 import com.orbit.server.domain.vehicle.domain.VehicleToken;
 import java.time.Instant;
