@@ -3,10 +3,10 @@ package com.orbit.server.domain.monitoring.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
 import com.orbit.server.domain.monitoring.repository.VehicleStatusViewRepository;
 import com.orbit.server.domain.monitoring.service.config.DashboardStreamProperties;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
 import com.orbit.server.domain.update.dto.command.CheckInCommand;
 import com.orbit.server.domain.update.service.CheckInService;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;

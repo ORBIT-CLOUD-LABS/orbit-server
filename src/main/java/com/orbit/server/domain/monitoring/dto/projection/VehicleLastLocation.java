@@ -1,4 +1,4 @@
-package com.orbit.server.domain.monitoring.service.result;
+package com.orbit.server.domain.monitoring.dto.projection;
 
 import java.time.Instant;
 import java.util.Optional;

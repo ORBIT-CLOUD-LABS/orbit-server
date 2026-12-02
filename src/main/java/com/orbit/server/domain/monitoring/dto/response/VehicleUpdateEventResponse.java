@@ -1,6 +1,6 @@
 package com.orbit.server.domain.monitoring.dto.response;
 
-import com.orbit.server.domain.monitoring.service.result.VehicleUpdateAttempt;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleUpdateAttempt;
 import java.time.Instant;
 
 /**

@@ -1,4 +1,4 @@
-package com.orbit.server.domain.monitoring.service.count;
+package com.orbit.server.domain.monitoring.dto.projection;
 
 import java.util.Objects;
 

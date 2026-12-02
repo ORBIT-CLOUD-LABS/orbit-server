@@ -1,8 +1,9 @@
-package com.orbit.server.domain.monitoring.service.count;
+package com.orbit.server.domain.monitoring.dto.result;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
+import com.orbit.server.domain.monitoring.dto.projection.CampaignResultCount;
 import com.orbit.server.domain.shared.FailureReason;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;

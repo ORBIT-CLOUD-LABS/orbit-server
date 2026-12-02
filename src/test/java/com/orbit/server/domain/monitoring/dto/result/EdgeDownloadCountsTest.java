@@ -1,7 +1,8 @@
-package com.orbit.server.domain.monitoring.service.count;
+package com.orbit.server.domain.monitoring.dto.result;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.orbit.server.domain.monitoring.dto.projection.EdgeDownloadCount;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,5 +1,6 @@
-package com.orbit.server.domain.monitoring.service.count;
+package com.orbit.server.domain.monitoring.dto.result;
 
+import com.orbit.server.domain.monitoring.dto.projection.CampaignResultCount;
 import com.orbit.server.domain.shared.FailureReason;
 import java.util.Collections;
 import java.util.EnumMap;
