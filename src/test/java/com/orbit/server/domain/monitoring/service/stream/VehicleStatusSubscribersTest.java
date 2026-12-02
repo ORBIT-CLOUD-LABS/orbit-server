@@ -6,6 +6,9 @@ import com.orbit.server.domain.monitoring.dto.projection.VehicleLastLocation;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusFixture;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusSnapshot;
+import com.orbit.server.domain.monitoring.dto.response.VehicleStatusResponse;
+import com.orbit.server.domain.monitoring.dto.response.VehicleStatusSnapshotResponse;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,7 +27,6 @@ class VehicleStatusSubscribersTest {
     private static final Instant AS_OF = Instant.parse("2026-10-01T12:00:00.123Z");
     private static final VehicleStatus VEHICLE = VehicleStatusFixture.withoutResult("vehicle-001", AS_OF);
     private static final VehicleStatusChanges CHANGES = new VehicleStatusChanges(AS_OF, List.of(VEHICLE));
-    // SSE 는 응답 DTO 를 거치지 않고 차량 상태를 그대로 JSON 으로 내보내므로, 직렬화한 모양을 명세와 맞춰 본다
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
     // 보내기를 호출한 스레드에서 바로 돌려 이벤트를 넣은 직후 보낸 내용을 확인한다
@@ -43,8 +45,23 @@ class VehicleStatusSubscribersTest {
                     .singleElement()
                     .satisfies(text ->
                             assertThat(text).contains("event:vehicles\n", "id:2026-10-01T12:00:00.123Z\n", "data:"));
-            assertThat(emitter.data).containsExactly(List.of(VEHICLE));
+            assertThat(emitter.data).containsExactly(List.of(VehicleStatusResponse.from(VEHICLE)));
         });
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-001: vehicles 이벤트는 스냅샷 응답의 차량과 같은 응답 타입·JSON 으로 보낸다")
+    void sendsVehiclesInSnapshotResponseFormat() {
+        RecordingEmitter emitter = subscribe();
+        VehicleStatusSnapshotResponse snapshot =
+                VehicleStatusSnapshotResponse.from(new VehicleStatusSnapshot(AS_OF, List.of(VEHICLE)));
+
+        subscribers.broadcast(CHANGES);
+
+        assertThat(emitter.data)
+                .singleElement()
+                .satisfies(data -> assertThat(JSON_MAPPER.writeValueAsString(data))
+                        .isEqualTo(JSON_MAPPER.writeValueAsString(snapshot.vehicles())));
     }
 
     @Test
@@ -101,7 +118,7 @@ class VehicleStatusSubscribersTest {
         assertThat(target.texts)
                 .singleElement()
                 .satisfies(text -> assertThat(text).contains("event:vehicles\n", "id:2026-10-01T12:00:00.123Z\n"));
-        assertThat(target.data).containsExactly(List.of(VEHICLE));
+        assertThat(target.data).containsExactly(List.of(VehicleStatusResponse.from(VEHICLE)));
         assertThat(other.texts).isEmpty();
     }
 

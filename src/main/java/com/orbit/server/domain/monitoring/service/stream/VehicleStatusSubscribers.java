@@ -1,6 +1,8 @@
 package com.orbit.server.domain.monitoring.service.stream;
 
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.response.VehicleStatusResponse;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -98,10 +100,13 @@ public class VehicleStatusSubscribers {
                 .forEach(connection -> connection.enqueue(SseEmitter.event().comment(KEEP_ALIVE_COMMENT)));
     }
 
+    // 스냅샷과 같은 응답 타입으로 보내, 조회 결과에 필드가 늘어도 SSE 에만 새어 나가지 않게 한다
     private SseEventBuilder vehiclesEvent(VehicleStatusChanges changes) {
+        List<VehicleStatusResponse> vehicles =
+                changes.vehicles().stream().map(VehicleStatusResponse::from).toList();
         return SseEmitter.event()
                 .name(VEHICLES_EVENT)
                 .id(changes.asOf().toString())
-                .data(changes.vehicles(), MediaType.APPLICATION_JSON);
+                .data(vehicles, MediaType.APPLICATION_JSON);
     }
 }
