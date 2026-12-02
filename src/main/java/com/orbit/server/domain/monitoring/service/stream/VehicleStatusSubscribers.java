@@ -1,10 +1,10 @@
 package com.orbit.server.domain.monitoring.service.stream;
 
 import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
-import java.io.IOException;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import lombok.extern.slf4j.Slf4j;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -14,16 +14,28 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter.SseEvent
  * 이 pod 에 연결된 대시보드 SSE 구독자 목록. 변경분 조회는 pod 당 한 번만 하고 그 결과를 여기 모인 연결 전체에 보낸다.
  * (MONITORING-REQ-001 / MONITORING-POL-001)
  *
- * <p>스케줄러 스레드가 보내는 동안 요청 스레드가 연결을 더하고 빼므로 동시성 집합에 담는다.
+ * <p>보내기는 연결마다 따로 돌아 이 클래스의 메서드는 전송을 기다리지 않는다. 스케줄러 스레드가 이벤트를 넣는 동안 요청 스레드가
+ * 연결을 더하고 빼므로 동시성 맵에 담는다.
  */
-@Slf4j
 @Component
 public class VehicleStatusSubscribers {
 
     private static final String VEHICLES_EVENT = "vehicles";
     private static final String KEEP_ALIVE_COMMENT = "keep-alive";
+    private static final String SENDER_THREAD_PREFIX = "dashboard-sse-";
 
-    private final Set<SseEmitter> emitters = ConcurrentHashMap.newKeySet();
+    private final Map<SseEmitter, DashboardConnection> connections = new ConcurrentHashMap<>();
+    private final Executor senderExecutor;
+
+    // 전송은 대부분 상대가 읽기를 기다리는 시간이라, 연결 수만큼 플랫폼 스레드를 두지 않고 가상 스레드에서 돌린다
+    public VehicleStatusSubscribers() {
+        this(virtualThreadExecutor());
+    }
+
+    /** @param senderExecutor 연결마다 이벤트를 보낼 작업을 돌릴 실행기. 테스트는 호출한 스레드에서 바로 돌리는 실행기를 넘긴다 */
+    VehicleStatusSubscribers(Executor senderExecutor) {
+        this.senderExecutor = senderExecutor;
+    }
 
     /**
      * 연결을 구독자로 더한다. 연결이 끝나거나 시간이 다 되거나 오류가 나면 목록에서 뺀다.
@@ -31,34 +43,40 @@ public class VehicleStatusSubscribers {
      * @param emitter 대시보드와 연결된 SSE
      */
     public void add(SseEmitter emitter) {
-        emitter.onCompletion(() -> emitters.remove(emitter));
-        emitter.onTimeout(() -> emitters.remove(emitter));
-        emitter.onError(error -> emitters.remove(emitter));
-        emitters.add(emitter);
+        emitter.onCompletion(() -> remove(emitter));
+        emitter.onTimeout(() -> remove(emitter));
+        emitter.onError(error -> remove(emitter));
+        connections.put(emitter, new DashboardConnection(emitter, senderExecutor, () -> connections.remove(emitter)));
     }
 
     /**
-     * 연결을 구독자에서 뺀다. 연결이 시작되기 전에 실패해 종료 콜백이 오지 않는 경우에 쓴다.
+     * 연결을 구독자에서 빼고 아직 보내지 않은 이벤트를 버린다. 연결이 시작되기 전에 실패해 종료 콜백이 오지 않는 경우에도 쓴다.
      *
      * @param emitter 뺄 연결
      */
     public void remove(SseEmitter emitter) {
-        emitters.remove(emitter);
+        DashboardConnection connection = connections.remove(emitter);
+        if (connection != null) {
+            connection.close();
+        }
     }
 
     /** @return 이 pod 에 연결된 대시보드가 없으면 true */
     public boolean isEmpty() {
-        return emitters.isEmpty();
+        return connections.isEmpty();
     }
 
     /**
      * 변경분을 한 연결에만 {@code event: vehicles} 로 보낸다. 재연결한 대시보드가 놓친 변경분을 따라잡을 때 쓴다.
      *
-     * @param emitter 받을 연결
+     * @param emitter 받을 연결. 이미 빠진 연결이면 보내지 않는다
      * @param changes 보낼 변경분
      */
     public void sendTo(SseEmitter emitter, VehicleStatusChanges changes) {
-        send(emitter, vehiclesEvent(changes));
+        DashboardConnection connection = connections.get(emitter);
+        if (connection != null) {
+            connection.enqueue(vehiclesEvent(changes));
+        }
     }
 
     /**
@@ -69,12 +87,14 @@ public class VehicleStatusSubscribers {
      */
     public void broadcast(VehicleStatusChanges changes) {
         // 이벤트 빌더는 만들 때 내용을 덧붙여 바꾸므로 연결마다 새로 만든다
-        emitters.forEach(emitter -> send(emitter, vehiclesEvent(changes)));
+        connections.values().forEach(connection -> connection.enqueue(vehiclesEvent(changes)));
     }
 
     /** 프록시·로드밸런서가 유휴 연결을 끊지 않도록 모든 구독자에게 {@code : keep-alive} 주석을 보낸다. */
     public void sendKeepAlive() {
-        emitters.forEach(emitter -> send(emitter, SseEmitter.event().comment(KEEP_ALIVE_COMMENT)));
+        connections
+                .values()
+                .forEach(connection -> connection.enqueue(SseEmitter.event().comment(KEEP_ALIVE_COMMENT)));
     }
 
     private SseEventBuilder vehiclesEvent(VehicleStatusChanges changes) {
@@ -84,14 +104,8 @@ public class VehicleStatusSubscribers {
                 .data(changes.vehicles(), MediaType.APPLICATION_JSON);
     }
 
-    // 보내지 못한 연결은 이미 끊긴 것이다. 컨테이너가 오류 콜백으로 정리하지만, 그 전에 다음 전송에서 다시 시도하지 않도록 바로 뺀다.
-    // 한 연결의 실패가 다른 구독자 전송을 막지 않도록 예외를 밖으로 던지지 않는다
-    private void send(SseEmitter emitter, SseEventBuilder event) {
-        try {
-            emitter.send(event);
-        } catch (IOException | IllegalStateException e) {
-            emitters.remove(emitter);
-            log.debug("대시보드 SSE 연결에 보내지 못해 구독자에서 뺐습니다", e);
-        }
+    private static Executor virtualThreadExecutor() {
+        ThreadFactory threads = Thread.ofVirtual().name(SENDER_THREAD_PREFIX, 0).factory();
+        return task -> threads.newThread(task).start();
     }
 }

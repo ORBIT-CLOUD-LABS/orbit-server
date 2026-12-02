@@ -41,7 +41,7 @@ class VehicleStatusBroadcasterTest {
     @Test
     @DisplayName("MONITORING-POL-001: 연결 수와 관계없이 주기마다 변경분을 한 번만 조회한다")
     void queriesOncePerPeriodRegardlessOfSubscribers() {
-        VehicleStatusSubscribers realSubscribers = new VehicleStatusSubscribers();
+        VehicleStatusSubscribers realSubscribers = new VehicleStatusSubscribers(Runnable::run);
         List.of(new SseEmitter(), new SseEmitter(), new SseEmitter()).forEach(realSubscribers::add);
         VehicleStatusBroadcaster sharedBroadcaster = new VehicleStatusBroadcaster(
                 query, realSubscribers, PROPERTIES, Clock.fixed(STARTED_AT, ZoneOffset.UTC));

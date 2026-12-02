@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +27,8 @@ class VehicleStatusSubscribersTest {
     // SSE 는 응답 DTO 를 거치지 않고 차량 상태를 그대로 JSON 으로 내보내므로, 직렬화한 모양을 명세와 맞춰 본다
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
-    private final VehicleStatusSubscribers subscribers = new VehicleStatusSubscribers();
+    // 보내기를 호출한 스레드에서 바로 돌려 이벤트를 넣은 직후 보낸 내용을 확인한다
+    private final VehicleStatusSubscribers subscribers = new VehicleStatusSubscribers(Runnable::run);
 
     @Test
     @DisplayName("MONITORING-REQ-001: 변경분을 모든 구독자에게 기준 시각을 id 로 한 vehicles 이벤트로 보낸다")
@@ -189,10 +192,98 @@ class VehicleStatusSubscribersTest {
         assertThat(healthy.texts).hasSize(2);
     }
 
+    @Test
+    @DisplayName("MONITORING-REQ-001: 한 연결의 전송이 막혀도 다른 구독자에게는 보낸다")
+    void slowSubscriberDoesNotBlockOthers() throws InterruptedException {
+        VehicleStatusSubscribers concurrent = new VehicleStatusSubscribers();
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch received = new CountDownLatch(1);
+        concurrent.add(new BlockingEmitter(release));
+        concurrent.add(new SignalingEmitter(received));
+
+        try {
+            concurrent.broadcast(CHANGES);
+
+            assertThat(received.await(5, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-001: 이벤트를 읽지 않아 대기열이 가득 찬 연결은 끊어 재연결로 따라잡게 한다")
+    void closesSubscriberWhenPendingEventsOverflow() {
+        List<Runnable> heldTasks = new ArrayList<>();
+        VehicleStatusSubscribers holding = new VehicleStatusSubscribers(heldTasks::add);
+        RecordingEmitter stalled = new RecordingEmitter();
+        holding.add(stalled);
+
+        for (int i = 0; i <= DashboardConnection.MAX_PENDING_EVENTS; i++) {
+            holding.broadcast(CHANGES);
+        }
+        List.copyOf(heldTasks).forEach(Runnable::run);
+
+        assertThat(holding.isEmpty()).isTrue();
+        assertThat(stalled.completed).isTrue();
+        assertThat(stalled.texts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-001: 한 연결에는 넣은 순서대로 보낸다")
+    void sendsInEnqueuedOrder() {
+        List<Runnable> heldTasks = new ArrayList<>();
+        VehicleStatusSubscribers holding = new VehicleStatusSubscribers(heldTasks::add);
+        RecordingEmitter emitter = new RecordingEmitter();
+        holding.add(emitter);
+
+        holding.broadcast(CHANGES);
+        holding.sendKeepAlive();
+        List.copyOf(heldTasks).forEach(Runnable::run);
+
+        assertThat(emitter.texts).hasSize(2);
+        assertThat(emitter.texts.get(0)).contains("event:vehicles\n");
+        assertThat(emitter.texts.get(1)).isEqualTo(":keep-alive\n\n");
+    }
+
     private RecordingEmitter subscribe() {
         RecordingEmitter emitter = new RecordingEmitter();
         subscribers.add(emitter);
         return emitter;
+    }
+
+    // 상대가 읽지 않아 TCP 버퍼가 찬 연결처럼 풀어 줄 때까지 보내기가 막힌다
+    private static class BlockingEmitter extends SseEmitter {
+
+        private final CountDownLatch release;
+
+        private BlockingEmitter(CountDownLatch release) {
+            this.release = release;
+        }
+
+        @Override
+        public void send(SseEventBuilder builder) throws IOException {
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted", e);
+            }
+        }
+    }
+
+    // 이벤트를 받으면 알린다
+    private static class SignalingEmitter extends SseEmitter {
+
+        private final CountDownLatch received;
+
+        private SignalingEmitter(CountDownLatch received) {
+            this.received = received;
+        }
+
+        @Override
+        public void send(SseEventBuilder builder) {
+            received.countDown();
+        }
     }
 
     // 실제 응답 없이 보낸 내용과 등록한 콜백을 기록한다
@@ -205,6 +296,12 @@ class VehicleStatusSubscribersTest {
         private Consumer<Throwable> errorCallback;
         private boolean failOnSend;
         private int sendAttempts;
+        private boolean completed;
+
+        @Override
+        public void complete() {
+            completed = true;
+        }
 
         @Override
         public void send(SseEventBuilder builder) throws IOException {
