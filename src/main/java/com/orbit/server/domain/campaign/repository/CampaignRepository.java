@@ -23,11 +23,11 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
      * <p>HW 버전·지역·버전 범위는 여러 테이블에 걸치거나 문자열 비교가 틀리므로 DB 에서 거르지 않고, 차종으로만 좁힌 뒤 도메인에서 판정한다.
      *
      * @param model 대상 차종
-     * @return 이 차종의 활성 캠페인. HW 버전·지역까지 읽어 둔다. 없으면 빈 목록
+     * @return 이 차종의 활성 캠페인. 없으면 빈 목록
      */
     // idx_campaign_status_model 인덱스를 타도록 상태와 차종으로만 거른다.
-    // 판정이 캠페인마다 HW 버전·지역을 읽으므로 함께 읽어 캠페인 수만큼 쿼리가 늘지 않게 한다 (#155)
-    @EntityGraph(attributePaths = {"condition.target.hwVersions", "condition.target.regions"})
+    // 두 컬렉션을 함께 조인하면 캠페인마다 HW 수 × 지역 수만큼 행이 불어나므로 HW 버전·지역은 fetch join 하지 않고
+    // CampaignTarget 의 @BatchSize 로 읽는다 (#155)
     @Query("""
             select c from Campaign c
             where c.status = com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE
@@ -43,6 +43,7 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
      * @param id 캠페인 ID
      * @return 캠페인. 없으면 빈 값
      */
+    // 캠페인 하나라 두 컬렉션을 함께 조인해도 행은 HW 수 × 지역 수에 그치므로 한 번에 읽는다
     @EntityGraph(attributePaths = {"condition.target.hwVersions", "condition.target.regions"})
     Optional<Campaign> findWithTargetById(Long id);
 

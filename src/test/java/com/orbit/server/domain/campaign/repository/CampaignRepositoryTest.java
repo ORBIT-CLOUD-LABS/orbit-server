@@ -84,7 +84,7 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 HW 버전·지역까지 한 번에 읽는다")
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 HW 버전·지역을 컬렉션마다 한 번에 읽는다")
     void countsQueriesOfDuplicateCheck() {
         int activeCampaigns = 5;
         IntStream.range(0, activeCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
@@ -98,7 +98,8 @@ class CampaignRepositoryTest {
                                 .anyMatch(candidate::duplicates))
                         .isFalse());
 
-        assertThat(queries).isEqualTo(1);
+        // 캠페인 조회 1 + HW 버전 일괄 조회 1 + 지역 일괄 조회 1
+        assertThat(queries).isEqualTo(3);
     }
 
     private Campaign campaignOf(String model) {

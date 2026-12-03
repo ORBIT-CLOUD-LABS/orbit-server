@@ -68,7 +68,7 @@ class CampaignTargetingQueryCountTest {
     }
 
     @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 조건을 통과해도 캠페인 수와 상관없이 두 번 조회한다")
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 조건을 통과해도 캠페인 수만큼 쿼리가 늘지 않는다")
     void countsQueriesWhenAllCampaignsMatch() {
         List<Long> campaignIds = registerActiveCampaigns();
         AtomicReference<Long> target = new AtomicReference<>();
@@ -77,12 +77,12 @@ class CampaignTargetingQueryCountTest {
                 () -> target.set(service.findTargetCampaignId(VEHICLE, NOW).orElseThrow()));
 
         assertThat(target.get()).isEqualTo(campaignIds.getLast());
-        // 캠페인 조회 1 + 조건을 통과한 캠페인의 Artifact 일괄 조회 1
-        assertThat(queries).isEqualTo(2);
+        // 캠페인 조회 1 + HW 버전 일괄 조회 1 + 지역 일괄 조회 1 + Artifact 일괄 조회 1
+        assertThat(queries).isEqualTo(4);
     }
 
     @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 캠페인 조회 한 번으로 끝난다")
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 지역과 Artifact 는 읽지 않는다")
     void countsQueriesWhenNoCampaignMatches() {
         registerActiveCampaigns();
         TargetVehicleCriteria otherHw = new TargetVehicleCriteria("model-a", "hw-9", "KR", "1.0.0");
@@ -90,7 +90,8 @@ class CampaignTargetingQueryCountTest {
         long queries = countQueries(
                 () -> assertThat(service.findTargetCampaignId(otherHw, NOW)).isEmpty());
 
-        assertThat(queries).isEqualTo(1);
+        // 캠페인 조회 1 + HW 버전 일괄 조회 1
+        assertThat(queries).isEqualTo(2);
     }
 
     @Test
