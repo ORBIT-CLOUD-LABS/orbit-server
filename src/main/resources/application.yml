@@ -108,3 +108,14 @@ management:
           include: livenessState
         readiness:
           include: readinessState,db
+  metrics:
+    distribution:
+      # 일반 API 지연을 p95/p99 로 보려고 버킷을 내보낸다. 버킷은 태그 조합(uri·method·status·outcome·exception)과 pod 마다 생기므로 범위를 좁힌다.
+      # 5ms 아래는 대부분 health probe·prometheus 수집이고, 체크인 트랜잭션 타임아웃(3초)을 넉넉히 덮도록 10초까지 둔다.
+      # 그보다 긴 요청(펌웨어 업로드, 커넥션 풀 대기 타임아웃)은 +Inf 로 들어가므로 _max 로 본다
+      percentiles-histogram:
+        http.server.requests: true
+      minimum-expected-value:
+        http.server.requests: 5ms
+      maximum-expected-value:
+        http.server.requests: 10s
