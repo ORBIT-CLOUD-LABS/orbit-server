@@ -2,6 +2,7 @@ package com.orbit.server.domain.campaign.domain;
 
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.Column;
@@ -121,6 +122,21 @@ public class Campaign {
      */
     public boolean targets(TargetVehicle vehicle, Instant now) {
         return condition.matches(vehicle, now);
+    }
+
+    /**
+     * 차량이 카나리 현재 단계에 포함되는지 판정한다. 대상 조건은 {@link #targets} 로 따로 본다. (#190)
+     *
+     * <p>같은 차량은 단계가 바뀌어도 포함 여부가 흔들리지 않고, 한 번 포함되면 이후 단계에서도 포함된다.
+     *
+     * @param externalId 차량이 보낸 식별자. 포함 순서를 정하는 해시에 쓴다
+     * @param vehicle 판정할 차량. 우선 선정 방식이면 지역·생산 공장으로 우선 그룹을 가린다
+     * @return 현재 단계에 포함되거나 카나리 정책이 없는 캠페인이면 true
+     */
+    public boolean includesAtCurrentStage(String externalId, TargetVehicle vehicle) {
+        return getRollout()
+                .map(rollout -> rollout.includes(RolloutBucket.of(id, externalId), vehicle.region(), vehicle.factory()))
+                .orElse(true);
     }
 
     /**

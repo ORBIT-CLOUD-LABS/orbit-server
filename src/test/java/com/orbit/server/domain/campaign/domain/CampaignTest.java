@@ -118,6 +118,13 @@ class CampaignTest {
     }
 
     @Test
+    @DisplayName("#190: 카나리 정책 없는 캠페인은 모든 차량이 현재 단계에 포함된다")
+    void includesEveryVehicleWithoutRollout() {
+        assertThat(campaign.includesAtCurrentStage("vehicle-001", vehicleOf("hw-1", "1.0.5")))
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 없이 등록한 캠페인은 정책이 없다")
     void hasNoRolloutWithoutPolicy() {
         assertThat(campaign.getRollout()).isEmpty();
