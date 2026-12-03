@@ -13,7 +13,8 @@ class CampaignTest {
     private static final Long ARTIFACT_ID = 1L;
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
-    private static final CampaignTarget TARGET = new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"));
+    private static final CampaignTarget TARGET =
+            new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"), Set.of("factory-1", "factory-2"));
     private static final VersionRange RANGE = new VersionRange("1.0.0", "1.0.9");
 
     private final Campaign campaign = campaignOf(ARTIFACT_ID, conditionOf(TARGET, RANGE));
@@ -21,7 +22,8 @@ class CampaignTest {
     @Test
     @DisplayName("CAMPAIGN-POL-001: 파일과 대상 조건이 모두 같으면 중복이다")
     void duplicatesWhenSameArtifactAndTarget() {
-        CampaignTarget sameTarget = new CampaignTarget("model-a", Set.of("hw-2", "hw-1"), Set.of("KR"));
+        CampaignTarget sameTarget =
+                new CampaignTarget("model-a", Set.of("hw-2", "hw-1"), Set.of("KR"), Set.of("factory-2", "factory-1"));
         Campaign other = campaignOf(ARTIFACT_ID, conditionOf(sameTarget, new VersionRange("1.0.0", "1.0.9")));
 
         assertThat(campaign.duplicates(other)).isTrue();
@@ -55,7 +57,8 @@ class CampaignTest {
     @Test
     @DisplayName("CAMPAIGN-POL-001: HW 버전이 일부만 겹치면 중복이 아니다")
     void notDuplicateWhenHwVersionsPartiallyOverlap() {
-        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"));
+        CampaignTarget target =
+                new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of("factory-1", "factory-2"));
         Campaign other = campaignOf(ARTIFACT_ID, conditionOf(target, RANGE));
 
         assertThat(campaign.duplicates(other)).isFalse();
@@ -64,7 +67,17 @@ class CampaignTest {
     @Test
     @DisplayName("CAMPAIGN-POL-001: 지역이 다르면 중복이 아니다")
     void notDuplicateWhenDifferentRegions() {
-        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of());
+        CampaignTarget target =
+                new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of(), Set.of("factory-1", "factory-2"));
+        Campaign other = campaignOf(ARTIFACT_ID, conditionOf(target, RANGE));
+
+        assertThat(campaign.duplicates(other)).isFalse();
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-POL-001: 생산 공장이 다르면 중복이 아니다")
+    void notDuplicateWhenDifferentFactories() {
+        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"), Set.of());
         Campaign other = campaignOf(ARTIFACT_ID, conditionOf(target, RANGE));
 
         assertThat(campaign.duplicates(other)).isFalse();

@@ -65,7 +65,7 @@ class UpdateResultRepositoryTest {
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         em.persist(artifact);
         CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", null, null),
+                new CampaignTarget("model-a", null, null, null),
                 VersionRange.unbounded(),
                 new CampaignPeriod(FINISHED_AT, FINISHED_AT.plus(Duration.ofDays(1))));
         Campaign campaign = new Campaign(new CampaignName("campaign"), artifact.getId(), condition);

@@ -58,7 +58,7 @@ class CampaignDetailServiceTest {
         Long artifactId = saveArtifact("1.1.0");
         Long campaignId = saveAndClear(
                 artifactId,
-                new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR")),
+                new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of()),
                 new VersionRange("1.0.0", "1.0.9"));
 
         CampaignDetail detail = service.getById(campaignId);
@@ -84,7 +84,7 @@ class CampaignDetailServiceTest {
     void sortsTargets() {
         Long campaignId = saveAndClear(
                 saveArtifact("1.1.0"),
-                new CampaignTarget("model-a", Set.of("hw-2", "hw-1"), Set.of("US", "KR")),
+                new CampaignTarget("model-a", Set.of("hw-2", "hw-1"), Set.of("US", "KR"), Set.of()),
                 VersionRange.unbounded());
 
         CampaignTargetDetail target = service.getById(campaignId).target();
@@ -97,7 +97,9 @@ class CampaignDetailServiceTest {
     @DisplayName("캠페인 상세: HW 버전·지역이 전체 대상이면 빈 목록, 버전 범위 제한이 없으면 양 끝을 null 로 조회한다")
     void emptyTargetsAndUnboundedRange() {
         Long campaignId = saveAndClear(
-                saveArtifact("1.1.0"), new CampaignTarget("model-a", Set.of(), Set.of()), VersionRange.unbounded());
+                saveArtifact("1.1.0"),
+                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()),
+                VersionRange.unbounded());
 
         CampaignTargetDetail target = service.getById(campaignId).target();
 

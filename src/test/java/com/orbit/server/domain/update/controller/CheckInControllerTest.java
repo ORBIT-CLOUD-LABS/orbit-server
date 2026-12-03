@@ -422,7 +422,7 @@ class CheckInControllerTest {
         em.persist(artifact);
         Instant now = Instant.now();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
-        CampaignTarget target = new CampaignTarget("model-a", Set.of(hwVersion), Set.of("KR"));
+        CampaignTarget target = new CampaignTarget("model-a", Set.of(hwVersion), Set.of("KR"), Set.of());
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), period);
         Long campaignId = campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))

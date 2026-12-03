@@ -18,6 +18,7 @@ import java.util.Set;
  * @param release 대상 차종과 목표 버전. 고른 파일과 같은지 검증한다
  * @param hwVersions 대상 HW 버전. null 이거나 비어 있으면 전체
  * @param regions 대상 지역. null 이거나 비어 있으면 전체
+ * @param factories 대상 생산 공장. null 이거나 비어 있으면 전체
  * @param currentVersionRange 대상 차량의 현재 버전 범위
  * @param period 적용 기간
  */
@@ -27,6 +28,7 @@ public record RegisterCampaignCommand(
         TargetRelease release,
         Set<String> hwVersions,
         Set<String> regions,
+        Set<String> factories,
         VersionRange currentVersionRange,
         CampaignPeriod period) {
 
@@ -40,7 +42,7 @@ public record RegisterCampaignCommand(
      * @return 등록 즉시 활성 상태인 캠페인. 목표 버전은 파일 버전을 따르므로 담지 않는다
      */
     public Campaign toCampaign() {
-        CampaignTarget target = new CampaignTarget(release.model(), hwVersions, regions);
+        CampaignTarget target = new CampaignTarget(release.model(), hwVersions, regions, factories);
         return new Campaign(name, artifactId, new CampaignCondition(target, currentVersionRange, period));
     }
 }

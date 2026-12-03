@@ -228,7 +228,7 @@ class CheckInServiceTest {
         ArtifactRelease release = new ArtifactRelease("model-a", targetVersion);
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         em.persist(artifact);
-        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"));
+        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of());
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), period);
         Long campaignId = campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))

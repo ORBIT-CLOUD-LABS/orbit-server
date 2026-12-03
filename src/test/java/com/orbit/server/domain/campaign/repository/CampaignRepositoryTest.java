@@ -84,30 +84,49 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 HW 버전·지역을 컬렉션마다 한 번에 읽는다")
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 HW 버전·지역·생산 공장을 컬렉션마다 한 번에 읽는다")
     void countsQueriesOfDuplicateCheck() {
         int activeCampaigns = 5;
         IntStream.range(0, activeCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
         em.flush();
         em.clear();
-        // 지역만 달라 활성 캠페인마다 HW 버전·지역을 모두 비교하고도 중복이 아니다
-        Campaign candidate = campaignOf("model-a", Set.of("US"));
+        // 생산 공장만 달라 활성 캠페인마다 HW 버전·지역·생산 공장을 모두 비교하고도 중복이 아니다
+        Campaign candidate = campaignOf("model-a", Set.of("factory-2"));
 
         long queries = new QueryCounter(entityManagerFactory)
                 .count(() -> assertThat(campaignRepository.findAllActiveByModel("model-a").stream()
                                 .anyMatch(candidate::duplicates))
                         .isFalse());
 
-        // 캠페인 조회 1 + HW 버전 일괄 조회 1 + 지역 일괄 조회 1
-        assertThat(queries).isEqualTo(3);
+        // 캠페인 조회 1 + HW 버전 일괄 조회 1 + 지역 일괄 조회 1 + 생산 공장 일괄 조회 1
+        assertThat(queries).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001: 대상 생산 공장을 저장하고 단건 조회에서 함께 읽는다")
+    void readsFactoriesWithTarget() {
+        Campaign saved = campaignRepository.save(campaignOf("model-a", Set.of("factory-1", "factory-2")));
+        em.flush();
+        em.clear();
+
+        long queries = new QueryCounter(entityManagerFactory)
+                .count(() -> assertThat(campaignRepository
+                                .findWithTargetById(saved.getId())
+                                .orElseThrow()
+                                .getCondition()
+                                .getTarget()
+                                .getFactories())
+                        .containsExactlyInAnyOrder("factory-1", "factory-2"));
+
+        assertThat(queries).isEqualTo(1);
     }
 
     private Campaign campaignOf(String model) {
-        return campaignOf(model, Set.of("KR"));
+        return campaignOf(model, Set.of("factory-1"));
     }
 
-    private Campaign campaignOf(String model, Set<String> regions) {
-        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1", "hw-2"), regions);
+    private Campaign campaignOf(String model, Set<String> factories) {
+        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1", "hw-2"), Set.of("KR"), factories);
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), PERIOD);
         return new Campaign(new CampaignName("campaign"), artifactId, condition);
     }

@@ -56,7 +56,7 @@ class CampaignAdminControllerTest {
     private static final String END_AT = "2026-10-02T00:00:00Z";
     private static final String CREATED_AT = "2026-09-30T07:00:00.123Z";
     private static final String TARGET = """
-            {"model": "model-a", "hwVersions": ["hw-1"], "regions": ["KR"],
+            {"model": "model-a", "hwVersions": ["hw-1"], "regions": ["KR"], "factories": ["factory-1"],
              "currentVersionMin": "1.0.0", "currentVersionMax": "1.0.9"}""";
 
     private CampaignRegistrationService campaignRegistrationService;
@@ -258,6 +258,7 @@ class CampaignAdminControllerTest {
                         new TargetRelease("model-a", "1.0.1"),
                         Set.of("hw-1"),
                         Set.of("KR"),
+                        Set.of("factory-1"),
                         new VersionRange("1.0.0", "1.0.9"),
                         new CampaignPeriod(Instant.parse(START_AT), Instant.parse(END_AT))));
     }
