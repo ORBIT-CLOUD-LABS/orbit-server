@@ -308,6 +308,7 @@ class VehicleStatusViewRepositoryTest {
             assertThat(detail.model()).isEqualTo("model-a");
             assertThat(detail.hwVersion()).isEqualTo("hw-1");
             assertThat(detail.region()).isEqualTo("KR");
+            assertThat(detail.factory()).isEqualTo("factory-1");
             assertThat(detail.currentVersion()).isEqualTo("1.0.0");
             assertThat(detail.lastSeenAt()).isEqualTo(EARLIER);
             assertThat(detail.updatedAt()).isNotNull();
@@ -365,8 +366,8 @@ class VehicleStatusViewRepositoryTest {
 
     // 차량 등록과 같이 차량과 상태를 함께 만든다
     private Long insertVehicle(String externalId) {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR', 'factory-1')")
                 .setParameter("externalId", externalId)
                 .executeUpdate();
         Long vehicleId = lastInsertId();

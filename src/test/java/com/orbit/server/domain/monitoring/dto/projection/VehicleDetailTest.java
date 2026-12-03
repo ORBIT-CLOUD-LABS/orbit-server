@@ -33,6 +33,7 @@ class VehicleDetailTest {
                 "model-a",
                 "hw-1",
                 "KR",
+                "factory-1",
                 "1.0.0",
                 UPDATED_AT,
                 UPDATED_AT,

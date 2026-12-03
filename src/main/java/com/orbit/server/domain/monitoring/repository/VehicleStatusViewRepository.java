@@ -63,7 +63,7 @@ public interface VehicleStatusViewRepository extends Repository<VehicleStatusVie
     // external_id 는 뷰가 MERGE 로 처리돼 uk_vehicle_external_id 로 한 행을 찾는다
     @Query("""
             select new com.orbit.server.domain.monitoring.dto.projection.VehicleDetail(
-                s.vehicleId, s.model, s.hwVersion, s.region, s.currentVersion, s.lastSeenAt, s.updatedAt,
+                s.vehicleId, s.model, s.hwVersion, s.region, s.factory, s.currentVersion, s.lastSeenAt, s.updatedAt,
                 s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId,
                 s.campaignId, s.lastResult, s.failureReason, s.failureDetail, s.downloadedEdgeId, s.finishedAt)
             from VehicleStatusView s
