@@ -1,5 +1,6 @@
 package com.orbit.server.domain.campaign.domain.rollout;
 
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutSelector;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
 import java.util.Objects;
@@ -49,6 +50,21 @@ public class RolloutPolicy {
     /** {@link RolloutSelection#requirePrioritiesWithin} 와 같다. 캠페인이 선정 방식 내부를 몰라도 되게 둔다. */
     public void requirePrioritiesWithin(Set<String> targetRegions, Set<String> targetFactories) {
         selection.requirePrioritiesWithin(targetRegions, targetFactories);
+    }
+
+    /** {@link RolloutSelection#selector} 와 같다. 진행 상태가 선정 방식 내부를 몰라도 되게 둔다. */
+    public RolloutSelector selector() {
+        return selection.selector();
+    }
+
+    /** {@link RolloutStages#cumulativePercentAt} 와 같다. */
+    public int cumulativePercentAt(int stage) {
+        return stages.cumulativePercentAt(stage);
+    }
+
+    /** {@link RolloutStages#isLast} 와 같다. */
+    public boolean isLastStage(int stage) {
+        return stages.isLast(stage);
     }
 
     /**
