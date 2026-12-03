@@ -76,8 +76,8 @@ class CampaignProgressRepositoryTest {
 
         assertThat(campaignProgressRepository.findUnreportedVehicles(campaignId, "model-a"))
                 .containsExactlyInAnyOrder(
-                        new UnreportedVehicle("model-a", "hw-1", "KR", "1.0.0"),
-                        new UnreportedVehicle("model-a", "hw-1", "KR", "1.0.0"));
+                        new UnreportedVehicle("model-a", "hw-1", "KR", "factory-1", "1.0.0"),
+                        new UnreportedVehicle("model-a", "hw-1", "KR", "factory-1", "1.0.0"));
     }
 
     @Test
@@ -110,8 +110,8 @@ class CampaignProgressRepositoryTest {
 
     // 차량 등록과 같이 차량과 상태를 함께 만든다
     private Long insertVehicle(String externalId, String model) {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES (:externalId, :model, 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES (:externalId, :model, 'hw-1', 'KR', 'factory-1')")
                 .setParameter("externalId", externalId)
                 .setParameter("model", model)
                 .executeUpdate();

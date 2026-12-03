@@ -50,6 +50,6 @@ public class CampaignStatsService {
 
     private static TargetVehicleCriteria toCriteria(UnreportedVehicle vehicle) {
         return new TargetVehicleCriteria(
-                vehicle.model(), vehicle.hwVersion(), vehicle.region(), vehicle.currentVersion());
+                vehicle.model(), vehicle.hwVersion(), vehicle.region(), vehicle.factory(), vehicle.currentVersion());
     }
 }

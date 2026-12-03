@@ -168,7 +168,7 @@ class CampaignTest {
     }
 
     private static TargetVehicle vehicleOf(String hwVersion, String currentVersion) {
-        return new TargetVehicle("model-a", hwVersion, "KR", currentVersion);
+        return new TargetVehicle("model-a", hwVersion, "KR", "factory-1", currentVersion);
     }
 
     private static CampaignCondition conditionOf(CampaignTarget target, VersionRange range) {

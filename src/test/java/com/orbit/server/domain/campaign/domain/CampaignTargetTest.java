@@ -70,6 +70,6 @@ class CampaignTargetTest {
     }
 
     private TargetVehicle vehicle(String model, String hwVersion, String region) {
-        return new TargetVehicle(model, hwVersion, region, "1.0.0");
+        return new TargetVehicle(model, hwVersion, region, "factory-1", "1.0.0");
     }
 }
