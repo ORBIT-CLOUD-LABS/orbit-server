@@ -253,7 +253,8 @@ jobs:
         if: steps.version.outputs.version != ''
         run: python -m pip install --disable-pip-version-check -r source/.github/requirements-release.txt
 
-      # main에 직접 쓰지 않고 release/orbit-server-<버전> 브랜치로 main 대상 배포 PR을 연다. 사람이 머지해야 배포된다.
+      # main에 직접 쓰지 않고 release/orbit-server-<버전> 브랜치로 main 대상 배포 PR을 연다.
+      # manifest-checks가 통과하면 orbit-gitops 워크플로(Deploy PR merge)가 같은 App으로 머지해 배포된다.
       # 스크립트는 orbit-server 이미지 항목 하나만 바꾸고, 그 밖의 변경이 생기면 실패한다.
       - name: Open orbit-gitops deploy pull request
         if: steps.version.outputs.version != ''
