@@ -17,21 +17,25 @@ public record AutoPromotionCondition(
         @Column(name = "rollout_auto_min_report_count") int minReportCount,
         @Column(name = "rollout_auto_min_wait_minutes") int minWaitMinutes) {
 
-    private static final int MIN_RATE = 1;
-    private static final int MAX_RATE = 100;
+    // 선택지 조회 API 가 화면 검증에 쓰도록 공개한다
+    public static final int MIN_SUCCESS_RATE = 1;
+    public static final int MAX_SUCCESS_RATE = 100;
+    public static final int MIN_REPORT_COUNT = 1;
+    public static final int MIN_WAIT_MINUTES = 0;
 
     /**
      * @throws InvalidValueException 값이 허용 범위 밖인 경우
      */
     public AutoPromotionCondition {
-        if (minSuccessRate < MIN_RATE || minSuccessRate > MAX_RATE) {
-            throw new InvalidValueException("자동 승격 최소 성공률은 " + MIN_RATE + "~" + MAX_RATE + " 사이여야 합니다.");
+        if (minSuccessRate < MIN_SUCCESS_RATE || minSuccessRate > MAX_SUCCESS_RATE) {
+            throw new InvalidValueException(
+                    "자동 승격 최소 성공률은 " + MIN_SUCCESS_RATE + "~" + MAX_SUCCESS_RATE + " 사이여야 합니다.");
         }
-        if (minReportCount < 1) {
-            throw new InvalidValueException("자동 승격 최소 결과 보고 수는 1 이상이어야 합니다.");
+        if (minReportCount < MIN_REPORT_COUNT) {
+            throw new InvalidValueException("자동 승격 최소 결과 보고 수는 " + MIN_REPORT_COUNT + " 이상이어야 합니다.");
         }
-        if (minWaitMinutes < 0) {
-            throw new InvalidValueException("자동 승격 최소 대기 시간은 0 이상이어야 합니다.");
+        if (minWaitMinutes < MIN_WAIT_MINUTES) {
+            throw new InvalidValueException("자동 승격 최소 대기 시간은 " + MIN_WAIT_MINUTES + " 이상이어야 합니다.");
         }
     }
 }

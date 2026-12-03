@@ -23,10 +23,11 @@ import org.hibernate.annotations.BatchSize;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RolloutStages {
 
-    private static final int MIN_STAGE_COUNT = 3;
-    private static final int MAX_STAGE_COUNT = 5;
-    private static final int MIN_PERCENT = 1;
-    private static final int FULL_PERCENT = 100;
+    // 선택지 조회 API 가 화면 검증에 쓰도록 공개한다
+    public static final int MIN_STAGE_COUNT = 3;
+    public static final int MAX_STAGE_COUNT = 5;
+    public static final int MIN_PERCENT = 1;
+    public static final int FULL_PERCENT = 100;
     // 체크인 판정이 차종의 활성 캠페인마다 단계를 읽으므로 CampaignTarget 의 대상 컬렉션과 같은 크기로 한 번에 읽는다 (#155)
     private static final int BATCH_SIZE = 100;
 

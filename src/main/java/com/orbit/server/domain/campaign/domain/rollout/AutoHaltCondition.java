@@ -16,18 +16,21 @@ public record AutoHaltCondition(
         @Column(name = "rollout_halt_max_failure_rate") int maxFailureRate,
         @Column(name = "rollout_halt_min_report_count") int minReportCount) {
 
-    private static final int MIN_RATE = 0;
-    private static final int MAX_RATE = 99;
+    // 선택지 조회 API 가 화면 검증에 쓰도록 공개한다
+    public static final int MIN_FAILURE_RATE = 0;
+    public static final int MAX_FAILURE_RATE = 99;
+    public static final int MIN_REPORT_COUNT = 1;
 
     /**
      * @throws InvalidValueException 값이 허용 범위 밖인 경우
      */
     public AutoHaltCondition {
-        if (maxFailureRate < MIN_RATE || maxFailureRate > MAX_RATE) {
-            throw new InvalidValueException("자동 중단 최대 실패율은 " + MIN_RATE + "~" + MAX_RATE + " 사이여야 합니다.");
+        if (maxFailureRate < MIN_FAILURE_RATE || maxFailureRate > MAX_FAILURE_RATE) {
+            throw new InvalidValueException(
+                    "자동 중단 최대 실패율은 " + MIN_FAILURE_RATE + "~" + MAX_FAILURE_RATE + " 사이여야 합니다.");
         }
-        if (minReportCount < 1) {
-            throw new InvalidValueException("자동 중단 최소 결과 보고 수는 1 이상이어야 합니다.");
+        if (minReportCount < MIN_REPORT_COUNT) {
+            throw new InvalidValueException("자동 중단 최소 결과 보고 수는 " + MIN_REPORT_COUNT + " 이상이어야 합니다.");
         }
     }
 }

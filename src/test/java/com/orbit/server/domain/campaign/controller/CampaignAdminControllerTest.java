@@ -233,6 +233,25 @@ class CampaignAdminControllerTest {
     }
 
     @Test
+    @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 선택지와 값 범위·기본값을 200 으로 응답한다")
+    void respondsRolloutOptions() throws Exception {
+        mockMvc.perform(get(URL + "/rollout-options"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.selections.length()").value(3))
+                .andExpect(jsonPath("$.data.selections[0]").value("RATIO"))
+                .andExpect(jsonPath("$.data.promotions[1]").value("AUTO"))
+                .andExpect(jsonPath("$.data.stageCount.min").value(3))
+                .andExpect(jsonPath("$.data.stageCount.max").value(5))
+                .andExpect(jsonPath("$.data.stagePercent.max").value(100))
+                .andExpect(jsonPath("$.data.defaultStages[0].stages[2]").value(100))
+                .andExpect(jsonPath("$.data.defaultPromotion").value("MANUAL"))
+                .andExpect(jsonPath("$.data.autoPromotion.minSuccessRate.defaultValue")
+                        .value(95))
+                .andExpect(jsonPath("$.data.autoPromotion.minReportCount.max").doesNotExist())
+                .andExpect(jsonPath("$.data.autoHalt.maxFailureRate.max").value(99));
+    }
+
+    @Test
     @DisplayName("캠페인 상세: 캠페인이 없으면 404 CAMPAIGN_NOT_FOUND 로 응답한다")
     void respondsCampaignNotFound() throws Exception {
         given(campaignDetailService.getById(1L)).willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
