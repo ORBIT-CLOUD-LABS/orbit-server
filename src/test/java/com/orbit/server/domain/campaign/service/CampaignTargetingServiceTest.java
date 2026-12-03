@@ -45,8 +45,9 @@ class CampaignTargetingServiceTest {
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final Instant NOW = START.plus(Duration.ofHours(1));
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
+    private static final String VEHICLE_ID = "vehicle-001";
     private static final TargetVehicleCriteria VEHICLE =
-            new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.0");
+            new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.0");
     private static final int ACTIVE_CAMPAIGNS = 5;
 
     @Autowired
@@ -80,7 +81,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenConditionMismatches() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0")))
                 .isEmpty();
     }
 
@@ -89,7 +90,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenFactoryMismatches() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-9", "1.0.0")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-9", "1.0.0")))
                 .isEmpty();
     }
 
@@ -98,7 +99,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenAlreadyOnTargetVersion() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.1.0")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.1.0")))
                 .isEmpty();
     }
 
@@ -107,7 +108,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenAboveTargetVersion() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.2")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.2")))
                 .isEmpty();
     }
 
@@ -221,7 +222,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
                 NOW,
                 CampaignErrorCode.CAMPAIGN_PAUSED);
     }
@@ -244,7 +245,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
                 NOW,
                 CampaignErrorCode.CAMPAIGN_INACTIVE);
     }
@@ -256,7 +257,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
                 NOW,
                 CampaignErrorCode.NOT_UPDATE_TARGET);
     }
@@ -268,7 +269,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.1"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.1"),
                 NOW,
                 CampaignErrorCode.NOT_UPDATE_TARGET);
     }
@@ -280,7 +281,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.2"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.2"),
                 NOW,
                 CampaignErrorCode.NOT_UPDATE_TARGET);
     }
@@ -291,10 +292,10 @@ class CampaignTargetingServiceTest {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
         List<TargetVehicleCriteria> candidates = List.of(
                 VEHICLE,
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "0.9.0"),
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.1"),
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.2"));
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "0.9.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.1"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.2"));
 
         assertThat(countPendingTargets(campaignId, candidates)).isEqualTo(2);
     }
@@ -333,7 +334,8 @@ class CampaignTargetingServiceTest {
     @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 나머지 대상 컬렉션과 Artifact 는 읽지 않는다")
     void doesNotQueryPerCampaignWhenNoneMatches() {
         registerActiveCampaigns();
-        TargetVehicleCriteria otherHw = new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0");
+        TargetVehicleCriteria otherHw =
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0");
 
         long queries = countQueries(
                 () -> assertThat(service.findTargetCampaignId(otherHw, NOW)).isEmpty());
