@@ -6,8 +6,10 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
+import com.orbit.server.domain.vehicle.dto.projection.VehicleSpecCount;
 import jakarta.persistence.EntityManager;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,5 +65,49 @@ class VehicleRepositoryTest {
                 .setParameter("id", vehicle.getId())
                 .getSingleResult();
         assertThat(row).containsExactly("model-b", "hw-2", "US", "factory-2");
+    }
+
+    @Test
+    @DisplayName("#190: 이 차종의 차량을 스펙 조합별로 센다")
+    void countsVehiclesBySpec() {
+        saveVehicles(
+                new VehicleSpec("model-a", "hw-1", "KR", "factory-1"),
+                new VehicleSpec("model-a", "hw-1", "KR", "factory-1"),
+                new VehicleSpec("model-a", "hw-2", "US", "factory-1"),
+                new VehicleSpec("model-b", "hw-1", "KR", "factory-1"));
+
+        assertThat(vehicleRepository.countBySpecOfModel("model-a"))
+                .containsExactlyInAnyOrder(
+                        new VehicleSpecCount("model-a", "hw-1", "KR", "factory-1", 2),
+                        new VehicleSpecCount("model-a", "hw-2", "US", "factory-1", 1));
+    }
+
+    @Test
+    @DisplayName("#190: 대소문자·끝 공백만 다른 값은 다른 묶음으로 센다")
+    void separatesValuesDifferingOnlyInCaseOrTrailingSpace() {
+        saveVehicles(
+                new VehicleSpec("model-a", "hw-1", "KR", "factory-1"),
+                new VehicleSpec("model-a", "hw-1", "kr", "factory-1"),
+                new VehicleSpec("model-a", "hw-1", "KR ", "factory-1"));
+
+        assertThat(vehicleRepository.countBySpecOfModel("model-a"))
+                .containsExactlyInAnyOrder(
+                        new VehicleSpecCount("model-a", "hw-1", "KR", "factory-1", 1),
+                        new VehicleSpecCount("model-a", "hw-1", "kr", "factory-1", 1),
+                        new VehicleSpecCount("model-a", "hw-1", "KR ", "factory-1", 1));
+    }
+
+    @Test
+    @DisplayName("#190: 이 차종의 차량이 없으면 빈 목록이다")
+    void countsNothingWithoutVehiclesOfModel() {
+        saveVehicles(new VehicleSpec("model-b", "hw-1", "KR", "factory-1"));
+
+        assertThat(vehicleRepository.countBySpecOfModel("model-a")).isEmpty();
+    }
+
+    private void saveVehicles(VehicleSpec... specs) {
+        for (VehicleSpec spec : specs) {
+            vehicleRepository.save(new Vehicle(new VehicleExternalId("vehicle-" + UUID.randomUUID()), spec));
+        }
     }
 }

@@ -76,10 +76,25 @@ public class CampaignTarget {
      * @return 차종이 같고 HW 버전·지역·생산 공장이 모두 대상에 들면 true
      */
     boolean includes(TargetVehicle vehicle) {
-        return model.equals(vehicle.model())
-                && includesOrAll(hwVersions, vehicle.hwVersion())
-                && includesOrAll(regions, vehicle.region())
-                && includesOrAll(factories, vehicle.factory());
+        return includes(vehicle.model(), vehicle.hwVersion(), vehicle.region(), vehicle.factory());
+    }
+
+    /**
+     * 현재 버전 없이 차량 스펙만으로 대상에 드는지 판정한다. 카나리 단계를 시작할 때 대상 차량 수를 세는 데 쓴다. 규칙은
+     * {@link #includes(TargetVehicle)} 와 같다.
+     *
+     * @param model 차종
+     * @param hwVersion HW 버전
+     * @param region 지역
+     * @param factory 생산 공장
+     * @return 차종이 같고 HW 버전·지역·생산 공장이 모두 대상에 들면 true
+     */
+    // 스펙 네 값을 묶을 타입은 현재 버전까지 요구하는 TargetVehicle 뿐이라, 묶음별 수에서 판정하도록 값을 따로 받는다
+    public boolean includes(String model, String hwVersion, String region, String factory) {
+        return this.model.equals(model)
+                && includesOrAll(hwVersions, hwVersion)
+                && includesOrAll(regions, region)
+                && includesOrAll(factories, factory);
     }
 
     /**
