@@ -3,6 +3,7 @@ package com.orbit.server.domain.campaign.repository;
 import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.orbit.server.QueryCounter;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
@@ -14,10 +15,12 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,6 +44,9 @@ class CampaignRepositoryTest {
 
     @Autowired
     private EntityManager em;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     private Long artifactId;
 
@@ -77,8 +83,30 @@ class CampaignRepositoryTest {
         assertThat(campaignOf("model-a").duplicates(reloaded)).isTrue();
     }
 
+    @Test
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정에서 활성 캠페인을 모두 비교할 때의 쿼리 수")
+    void countsQueriesOfDuplicateCheck() {
+        int activeCampaigns = 5;
+        IntStream.range(0, activeCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
+        em.flush();
+        em.clear();
+        // 지역만 달라 활성 캠페인마다 HW 버전·지역을 모두 비교하고도 중복이 아니다
+        Campaign candidate = campaignOf("model-a", Set.of("US"));
+
+        long queries = new QueryCounter(entityManagerFactory)
+                .count(() -> assertThat(campaignRepository.findAllActiveByModel("model-a").stream()
+                                .anyMatch(candidate::duplicates))
+                        .isFalse());
+
+        assertThat(queries).isEqualTo(1 + 2 * activeCampaigns);
+    }
+
     private Campaign campaignOf(String model) {
-        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1", "hw-2"), Set.of("KR"));
+        return campaignOf(model, Set.of("KR"));
+    }
+
+    private Campaign campaignOf(String model, Set<String> regions) {
+        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1", "hw-2"), regions);
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), PERIOD);
         return new Campaign(new CampaignName("campaign"), artifactId, condition);
     }
