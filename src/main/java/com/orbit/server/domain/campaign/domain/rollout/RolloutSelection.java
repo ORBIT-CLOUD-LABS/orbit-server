@@ -1,5 +1,9 @@
 package com.orbit.server.domain.campaign.domain.rollout;
 
+import com.orbit.server.domain.campaign.domain.rollout.selection.FactoryPrioritySelector;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RatioSelector;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RegionPrioritySelector;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutSelector;
 import com.orbit.server.global.error.InvalidValueException;
 import com.orbit.server.global.error.Preconditions;
 import jakarta.persistence.CollectionTable;
@@ -83,6 +87,17 @@ public class RolloutSelection {
         if (!targets.isEmpty() && !targets.containsAll(priorityValues)) {
             throw new InvalidValueException("우선할 값은 캠페인 대상 안에 있어야 합니다.");
         }
+    }
+
+    /**
+     * @return 이 선정 방식과 우선 값으로 차량을 고르는 선정기
+     */
+    public RolloutSelector selector() {
+        return switch (method) {
+            case RATIO -> new RatioSelector();
+            case REGION_PRIORITY -> new RegionPrioritySelector(priorityValues);
+            case FACTORY_PRIORITY -> new FactoryPrioritySelector(priorityValues);
+        };
     }
 
     /**

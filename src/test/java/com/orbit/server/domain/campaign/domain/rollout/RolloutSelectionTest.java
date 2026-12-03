@@ -3,7 +3,11 @@ package com.orbit.server.domain.campaign.domain.rollout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
+import com.orbit.server.domain.campaign.domain.rollout.selection.FactoryPrioritySelector;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RatioSelector;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RegionPrioritySelector;
 import com.orbit.server.global.error.InvalidValueException;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -103,5 +107,18 @@ class RolloutSelectionTest {
 
         assertThatThrownBy(() -> selection.getPriorityValues().add("US"))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("#190: 선정 방식에 맞는 선정기를 우선 값과 함께 만든다")
+    void createsSelectorForMethod() {
+        assertAll(
+                () -> assertThat(new RolloutSelection(RolloutSelectionMethod.RATIO, null).selector())
+                        .isEqualTo(new RatioSelector()),
+                () -> assertThat(new RolloutSelection(RolloutSelectionMethod.REGION_PRIORITY, Set.of("KR")).selector())
+                        .isEqualTo(new RegionPrioritySelector(Set.of("KR"))),
+                () -> assertThat(new RolloutSelection(RolloutSelectionMethod.FACTORY_PRIORITY, Set.of("ulsan"))
+                                .selector())
+                        .isEqualTo(new FactoryPrioritySelector(Set.of("ulsan"))));
     }
 }
