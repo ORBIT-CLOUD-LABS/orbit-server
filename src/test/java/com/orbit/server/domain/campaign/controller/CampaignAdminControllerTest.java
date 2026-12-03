@@ -28,6 +28,7 @@ import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
 import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
+import com.orbit.server.domain.campaign.dto.result.CampaignRolloutDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
@@ -163,7 +164,8 @@ class CampaignAdminControllerTest {
                         CampaignStatus.ACTIVE,
                         Instant.parse(START_AT),
                         Instant.parse(END_AT),
-                        Instant.parse(CREATED_AT)));
+                        Instant.parse(CREATED_AT),
+                        null));
 
         mockMvc.perform(get(URL + "/1"))
                 .andExpect(status().isOk())
@@ -183,7 +185,51 @@ class CampaignAdminControllerTest {
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.data.startAt").value(START_AT))
                 .andExpect(jsonPath("$.data.endAt").value(END_AT))
-                .andExpect(jsonPath("$.data.createdAt").value(CREATED_AT));
+                .andExpect(jsonPath("$.data.createdAt").value(CREATED_AT))
+                .andExpect(jsonPath("$.data.rollout").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001(#189): 캠페인 상세에 카나리 정책과 현재 단계를 응답한다")
+    void respondsCampaignDetailWithRollout() throws Exception {
+        CampaignRolloutDetail rollout = new CampaignRolloutDetail(
+                RolloutSelectionMethod.REGION_PRIORITY,
+                List.of("KR"),
+                List.of(5, 30, 100),
+                RolloutPromotionMode.AUTO,
+                new AutoPromotionCondition(95, 10, 60),
+                new AutoHaltCondition(5, 20),
+                2,
+                Instant.parse(START_AT));
+        given(campaignDetailService.getById(1L))
+                .willReturn(new CampaignDetail(
+                        1L,
+                        "campaign",
+                        10L,
+                        "1.1.0",
+                        new CampaignTargetDetail("model-a", List.of(), List.of(), List.of(), null, null),
+                        CampaignStatus.ACTIVE,
+                        Instant.parse(START_AT),
+                        Instant.parse(END_AT),
+                        Instant.parse(CREATED_AT),
+                        rollout));
+
+        mockMvc.perform(get(URL + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rollout.selection").value("REGION_PRIORITY"))
+                .andExpect(jsonPath("$.data.rollout.priorityValues[0]").value("KR"))
+                .andExpect(jsonPath("$.data.rollout.stages[1]").value(30))
+                .andExpect(jsonPath("$.data.rollout.promotion").value("AUTO"))
+                .andExpect(
+                        jsonPath("$.data.rollout.autoPromotion.minSuccessRate").value(95))
+                .andExpect(
+                        jsonPath("$.data.rollout.autoPromotion.minReportCount").value(10))
+                .andExpect(
+                        jsonPath("$.data.rollout.autoPromotion.minWaitMinutes").value(60))
+                .andExpect(jsonPath("$.data.rollout.autoHalt.maxFailureRate").value(5))
+                .andExpect(jsonPath("$.data.rollout.autoHalt.minReportCount").value(20))
+                .andExpect(jsonPath("$.data.rollout.currentStage").value(2))
+                .andExpect(jsonPath("$.data.rollout.stageStartedAt").value(START_AT));
     }
 
     @Test
@@ -210,7 +256,8 @@ class CampaignAdminControllerTest {
                         target,
                         Instant.parse(START_AT),
                         Instant.parse(END_AT),
-                        Instant.parse(CREATED_AT)));
+                        Instant.parse(CREATED_AT),
+                        null));
 
         performChangeStatus("""
                         {"status": "%s"}""".formatted(target))
