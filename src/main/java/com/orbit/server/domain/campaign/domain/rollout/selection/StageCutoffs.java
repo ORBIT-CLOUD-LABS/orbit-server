@@ -48,21 +48,23 @@ public record StageCutoffs(
      *
      * @param cumulativePercent 단계의 누적 비율(%). 1~100
      * @param audience 단계 시작 때 센 대상 수
-     * @return 우선 그룹과 나머지의 경계. 대상이 없으면 {@link #uniform} 과 같다
+     * @return 우선 그룹과 나머지의 경계. 우선 그룹 차량이 없으면 {@link #uniform} 과 같다
      */
     public static StageCutoffs prioritized(int cumulativePercent, StageAudience audience) {
         requirePercent(cumulativePercent);
         long total = audience.totalCount();
         long priority = audience.priorityCount();
-        if (total == 0) {
-            // 셀 차량이 없으면 그룹 크기로 나눌 수 없다. 나중에 등록한 차량도 단계 비율만큼은 받게 비율 방식으로 둔다
+        if (priority == 0) {
+            // 셀 차량이 없으면 그룹 크기로 나눌 수 없다. 우선 그룹을 전체로 두면 단계 시작 뒤 등록한 우선 차량이 모두 받고, 경계는 낮추지
+            // 않아 이후 단계에서도 바로잡히지 않는다. 그래서 단계 비율만큼만 받게 비율 방식으로 둔다. 대상이 없는 경우도 여기에 든다
             return uniform(cumulativePercent);
         }
         // 정수로 계산하도록 대수에 100 을 곱한 채로 비교한다. 대상 수 × 비율 = 이번 단계까지 받을 대수 × 100
         long scaledTarget = total * cumulativePercent;
         long scaledPriority = priority * FULL_PERCENT;
         return new StageCutoffs(
-                priorityCutoff(scaledTarget, scaledPriority), generalCutoff(scaledTarget, total, priority));
+                priorityCutoff(scaledTarget, scaledPriority),
+                generalCutoff(scaledTarget, total * FULL_PERCENT, scaledPriority));
     }
 
     /**
@@ -85,7 +87,7 @@ public record StageCutoffs(
         return bucket.value() < (prioritized ? priorityCutoff : generalCutoff);
     }
 
-    // 받을 대수가 우선 그룹보다 많으면 우선 그룹 전체다. 그룹이 비어 있으면 포함할 차량이 없으므로 어느 값이든 같아 전체로 둔다
+    // 받을 대수가 우선 그룹보다 많으면 우선 그룹 전체다
     private static int priorityCutoff(long scaledTarget, long scaledPriority) {
         if (scaledTarget >= scaledPriority) {
             return RolloutBucket.SIZE;
@@ -94,13 +96,13 @@ public record StageCutoffs(
     }
 
     // 우선 그룹을 채우고 남은 대수를 나머지 차량 중 비율로 바꾼다. 우선 그룹을 다 못 채우면 나머지는 받지 않는다
-    private static int generalCutoff(long scaledTarget, long total, long priority) {
-        long scaledRemaining = scaledTarget - priority * FULL_PERCENT;
+    private static int generalCutoff(long scaledTarget, long scaledTotal, long scaledPriority) {
+        long scaledRemaining = scaledTarget - scaledPriority;
         if (scaledRemaining <= 0) {
             return 0;
         }
         // 남은 대수가 있으면 나머지 차량이 우선 그룹 밖에 있다는 뜻이라 분모는 0 이 아니다
-        return (int) Math.ceilDiv(scaledRemaining * RolloutBucket.SIZE, (total - priority) * FULL_PERCENT);
+        return (int) Math.ceilDiv(scaledRemaining * RolloutBucket.SIZE, scaledTotal - scaledPriority);
     }
 
     private static void requirePercent(int percent) {

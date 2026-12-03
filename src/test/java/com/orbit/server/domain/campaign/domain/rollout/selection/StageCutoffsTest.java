@@ -43,10 +43,9 @@ class StageCutoffsTest {
     }
 
     @Test
-    @DisplayName("#190: 우선 그룹 차량이 없으면 나머지를 비율대로 채운다")
-    void fallsBackToRatioWithoutPriorityVehicles() {
-        assertThat(StageCutoffs.prioritized(30, new StageAudience(1000, 0)))
-                .isEqualTo(new StageCutoffs(FULL, FULL * 3 / 10));
+    @DisplayName("#190: 우선 그룹 차량이 없으면 나중에 등록한 우선 차량도 단계 비율만큼만 받게 비율 방식과 같다")
+    void fallsBackToUniformWithoutPriorityVehicles() {
+        assertThat(StageCutoffs.prioritized(30, new StageAudience(1000, 0))).isEqualTo(StageCutoffs.uniform(30));
     }
 
     @Test
