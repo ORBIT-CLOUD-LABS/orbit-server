@@ -77,6 +77,27 @@ class RolloutStagesTest {
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
+    @Test
+    @DisplayName("#190: 단계(1 부터)의 누적 비율과 마지막 단계인지 알려 준다")
+    void tellsPercentAndLastByStage() {
+        RolloutStages stages = new RolloutStages(List.of(5, 30, 100));
+
+        assertThat(stages.cumulativePercentAt(1)).isEqualTo(5);
+        assertThat(stages.cumulativePercentAt(3)).isEqualTo(100);
+        assertThat(stages.isLast(2)).isFalse();
+        assertThat(stages.isLast(3)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4})
+    @DisplayName("#190: 없는 단계를 물으면 거부한다")
+    void rejectsStageOutOfRange(int stage) {
+        RolloutStages stages = new RolloutStages(List.of(5, 30, 100));
+
+        assertThatThrownBy(() -> stages.cumulativePercentAt(stage)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> stages.isLast(stage)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static List<Integer> parse(String percents) {
         return Arrays.stream(percents.split(",")).map(Integer::valueOf).toList();
     }
