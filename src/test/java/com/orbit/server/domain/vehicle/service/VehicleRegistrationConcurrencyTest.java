@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
-import com.orbit.server.domain.vehicle.service.command.RegisterVehicleCommand;
-import com.orbit.server.domain.vehicle.service.result.VehicleRegistrationResult;
+import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
+import com.orbit.server.domain.vehicle.dto.result.VehicleRegistrationResult;
 import com.orbit.server.global.error.InvalidValueException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,7 +40,7 @@ class VehicleRegistrationConcurrencyTest {
     // 이웃한 식별자·차량 ID 의 등록이 같은 인덱스 gap 을 두고 겹치도록 여러 차량을 동시에 보낸다.
     // 커넥션 풀(Hikari 기본 10개)보다 많으면 나머지는 커넥션을 기다리느라 겹치지 않으므로 풀 크기에 맞춘다
     private static final int VEHICLE_COUNT = 10;
-    private static final VehicleSpec SPEC = new VehicleSpec("model-a", "hw-1", "KR");
+    private static final VehicleSpec SPEC = new VehicleSpec("model-a", "hw-1", "KR", "factory-1");
     private static final RegisterVehicleCommand COMMAND =
             new RegisterVehicleCommand(new VehicleExternalId("vehicle-001"), SPEC, "1.0.0");
 

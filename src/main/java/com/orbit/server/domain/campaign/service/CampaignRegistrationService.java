@@ -1,12 +1,12 @@
 package com.orbit.server.domain.campaign.service;
 
+import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
-import com.orbit.server.domain.artifact.service.result.ArtifactSummary;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.TargetRelease;
+import com.orbit.server.domain.campaign.dto.command.RegisterCampaignCommand;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.command.RegisterCampaignCommand;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
 import lombok.RequiredArgsConstructor;
@@ -27,17 +27,17 @@ public class CampaignRegistrationService {
     private final CampaignRepository campaignRepository;
 
     /**
-     * 파일 잠금·확인 → 차종·목표 버전 검증 → 중복 활성 캠페인 확인 → 저장 순서로 등록한다.
+     * 파일 잠금·확인 → 차종·목표 버전 검증 → 중복 진행 중(활성·일시 중지) 캠페인 확인 → 저장 순서로 등록한다.
      *
-     * <p>중복 확인은 HW 버전·지역이 여러 테이블에 걸쳐 DB 제약으로 막을 수 없어 앱에서 한다. 같은 요청이 동시에 이 확인을 통과하지
+     * <p>중복 확인은 대상 컬렉션이 여러 테이블에 걸쳐 DB 제약으로 막을 수 없어 앱에서 한다. 같은 요청이 동시에 이 확인을 통과하지
      * 않도록, 고른 파일 행을 커밋할 때까지 잠가 같은 파일의 등록 요청을 순서대로 처리한다.
      *
      * @param command 등록 요청
      * @return 등록한 캠페인 ID
-     * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND, 중복 활성 캠페인이 있으면 ACTIVE_CAMPAIGN_EXISTS
+     * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND, 중복 진행 중 캠페인이 있으면 ACTIVE_CAMPAIGN_EXISTS
      * @throws InvalidValueException 대상 차종이나 목표 버전이 파일과 다른 경우
      */
-    // 파일 잠금을 저장·커밋까지 유지하고 HW 버전·지역 컬렉션을 지연 로딩해 비교하므로 조회부터 저장까지 한 트랜잭션으로 묶는다
+    // 파일 잠금을 저장·커밋까지 유지하고 대상 컬렉션을 지연 로딩해 비교하므로 조회부터 저장까지 한 트랜잭션으로 묶는다
     @Transactional
     public Long register(RegisterCampaignCommand command) {
         // 잠금이 첫 조회여야 앞선 요청이 커밋한 캠페인을 중복 확인에서 볼 수 있다
@@ -51,7 +51,7 @@ public class CampaignRegistrationService {
 
     private void requireNoDuplicate(Campaign campaign, String model) {
         boolean duplicated =
-                campaignRepository.findAllActiveByModel(model).stream().anyMatch(campaign::duplicates);
+                campaignRepository.findAllInProgressByModel(model).stream().anyMatch(campaign::duplicates);
         if (duplicated) {
             throw new BusinessException(CampaignErrorCode.ACTIVE_CAMPAIGN_EXISTS);
         }

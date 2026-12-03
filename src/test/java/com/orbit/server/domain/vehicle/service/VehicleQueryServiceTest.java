@@ -7,8 +7,8 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
+import com.orbit.server.domain.vehicle.dto.projection.VehicleProfile;
 import com.orbit.server.domain.vehicle.repository.VehicleRepository;
-import com.orbit.server.domain.vehicle.service.result.VehicleProfile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,13 +30,13 @@ class VehicleQueryServiceTest {
     private VehicleRepository vehicleRepository;
 
     @Test
-    @DisplayName("VEHICLE-REQ-001: 차량 식별자로 차량 ID 와 차종·HW 버전·지역을 조회한다")
+    @DisplayName("VEHICLE-REQ-001: 차량 식별자로 차량 ID 와 차종·HW 버전·지역·생산 공장을 조회한다")
     void getsProfileByExternalId() {
-        Vehicle vehicle = vehicleRepository.save(
-                new Vehicle(new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR")));
+        Vehicle vehicle = vehicleRepository.save(new Vehicle(
+                new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1")));
 
         assertThat(service.getProfile("vehicle-001"))
-                .isEqualTo(new VehicleProfile(vehicle.getId(), "model-a", "hw-1", "KR"));
+                .isEqualTo(new VehicleProfile(vehicle.getId(), "model-a", "hw-1", "KR", "factory-1"));
     }
 
     @Test

@@ -1,19 +1,24 @@
 package com.orbit.server.domain.campaign.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class CampaignTest {
 
     private static final Long ARTIFACT_ID = 1L;
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
-    private static final CampaignTarget TARGET = new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"));
+    private static final CampaignTarget TARGET =
+            new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"), Set.of("factory-1", "factory-2"));
     private static final VersionRange RANGE = new VersionRange("1.0.0", "1.0.9");
 
     private final Campaign campaign = campaignOf(ARTIFACT_ID, conditionOf(TARGET, RANGE));
@@ -21,7 +26,8 @@ class CampaignTest {
     @Test
     @DisplayName("CAMPAIGN-POL-001: 파일과 대상 조건이 모두 같으면 중복이다")
     void duplicatesWhenSameArtifactAndTarget() {
-        CampaignTarget sameTarget = new CampaignTarget("model-a", Set.of("hw-2", "hw-1"), Set.of("KR"));
+        CampaignTarget sameTarget =
+                new CampaignTarget("model-a", Set.of("hw-2", "hw-1"), Set.of("KR"), Set.of("factory-2", "factory-1"));
         Campaign other = campaignOf(ARTIFACT_ID, conditionOf(sameTarget, new VersionRange("1.0.0", "1.0.9")));
 
         assertThat(campaign.duplicates(other)).isTrue();
@@ -55,7 +61,8 @@ class CampaignTest {
     @Test
     @DisplayName("CAMPAIGN-POL-001: HW 버전이 일부만 겹치면 중복이 아니다")
     void notDuplicateWhenHwVersionsPartiallyOverlap() {
-        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"));
+        CampaignTarget target =
+                new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of("factory-1", "factory-2"));
         Campaign other = campaignOf(ARTIFACT_ID, conditionOf(target, RANGE));
 
         assertThat(campaign.duplicates(other)).isFalse();
@@ -64,7 +71,17 @@ class CampaignTest {
     @Test
     @DisplayName("CAMPAIGN-POL-001: 지역이 다르면 중복이 아니다")
     void notDuplicateWhenDifferentRegions() {
-        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of());
+        CampaignTarget target =
+                new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of(), Set.of("factory-1", "factory-2"));
+        Campaign other = campaignOf(ARTIFACT_ID, conditionOf(target, RANGE));
+
+        assertThat(campaign.duplicates(other)).isFalse();
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-POL-001: 생산 공장이 다르면 중복이 아니다")
+    void notDuplicateWhenDifferentFactories() {
+        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"), Set.of());
         Campaign other = campaignOf(ARTIFACT_ID, conditionOf(target, RANGE));
 
         assertThat(campaign.duplicates(other)).isFalse();
@@ -112,7 +129,7 @@ class CampaignTest {
     @Test
     @DisplayName("캠페인 진행 현황: 비활성이어도 대상 조건을 만족하면 조건 대상이다")
     void includesVehicleRegardlessOfStatus() {
-        campaign.deactivate();
+        campaign.changeStatus(CampaignStatus.INACTIVE);
 
         assertThat(campaign.includes(vehicleOf("hw-1", "1.0.5"))).isTrue();
     }
@@ -129,29 +146,67 @@ class CampaignTest {
         assertThat(campaign.isActiveAt(START)).isTrue();
     }
 
-    @Test
-    @DisplayName("MANIFEST-POL-001: 비활성이면 적용 기간 안이어도 배포 중이 아니다")
-    void notActiveWhenInactiveStatus() {
-        campaign.deactivate();
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "ACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("MANIFEST-POL-001: 일시 중지·비활성이면 적용 기간 안이어도 배포 중이 아니다")
+    void notActiveWhenNotActiveStatus(CampaignStatus status) {
+        campaign.changeStatus(status);
 
         assertThat(campaign.isActiveAt(START)).isFalse();
     }
 
     @Test
-    @DisplayName("캠페인 비활성화: 활성 캠페인을 비활성으로 바꾼다")
-    void deactivatesActiveCampaign() {
-        campaign.deactivate();
+    @DisplayName("MANIFEST-POL-001: 일시 중지했고 적용 기간 안이면 일시 중지 중이다")
+    void pausedWhenPausedStatusAndInPeriod() {
+        campaign.changeStatus(CampaignStatus.PAUSED);
 
-        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.INACTIVE);
+        assertThat(campaign.isPausedAt(START)).isTrue();
     }
 
     @Test
-    @DisplayName("캠페인 비활성화: 이미 비활성이면 비활성으로 그대로 둔다")
-    void keepsInactiveWhenAlreadyInactive() {
-        campaign.deactivate();
+    @DisplayName("MANIFEST-POL-001: 일시 중지했어도 적용 기간이 끝났으면 일시 중지 중이 아니다")
+    void notPausedAfterEnd() {
+        campaign.changeStatus(CampaignStatus.PAUSED);
 
-        campaign.deactivate();
+        assertThat(campaign.isPausedAt(PERIOD.endAt())).isFalse();
+    }
 
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "PAUSED", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("MANIFEST-POL-001: 활성·비활성이면 일시 중지 중이 아니다")
+    void notPausedWhenNotPausedStatus(CampaignStatus status) {
+        campaign.changeStatus(status);
+
+        assertThat(campaign.isPausedAt(START)).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ACTIVE, ACTIVE",
+        "ACTIVE, PAUSED",
+        "ACTIVE, INACTIVE",
+        "PAUSED, ACTIVE",
+        "PAUSED, PAUSED",
+        "PAUSED, INACTIVE",
+        "INACTIVE, INACTIVE"
+    })
+    @DisplayName("캠페인 상태 변경: 활성·일시 중지는 서로 오가고 비활성으로 끝낼 수 있으며, 같은 상태로 바꾸면 그대로 둔다")
+    void changesStatus(CampaignStatus from, CampaignStatus to) {
+        campaign.changeStatus(from);
+
+        campaign.changeStatus(to);
+
+        assertThat(campaign.getStatus()).isEqualTo(to);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "INACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("캠페인 상태 변경: 비활성 캠페인은 다시 활성·일시 중지로 바꿀 수 없다")
+    void rejectsChangeFromInactive(CampaignStatus to) {
+        campaign.changeStatus(CampaignStatus.INACTIVE);
+
+        assertThat(campaign.canChangeStatusTo(to)).isFalse();
+        assertThatThrownBy(() -> campaign.changeStatus(to)).isInstanceOf(IllegalStateException.class);
         assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.INACTIVE);
     }
 
@@ -168,7 +223,7 @@ class CampaignTest {
     }
 
     private static TargetVehicle vehicleOf(String hwVersion, String currentVersion) {
-        return new TargetVehicle("model-a", hwVersion, "KR", currentVersion);
+        return new TargetVehicle("model-a", hwVersion, "KR", "factory-1", currentVersion);
     }
 
     private static CampaignCondition conditionOf(CampaignTarget target, VersionRange range) {

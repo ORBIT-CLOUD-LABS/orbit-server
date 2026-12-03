@@ -1,10 +1,11 @@
 package com.orbit.server.domain.campaign.service;
 
+import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
-import com.orbit.server.domain.artifact.service.result.ArtifactSummary;
+import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
+import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
+import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.result.CampaignListItem;
-import com.orbit.server.domain.campaign.service.result.CampaignSummary;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

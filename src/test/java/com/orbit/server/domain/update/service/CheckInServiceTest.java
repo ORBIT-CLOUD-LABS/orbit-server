@@ -12,18 +12,19 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.CampaignDeactivationService;
+import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
 import com.orbit.server.domain.update.domain.VehicleLocation;
-import com.orbit.server.domain.update.service.command.CheckInCommand;
-import com.orbit.server.domain.update.service.command.ReportUpdateResultCommand;
-import com.orbit.server.domain.update.service.result.CheckInResult;
+import com.orbit.server.domain.update.dto.command.CheckInCommand;
+import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
+import com.orbit.server.domain.update.dto.result.CheckInResult;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
+import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
 import com.orbit.server.domain.vehicle.service.VehicleRegistrationService;
-import com.orbit.server.domain.vehicle.service.command.RegisterVehicleCommand;
 import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
@@ -66,7 +67,7 @@ class CheckInServiceTest {
     private CampaignRepository campaignRepository;
 
     @Autowired
-    private CampaignDeactivationService campaignDeactivationService;
+    private CampaignStatusChangeService campaignStatusChangeService;
 
     @Autowired
     private EntityManager em;
@@ -74,7 +75,7 @@ class CheckInServiceTest {
     @BeforeEach
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
-                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR"), "1.0.0"));
+                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
     }
 
     @Test
@@ -102,11 +103,34 @@ class CheckInServiceTest {
     @DisplayName("VEHICLE-REQ-001: 비활성화한 캠페인은 적용 기간 안이어도 대상이 아니다")
     void returnsNotTargetAfterDeactivation() {
         Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
-        campaignDeactivationService.deactivate(campaignId);
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.INACTIVE);
 
         CheckInResult result = service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
 
         assertThat(result.updateTarget()).isFalse();
+    }
+
+    @Test
+    @DisplayName("VEHICLE-REQ-001: 일시 중지한 캠페인은 적용 기간 안이어도 대상이 아니다")
+    void returnsNotTargetWhilePaused() {
+        Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.PAUSED);
+
+        CheckInResult result = service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
+
+        assertThat(result.updateTarget()).isFalse();
+    }
+
+    @Test
+    @DisplayName("VEHICLE-REQ-001: 일시 중지했던 캠페인을 재개하면 다시 대상이다")
+    void returnsTargetAfterResume() {
+        Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.PAUSED);
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.ACTIVE);
+
+        CheckInResult result = service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
+
+        assertThat(result.targetCampaignId()).contains(campaignId);
     }
 
     @Test
@@ -228,7 +252,7 @@ class CheckInServiceTest {
         ArtifactRelease release = new ArtifactRelease("model-a", targetVersion);
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         em.persist(artifact);
-        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"));
+        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of());
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), period);
         Long campaignId = campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))

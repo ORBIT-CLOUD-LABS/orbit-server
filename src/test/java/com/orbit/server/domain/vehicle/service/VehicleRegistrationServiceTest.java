@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
-import com.orbit.server.domain.vehicle.service.command.RegisterVehicleCommand;
-import com.orbit.server.domain.vehicle.service.result.VehicleRegistrationResult;
+import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
+import com.orbit.server.domain.vehicle.dto.result.VehicleRegistrationResult;
 import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 class VehicleRegistrationServiceTest {
 
     private static final String VEHICLE_ID = "vehicle-001";
-    private static final VehicleSpec SPEC = new VehicleSpec("model-a", "hw-1", "KR");
+    private static final VehicleSpec SPEC = new VehicleSpec("model-a", "hw-1", "KR", "factory-1");
 
     @Autowired
     private VehicleRegistrationService service;
@@ -55,12 +55,14 @@ class VehicleRegistrationServiceTest {
         service.register(commandOf(SPEC, "1.0.0"));
 
         VehicleRegistrationResult result =
-                service.register(commandOf(new VehicleSpec("model-a", "hw-2", "US"), "1.0.1"));
+                service.register(commandOf(new VehicleSpec("model-a", "hw-2", "US", "factory-2"), "1.0.1"));
 
         assertThat(result.created()).isFalse();
-        assertThat(queryStrings("SELECT CONCAT(v.hw_version, '/', v.region, '/', s.current_version) FROM vehicle v"
-                        + " JOIN vehicle_state s ON s.vehicle_id = v.id WHERE v.external_id = :vehicleId"))
-                .containsExactly("hw-2/US/1.0.1");
+        assertThat(
+                        queryStrings(
+                                "SELECT CONCAT_WS('/', v.hw_version, v.region, v.factory, s.current_version)"
+                                        + " FROM vehicle v JOIN vehicle_state s ON s.vehicle_id = v.id WHERE v.external_id = :vehicleId"))
+                .containsExactly("hw-2/US/factory-2/1.0.1");
     }
 
     @Test

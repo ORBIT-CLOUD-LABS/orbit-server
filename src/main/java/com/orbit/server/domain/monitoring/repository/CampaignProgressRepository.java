@@ -1,8 +1,8 @@
 package com.orbit.server.domain.monitoring.repository;
 
 import com.orbit.server.domain.monitoring.domain.CampaignResultRecord;
-import com.orbit.server.domain.monitoring.service.count.CampaignResultCount;
-import com.orbit.server.domain.monitoring.service.result.UnreportedVehicle;
+import com.orbit.server.domain.monitoring.dto.projection.CampaignResultCount;
+import com.orbit.server.domain.monitoring.dto.projection.UnreportedVehicle;
 import java.util.List;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -26,7 +26,7 @@ public interface CampaignProgressRepository extends Repository<CampaignResultRec
      */
     // idx_update_result_campaign_result(campaign_id, result) 로 캠페인의 결과를 좁혀 센다
     @Query("""
-            select new com.orbit.server.domain.monitoring.service.count.CampaignResultCount(
+            select new com.orbit.server.domain.monitoring.dto.projection.CampaignResultCount(
                 r.result, r.failureReason, count(r))
             from CampaignResultRecord r
             where r.campaignId = :campaignId
@@ -37,8 +37,8 @@ public interface CampaignProgressRepository extends Repository<CampaignResultRec
     /**
      * 이 차종의 차량 중 캠페인에 업데이트 결과를 보고하지 않은 차량을 조회한다. 진행 중 판정의 후보다.
      *
-     * <p>현재 상태가 없는 차량은 현재 버전을 몰라 대상인지 판정할 수 없으므로 빼고, 체크인 대상 판정과 같게 차종으로만 좁힌다. HW
-     * 버전·지역·버전 범위는 캠페인 도메인이 판정한다.
+     * <p>현재 상태가 없는 차량은 현재 버전을 몰라 대상인지 판정할 수 없으므로 빼고, 체크인 대상 판정과 같게 차종으로만 좁힌다. 차종
+     * 외의 대상 조건은 캠페인 도메인이 판정한다.
      *
      * @param campaignId 캠페인 ID
      * @param model 캠페인의 대상 차종
@@ -46,7 +46,8 @@ public interface CampaignProgressRepository extends Repository<CampaignResultRec
      */
     // NOT EXISTS 는 uk_update_result_vehicle_campaign(vehicle_id, campaign_id) 로 차량마다 한 번에 확인한다
     @Query(value = """
-                    SELECT v.model, v.hw_version AS hwVersion, v.region, s.current_version AS currentVersion
+                    SELECT v.model, v.hw_version AS hwVersion, v.region, v.factory,
+                           s.current_version AS currentVersion
                     FROM vehicle v
                         JOIN vehicle_state s ON s.vehicle_id = v.id
                     WHERE v.model = :model

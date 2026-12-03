@@ -9,10 +9,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusFixture;
 import com.orbit.server.domain.monitoring.service.config.DashboardStreamProperties;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusFixture;
 import com.orbit.server.domain.monitoring.service.stream.VehicleStatusSubscribers;
 import java.time.Duration;
 import java.time.Instant;

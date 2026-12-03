@@ -3,6 +3,7 @@ package com.orbit.server.domain.campaign.repository;
 import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.orbit.server.QueryCounter;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
@@ -11,13 +12,16 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +46,9 @@ class CampaignRepositoryTest {
     @Autowired
     private EntityManager em;
 
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
     private Long artifactId;
 
     @BeforeEach
@@ -53,12 +60,17 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: 차종으로 활성 캠페인만 조회한다")
+    @DisplayName("CAMPAIGN-POL-001: 차종으로 활성 캠페인만 조회하고 일시 중지·비활성 캠페인은 뺀다")
     void findsActiveCampaignsByModel() {
         Campaign active = campaignRepository.save(campaignOf("model-a"));
+        Campaign paused = campaignRepository.save(campaignOf("model-a"));
         Campaign inactive = campaignRepository.save(campaignOf("model-a"));
         campaignRepository.save(campaignOf("model-b"));
-        deactivate(inactive);
+        paused.changeStatus(CampaignStatus.PAUSED);
+        inactive.changeStatus(CampaignStatus.INACTIVE);
+        // 상태 CHECK 제약이 PAUSED 를 받는지도 확인하도록 DB 에 쓰고 다시 읽는다
+        em.flush();
+        em.clear();
 
         List<Campaign> found = campaignRepository.findAllActiveByModel("model-a");
 
@@ -66,29 +78,80 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: DB 에서 읽은 활성 캠페인과도 대상 조건을 비교해 중복을 판정한다")
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정 후보로 차종의 활성·일시 중지 캠페인을 조회하고 비활성 캠페인은 뺀다")
+    void findsInProgressCampaignsByModel() {
+        Campaign active = campaignRepository.save(campaignOf("model-a"));
+        Campaign paused = campaignRepository.save(campaignOf("model-a"));
+        Campaign inactive = campaignRepository.save(campaignOf("model-a"));
+        campaignRepository.save(campaignOf("model-b"));
+        paused.changeStatus(CampaignStatus.PAUSED);
+        inactive.changeStatus(CampaignStatus.INACTIVE);
+        em.flush();
+        em.clear();
+
+        List<Campaign> found = campaignRepository.findAllInProgressByModel("model-a");
+
+        assertThat(found).extracting(Campaign::getId).containsExactlyInAnyOrder(active.getId(), paused.getId());
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-POL-001: DB 에서 읽은 진행 중 캠페인과도 대상 조건을 비교해 중복을 판정한다")
     void judgesDuplicateAgainstReloadedCampaign() {
         campaignRepository.save(campaignOf("model-a"));
         em.flush();
         em.clear();
 
-        Campaign reloaded = campaignRepository.findAllActiveByModel("model-a").getFirst();
+        Campaign reloaded =
+                campaignRepository.findAllInProgressByModel("model-a").getFirst();
 
         assertThat(campaignOf("model-a").duplicates(reloaded)).isTrue();
     }
 
-    private Campaign campaignOf(String model) {
-        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1", "hw-2"), Set.of("KR"));
-        CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), PERIOD);
-        return new Campaign(new CampaignName("campaign"), artifactId, condition);
+    @Test
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 진행 중 캠페인 수와 상관없이 대상 컬렉션을 컬렉션마다 한 번에 읽는다")
+    void countsQueriesOfDuplicateCheck() {
+        int inProgressCampaigns = 5;
+        IntStream.range(0, inProgressCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
+        em.flush();
+        em.clear();
+        // 생산 공장만 달라 진행 중 캠페인마다 대상 컬렉션을 모두 비교하고도 중복이 아니다
+        Campaign candidate = campaignOf("model-a", Set.of("factory-2"));
+
+        long queries = new QueryCounter(entityManagerFactory)
+                .count(() -> assertThat(campaignRepository.findAllInProgressByModel("model-a").stream()
+                                .anyMatch(candidate::duplicates))
+                        .isFalse());
+
+        // 캠페인 조회 1 + HW 버전 일괄 조회 1 + 지역 일괄 조회 1 + 생산 공장 일괄 조회 1
+        assertThat(queries).isEqualTo(4);
     }
 
-    // 비활성화 기능은 아직 없으므로 DB 상태만 바꾼다
-    private void deactivate(Campaign campaign) {
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001: 대상 생산 공장을 저장하고 단건 조회에서 함께 읽는다")
+    void readsFactoriesWithTarget() {
+        Campaign saved = campaignRepository.save(campaignOf("model-a", Set.of("factory-1", "factory-2")));
         em.flush();
-        em.createNativeQuery("UPDATE campaign SET status = 'INACTIVE' WHERE id = :id")
-                .setParameter("id", campaign.getId())
-                .executeUpdate();
         em.clear();
+
+        long queries = new QueryCounter(entityManagerFactory)
+                .count(() -> assertThat(campaignRepository
+                                .findWithTargetById(saved.getId())
+                                .orElseThrow()
+                                .getCondition()
+                                .getTarget()
+                                .getFactories())
+                        .containsExactlyInAnyOrder("factory-1", "factory-2"));
+
+        assertThat(queries).isEqualTo(1);
+    }
+
+    private Campaign campaignOf(String model) {
+        return campaignOf(model, Set.of("factory-1"));
+    }
+
+    private Campaign campaignOf(String model, Set<String> factories) {
+        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1", "hw-2"), Set.of("KR"), factories);
+        CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), PERIOD);
+        return new Campaign(new CampaignName("campaign"), artifactId, condition);
     }
 }

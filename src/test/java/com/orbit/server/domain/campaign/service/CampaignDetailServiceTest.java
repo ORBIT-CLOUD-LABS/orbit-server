@@ -15,10 +15,10 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.result.CampaignDetail;
-import com.orbit.server.domain.campaign.service.result.CampaignTargetDetail;
 import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -58,7 +58,7 @@ class CampaignDetailServiceTest {
         Long artifactId = saveArtifact("1.1.0");
         Long campaignId = saveAndClear(
                 artifactId,
-                new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR")),
+                new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of("factory-1")),
                 new VersionRange("1.0.0", "1.0.9"));
 
         CampaignDetail detail = service.getById(campaignId);
@@ -71,7 +71,8 @@ class CampaignDetailServiceTest {
                         "campaign",
                         artifactId,
                         "1.1.0",
-                        new CampaignTargetDetail("model-a", List.of("hw-1"), List.of("KR"), "1.0.0", "1.0.9"),
+                        new CampaignTargetDetail(
+                                "model-a", List.of("hw-1"), List.of("KR"), List.of("factory-1"), "1.0.0", "1.0.9"),
                         CampaignStatus.ACTIVE,
                         START,
                         END,
@@ -80,29 +81,34 @@ class CampaignDetailServiceTest {
     }
 
     @Test
-    @DisplayName("캠페인 상세: HW 버전·지역은 이름 순서로 담는다")
+    @DisplayName("캠페인 상세: 대상 컬렉션은 이름 순서로 담는다")
     void sortsTargets() {
         Long campaignId = saveAndClear(
                 saveArtifact("1.1.0"),
-                new CampaignTarget("model-a", Set.of("hw-2", "hw-1"), Set.of("US", "KR")),
+                new CampaignTarget(
+                        "model-a", Set.of("hw-2", "hw-1"), Set.of("US", "KR"), Set.of("factory-2", "factory-1")),
                 VersionRange.unbounded());
 
         CampaignTargetDetail target = service.getById(campaignId).target();
 
         assertThat(target.hwVersions()).containsExactly("hw-1", "hw-2");
         assertThat(target.regions()).containsExactly("KR", "US");
+        assertThat(target.factories()).containsExactly("factory-1", "factory-2");
     }
 
     @Test
-    @DisplayName("캠페인 상세: HW 버전·지역이 전체 대상이면 빈 목록, 버전 범위 제한이 없으면 양 끝을 null 로 조회한다")
+    @DisplayName("캠페인 상세: 대상 컬렉션이 전체 대상이면 빈 목록, 버전 범위 제한이 없으면 양 끝을 null 로 조회한다")
     void emptyTargetsAndUnboundedRange() {
         Long campaignId = saveAndClear(
-                saveArtifact("1.1.0"), new CampaignTarget("model-a", Set.of(), Set.of()), VersionRange.unbounded());
+                saveArtifact("1.1.0"),
+                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()),
+                VersionRange.unbounded());
 
         CampaignTargetDetail target = service.getById(campaignId).target();
 
         assertThat(target.hwVersions()).isEmpty();
         assertThat(target.regions()).isEmpty();
+        assertThat(target.factories()).isEmpty();
         assertThat(target.currentVersionMin()).isNull();
         assertThat(target.currentVersionMax()).isNull();
     }

@@ -7,8 +7,8 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
 import com.orbit.server.domain.vehicle.domain.VehicleToken;
+import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
 import com.orbit.server.domain.vehicle.exception.VehicleErrorCode;
-import com.orbit.server.domain.vehicle.service.command.RegisterVehicleCommand;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.ErrorCode;
 import com.orbit.server.global.security.AuthErrorCode;
@@ -79,7 +79,7 @@ class VehicleAuthenticationServiceTest {
 
     private String register(String vehicleId) {
         RegisterVehicleCommand command = new RegisterVehicleCommand(
-                new VehicleExternalId(vehicleId), new VehicleSpec("model-a", "hw-1", "KR"), "1.0.0");
+                new VehicleExternalId(vehicleId), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0");
         return registrationService.register(command).vehicleToken().value();
     }
 

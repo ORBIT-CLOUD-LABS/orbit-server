@@ -1,13 +1,13 @@
 package com.orbit.server.domain.update.service;
 
-import com.orbit.server.domain.artifact.service.result.ArtifactSummary;
+import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
 import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
-import com.orbit.server.domain.update.service.result.EdgeAssignment;
-import com.orbit.server.domain.update.service.result.ManifestResult;
-import com.orbit.server.domain.update.service.result.ManifestVehicleState;
+import com.orbit.server.domain.update.dto.result.EdgeAssignment;
+import com.orbit.server.domain.update.dto.result.ManifestResult;
+import com.orbit.server.domain.update.dto.result.ManifestVehicleState;
+import com.orbit.server.domain.vehicle.dto.projection.VehicleProfile;
 import com.orbit.server.domain.vehicle.service.VehicleQueryService;
-import com.orbit.server.domain.vehicle.service.result.VehicleProfile;
 import com.orbit.server.global.error.BusinessException;
 import java.time.Clock;
 import java.time.Instant;
@@ -39,8 +39,8 @@ public class ManifestService {
      * @param vehicleId 요청 경로의 차량 식별자
      * @param campaignId 요청 경로의 캠페인 ID
      * @return 캠페인 ID, 목표 버전, 파일 크기·해시, 배정 Edge 와 다운로드·예비 URL
-     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 대상이 아니면
-     *     NOT_UPDATE_TARGET, 정상인 Edge 가 없으면 NO_AVAILABLE_EDGE
+     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 일시 중지했으면
+     *     CAMPAIGN_PAUSED, 대상이 아니면 NOT_UPDATE_TARGET, 정상인 Edge 가 없으면 NO_AVAILABLE_EDGE
      */
     // 여러 컨텍스트를 차례로 조회하고 배정 Edge 를 기록하므로 한 커넥션·한 스냅샷에서 처리하도록 묶는다.
     // 배정 Edge 기록(UPDATE)은 마지막 단계라 차량 상태 행을 잠그는 시간은 그 뒤 커밋까지뿐이다
@@ -52,6 +52,7 @@ public class ManifestService {
                 vehicle.model(),
                 vehicle.hwVersion(),
                 vehicle.region(),
+                vehicle.factory(),
                 state.currentVersion().value());
         // 적용 기간 판정과 URL 만료 시각이 같은 시각을 기준으로 하도록 한 번만 읽는다
         Instant now = clock.instant();

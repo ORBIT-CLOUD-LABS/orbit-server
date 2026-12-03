@@ -2,9 +2,9 @@ package com.orbit.server.domain.monitoring.service.stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusFixture;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusFixture;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;

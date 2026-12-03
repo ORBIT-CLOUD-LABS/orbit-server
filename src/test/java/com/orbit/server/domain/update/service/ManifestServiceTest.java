@@ -12,19 +12,20 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.CampaignDeactivationService;
+import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
 import com.orbit.server.domain.update.domain.VehicleLocation;
-import com.orbit.server.domain.update.service.command.CheckInCommand;
-import com.orbit.server.domain.update.service.result.EdgeAssignment.FallbackUrl;
-import com.orbit.server.domain.update.service.result.ManifestResult;
+import com.orbit.server.domain.update.dto.command.CheckInCommand;
+import com.orbit.server.domain.update.dto.result.EdgeAssignment.FallbackUrl;
+import com.orbit.server.domain.update.dto.result.ManifestResult;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
+import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
 import com.orbit.server.domain.vehicle.service.VehicleRegistrationService;
-import com.orbit.server.domain.vehicle.service.command.RegisterVehicleCommand;
 import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
@@ -74,7 +75,7 @@ class ManifestServiceTest {
     private CampaignRepository campaignRepository;
 
     @Autowired
-    private CampaignDeactivationService campaignDeactivationService;
+    private CampaignStatusChangeService campaignStatusChangeService;
 
     @Autowired
     private EntityManager em;
@@ -82,7 +83,7 @@ class ManifestServiceTest {
     @BeforeEach
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
-                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR"), "1.0.0"));
+                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
     }
 
     @Test
@@ -148,7 +149,7 @@ class ManifestServiceTest {
     @DisplayName("MANIFEST-POL-001: 비활성화한 캠페인이면 적용 기간 안이어도 CAMPAIGN_INACTIVE")
     void rejectsDeactivatedCampaign() {
         Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
-        campaignDeactivationService.deactivate(campaignId);
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.INACTIVE);
 
         assertThatThrownBy(() -> service.issue(VEHICLE_ID, campaignId))
                 .isInstanceOf(BusinessException.class)
@@ -185,7 +186,7 @@ class ManifestServiceTest {
         ArtifactRelease release = new ArtifactRelease("model-a", targetVersion);
         Artifact artifact = new Artifact(release, new ArtifactFile(SHA256, FILE_SIZE, release.originPath()), SIGNATURE);
         em.persist(artifact);
-        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"));
+        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of());
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), period);
         Long campaignId = campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))

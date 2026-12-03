@@ -2,11 +2,11 @@ package com.orbit.server.domain.update.service;
 
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
 import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
-import com.orbit.server.domain.update.service.command.CheckInCommand;
+import com.orbit.server.domain.update.dto.command.CheckInCommand;
+import com.orbit.server.domain.update.dto.result.CheckInResult;
 import com.orbit.server.domain.update.service.config.CheckInProperties;
-import com.orbit.server.domain.update.service.result.CheckInResult;
+import com.orbit.server.domain.vehicle.dto.projection.VehicleProfile;
 import com.orbit.server.domain.vehicle.service.VehicleQueryService;
-import com.orbit.server.domain.vehicle.service.result.VehicleProfile;
 import com.orbit.server.global.error.InvalidValueException;
 import java.time.Clock;
 import java.util.Optional;
@@ -50,7 +50,7 @@ public class CheckInService {
         VehicleProfile vehicle = vehicleQueryService.getProfile(command.vehicleId());
         checkInRecorder.record(vehicle.vehicleId(), command);
         TargetVehicleCriteria target = new TargetVehicleCriteria(
-                vehicle.model(), vehicle.hwVersion(), vehicle.region(), command.currentVersion());
+                vehicle.model(), vehicle.hwVersion(), vehicle.region(), vehicle.factory(), command.currentVersion());
         Optional<Long> campaignId = campaignTargetingService.findTargetCampaignId(target, clock.instant());
         return new CheckInResult(campaignId, checkInProperties.intervalSeconds());
     }

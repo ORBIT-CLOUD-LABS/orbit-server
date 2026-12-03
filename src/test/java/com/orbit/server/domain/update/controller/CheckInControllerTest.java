@@ -403,7 +403,8 @@ class CheckInControllerTest {
 
     private String register(String vehicleId) throws Exception {
         String body = """
-                {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "currentVersion": "1.0.0"}""".formatted(vehicleId);
+                {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "factory": "factory-1",
+                 "currentVersion": "1.0.0"}""".formatted(vehicleId);
         String response = mockMvc.perform(post("/api/v1/vehicles/register")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ENROLLMENT_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -421,7 +422,7 @@ class CheckInControllerTest {
         em.persist(artifact);
         Instant now = Instant.now();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
-        CampaignTarget target = new CampaignTarget("model-a", Set.of(hwVersion), Set.of("KR"));
+        CampaignTarget target = new CampaignTarget("model-a", Set.of(hwVersion), Set.of("KR"), Set.of());
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), period);
         Long campaignId = campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))

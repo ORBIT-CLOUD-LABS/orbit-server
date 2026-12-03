@@ -15,8 +15,9 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
+import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.result.CampaignListItem;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -82,8 +83,8 @@ class CampaignListServiceTest {
         ArtifactRelease release = new ArtifactRelease(model, version);
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         em.persist(artifact);
-        CampaignCondition condition =
-                new CampaignCondition(new CampaignTarget(model, Set.of(), Set.of()), VersionRange.unbounded(), PERIOD);
+        CampaignCondition condition = new CampaignCondition(
+                new CampaignTarget(model, Set.of(), Set.of(), Set.of()), VersionRange.unbounded(), PERIOD);
         return campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))
                 .getId();

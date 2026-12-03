@@ -1,3 +1,14 @@
+# 쿼리 수 테스트(QueryCounter)가 실행한 SQL 수를 세도록 통계를 켠다
+spring:
+  jpa:
+    properties:
+      hibernate.generate_statistics: true
+
+logging:
+  level:
+    # 통계를 켜면 세션마다 Session Metrics 를 INFO 로 남겨 테스트 로그를 덮으므로 끈다
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: warn
+
 # 컨텍스트 테스트는 S3 클라이언트를 만들기만 하고 Origin 에 접속하지 않으므로 더미 값을 쓴다
 orbit:
   origin:

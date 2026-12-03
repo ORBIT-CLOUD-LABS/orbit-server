@@ -18,17 +18,17 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.TargetRelease;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.dto.command.RegisterCampaignCommand;
+import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
+import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
+import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
+import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
-import com.orbit.server.domain.campaign.service.CampaignDeactivationService;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
-import com.orbit.server.domain.campaign.service.CampaignFilter;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
-import com.orbit.server.domain.campaign.service.command.RegisterCampaignCommand;
-import com.orbit.server.domain.campaign.service.result.CampaignDetail;
-import com.orbit.server.domain.campaign.service.result.CampaignListItem;
-import com.orbit.server.domain.campaign.service.result.CampaignSummary;
-import com.orbit.server.domain.campaign.service.result.CampaignTargetDetail;
+import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.CommonErrorCode;
 import com.orbit.server.global.error.GlobalExceptionHandler;
@@ -41,6 +41,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
@@ -56,13 +57,13 @@ class CampaignAdminControllerTest {
     private static final String END_AT = "2026-10-02T00:00:00Z";
     private static final String CREATED_AT = "2026-09-30T07:00:00.123Z";
     private static final String TARGET = """
-            {"model": "model-a", "hwVersions": ["hw-1"], "regions": ["KR"],
+            {"model": "model-a", "hwVersions": ["hw-1"], "regions": ["KR"], "factories": ["factory-1"],
              "currentVersionMin": "1.0.0", "currentVersionMax": "1.0.9"}""";
 
     private CampaignRegistrationService campaignRegistrationService;
     private CampaignListService campaignListService;
     private CampaignDetailService campaignDetailService;
-    private CampaignDeactivationService campaignDeactivationService;
+    private CampaignStatusChangeService campaignStatusChangeService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -70,12 +71,12 @@ class CampaignAdminControllerTest {
         campaignRegistrationService = mock(CampaignRegistrationService.class);
         campaignListService = mock(CampaignListService.class);
         campaignDetailService = mock(CampaignDetailService.class);
-        campaignDeactivationService = mock(CampaignDeactivationService.class);
+        campaignStatusChangeService = mock(CampaignStatusChangeService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new CampaignAdminController(
                         campaignRegistrationService,
                         campaignListService,
                         campaignDetailService,
-                        campaignDeactivationService))
+                        campaignStatusChangeService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -113,7 +114,7 @@ class CampaignAdminControllerTest {
     @ParameterizedTest
     @CsvSource(
             nullValues = "NULL",
-            value = {"NULL, NULL", "INACTIVE, NULL", "NULL, model-a", "ACTIVE, model-a"})
+            value = {"NULL, NULL", "INACTIVE, NULL", "PAUSED, NULL", "NULL, model-a", "ACTIVE, model-a"})
     @DisplayName("캠페인 목록: 상태·차종 필터 조합을 그대로 넘긴다")
     void passesFilter(CampaignStatus status, String model) throws Exception {
         given(campaignListService.findAll(any())).willReturn(List.of());
@@ -135,7 +136,7 @@ class CampaignAdminControllerTest {
     @Test
     @DisplayName("캠페인 목록: 정의되지 않은 상태로 필터링하면 400 INVALID_INPUT 이고 조회하지 않는다")
     void rejectsUnknownStatus() throws Exception {
-        mockMvc.perform(get(URL).param("status", "PAUSED"))
+        mockMvc.perform(get(URL).param("status", "DELETED"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
 
@@ -145,8 +146,8 @@ class CampaignAdminControllerTest {
     @Test
     @DisplayName("캠페인 상세: 대상 조건·기간·상태·목표 버전을 200 으로 응답한다")
     void respondsCampaignDetail() throws Exception {
-        CampaignTargetDetail target =
-                new CampaignTargetDetail("model-a", List.of("hw-1", "hw-2"), List.of("KR"), "1.0.0", null);
+        CampaignTargetDetail target = new CampaignTargetDetail(
+                "model-a", List.of("hw-1", "hw-2"), List.of("KR"), List.of("factory-1"), "1.0.0", null);
         given(campaignDetailService.getById(1L))
                 .willReturn(new CampaignDetail(
                         1L,
@@ -171,6 +172,7 @@ class CampaignAdminControllerTest {
                 .andExpect(jsonPath("$.data.target.hwVersions[0]").value("hw-1"))
                 .andExpect(jsonPath("$.data.target.hwVersions[1]").value("hw-2"))
                 .andExpect(jsonPath("$.data.target.regions[0]").value("KR"))
+                .andExpect(jsonPath("$.data.target.factories[0]").value("factory-1"))
                 .andExpect(jsonPath("$.data.target.currentVersionMin").value("1.0.0"))
                 .andExpect(jsonPath("$.data.target.currentVersionMax").doesNotExist())
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
@@ -189,53 +191,65 @@ class CampaignAdminControllerTest {
                 .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_NOT_FOUND.getCode()));
     }
 
-    @Test
-    @DisplayName("캠페인 비활성화: 비활성화한 캠페인 상세를 200 으로 응답한다")
-    void deactivatesCampaign() throws Exception {
-        given(campaignDeactivationService.deactivate(1L))
+    @ParameterizedTest
+    @EnumSource(CampaignStatus.class)
+    @DisplayName("캠페인 상태 변경: 요청한 상태로 바꾼 캠페인 상세를 200 으로 응답한다")
+    void changesStatus(CampaignStatus target) throws Exception {
+        given(campaignStatusChangeService.changeStatus(1L, target))
                 .willReturn(new CampaignDetail(
                         1L,
                         "campaign",
                         10L,
                         "1.1.0",
-                        new CampaignTargetDetail("model-a", List.of(), List.of(), null, null),
-                        CampaignStatus.INACTIVE,
+                        new CampaignTargetDetail("model-a", List.of(), List.of(), List.of(), null, null),
+                        target,
                         Instant.parse(START_AT),
                         Instant.parse(END_AT),
                         Instant.parse(CREATED_AT)));
 
-        performDeactivate("""
-                        {"status": "INACTIVE"}""")
+        performChangeStatus("""
+                        {"status": "%s"}""".formatted(target))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true))
                 .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
                 .andExpect(jsonPath("$.data.campaignId").value(1))
                 .andExpect(jsonPath("$.data.targetVersion").value("1.1.0"))
-                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+                .andExpect(jsonPath("$.data.status").value(target.name()));
     }
 
     @Test
-    @DisplayName("캠페인 비활성화: 캠페인이 없으면 404 CAMPAIGN_NOT_FOUND 로 응답한다")
-    void respondsCampaignNotFoundOnDeactivate() throws Exception {
-        given(campaignDeactivationService.deactivate(1L))
+    @DisplayName("캠페인 상태 변경: 캠페인이 없으면 404 CAMPAIGN_NOT_FOUND 로 응답한다")
+    void respondsCampaignNotFoundOnChangeStatus() throws Exception {
+        given(campaignStatusChangeService.changeStatus(1L, CampaignStatus.INACTIVE))
                 .willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
 
-        performDeactivate("""
+        performChangeStatus("""
                         {"status": "INACTIVE"}""")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_NOT_FOUND.getCode()));
     }
 
-    // 재활성화는 허용하지 않으므로 ACTIVE 도 정의되지 않은 값과 같이 요청 값 오류로 본다
+    @Test
+    @DisplayName("캠페인 상태 변경: 비활성 캠페인을 되돌리려 하면 409 CAMPAIGN_STATUS_NOT_CHANGEABLE 로 응답한다")
+    void respondsStatusNotChangeable() throws Exception {
+        given(campaignStatusChangeService.changeStatus(1L, CampaignStatus.ACTIVE))
+                .willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_STATUS_NOT_CHANGEABLE));
+
+        performChangeStatus("""
+                        {"status": "ACTIVE"}""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_STATUS_NOT_CHANGEABLE.getCode()));
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"{\"status\": \"ACTIVE\"}", "{\"status\": \"PAUSED\"}", "{\"status\": null}", "{}"})
-    @DisplayName("캠페인 비활성화: 상태가 INACTIVE 가 아니면 400 INVALID_INPUT 이고 바꾸지 않는다")
-    void rejectsStatusOtherThanInactive(String body) throws Exception {
-        performDeactivate(body)
+    @ValueSource(strings = {"{\"status\": \"DELETED\"}", "{\"status\": null}", "{}"})
+    @DisplayName("캠페인 상태 변경: 상태가 없거나 정의되지 않은 값이면 400 INVALID_INPUT 이고 바꾸지 않는다")
+    void rejectsMissingOrUnknownStatus(String body) throws Exception {
+        performChangeStatus(body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
 
-        verify(campaignDeactivationService, never()).deactivate(any());
+        verify(campaignStatusChangeService, never()).changeStatus(any(), any());
     }
 
     @Test
@@ -258,6 +272,7 @@ class CampaignAdminControllerTest {
                         new TargetRelease("model-a", "1.0.1"),
                         Set.of("hw-1"),
                         Set.of("KR"),
+                        Set.of("factory-1"),
                         new VersionRange("1.0.0", "1.0.9"),
                         new CampaignPeriod(Instant.parse(START_AT), Instant.parse(END_AT))));
     }
@@ -358,7 +373,7 @@ class CampaignAdminControllerTest {
         return mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private ResultActions performDeactivate(String body) throws Exception {
+    private ResultActions performChangeStatus(String body) throws Exception {
         return mockMvc.perform(
                 patch(URL + "/1").contentType(MediaType.APPLICATION_JSON).content(body));
     }

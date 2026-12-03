@@ -13,7 +13,7 @@ import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
-import com.orbit.server.domain.monitoring.service.result.VehicleUpdateAttempt;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleUpdateAttempt;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
@@ -108,7 +108,8 @@ class VehicleUpdateHistoryRepositoryTest {
     }
 
     private Long persistVehicle(String externalId) {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId(externalId), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle =
+                new Vehicle(new VehicleExternalId(externalId), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         return vehicle.getId();
     }
@@ -118,7 +119,7 @@ class VehicleUpdateHistoryRepositoryTest {
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         em.persist(artifact);
         CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", null, null),
+                new CampaignTarget("model-a", null, null, null),
                 VersionRange.unbounded(),
                 new CampaignPeriod(START_AT, START_AT.plus(Duration.ofDays(7))));
         Campaign campaign = new Campaign(new CampaignName("campaign-" + version), artifact.getId(), condition);

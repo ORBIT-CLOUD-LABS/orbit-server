@@ -11,11 +11,12 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.domain.update.domain.UpdateStatus;
-import com.orbit.server.domain.update.service.command.ReportUpdateResultCommand;
+import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
@@ -57,14 +58,15 @@ class UpdateResultServiceTest {
 
     @BeforeEach
     void setUp() {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle = new Vehicle(
+                new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         vehicleId = vehicle.getId();
         ArtifactRelease release = new ArtifactRelease("model-a", "1.0.1");
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         em.persist(artifact);
         CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", null, null),
+                new CampaignTarget("model-a", null, null, null),
                 VersionRange.unbounded(),
                 new CampaignPeriod(FINISHED_AT, FINISHED_AT.plus(Duration.ofDays(1))));
         Campaign campaign = new Campaign(new CampaignName("campaign"), artifact.getId(), condition);
@@ -97,6 +99,18 @@ class UpdateResultServiceTest {
         service.record(vehicleId, report);
 
         assertThat(results()).containsExactly("FAILED:HASH_MISMATCH");
+    }
+
+    // 일시 중지 전에 발급한 다운로드 URL 로 진행한 업데이트의 결과도 집계해야 한다 (#188)
+    @Test
+    @DisplayName("UPDATE-REQ-001: 일시 중지한 캠페인의 결과도 기록한다")
+    void recordsResultOfPausedCampaign() {
+        em.find(Campaign.class, campaignId).changeStatus(CampaignStatus.PAUSED);
+        em.flush();
+
+        service.record(vehicleId, reportOf(campaignId, UpdateStatus.SUCCEEDED, null));
+
+        assertThat(results()).containsExactly("SUCCEEDED:null");
     }
 
     @Test

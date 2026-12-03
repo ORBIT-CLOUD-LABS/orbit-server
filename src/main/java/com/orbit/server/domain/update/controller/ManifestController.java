@@ -39,7 +39,7 @@ public class ManifestController {
             codes = {"VEHICLE_MISMATCH"})
     @ApiErrorCodes(
             type = CampaignErrorCode.class,
-            codes = {"CAMPAIGN_NOT_FOUND", "NOT_UPDATE_TARGET", "CAMPAIGN_INACTIVE"})
+            codes = {"CAMPAIGN_NOT_FOUND", "NOT_UPDATE_TARGET", "CAMPAIGN_PAUSED", "CAMPAIGN_INACTIVE"})
     @ApiErrorCodes(
             type = EdgeErrorCode.class,
             codes = {"NO_AVAILABLE_EDGE"})

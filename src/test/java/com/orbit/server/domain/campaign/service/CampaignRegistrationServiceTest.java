@@ -8,17 +8,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
-import com.orbit.server.domain.artifact.service.result.ArtifactSummary;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.TargetRelease;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.dto.command.RegisterCampaignCommand;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.command.RegisterCampaignCommand;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
 import java.time.Duration;
@@ -117,8 +117,8 @@ class CampaignRegistrationServiceTest {
     @DisplayName("CAMPAIGN-POL-001: 같은 대상 조건과 목표 버전의 활성 캠페인이 있으면 409 ACTIVE_CAMPAIGN_EXISTS 이고 저장하지 않는다")
     void rejectsDuplicateActiveCampaign() {
         RegisterCampaignCommand command = commandOf(ARTIFACT_ID, new TargetRelease("model-a", "1.0.1"));
-        // 대상 차종 필터는 CampaignRepositoryTest 에서 검증하므로 같은 조건의 활성 캠페인이 있다고 둔다
-        given(campaignRepository.findAllActiveByModel("model-a")).willReturn(List.of(command.toCampaign()));
+        // 상태·대상 차종 필터는 CampaignRepositoryTest 에서 검증하므로 같은 조건의 진행 중 캠페인이 있다고 둔다
+        given(campaignRepository.findAllInProgressByModel("model-a")).willReturn(List.of(command.toCampaign()));
 
         assertThatThrownBy(() -> service.register(command))
                 .isInstanceOf(BusinessException.class)
@@ -132,7 +132,7 @@ class CampaignRegistrationServiceTest {
         TargetRelease release = new TargetRelease("model-a", "1.0.1");
         Campaign active =
                 commandOf(ARTIFACT_ID, release, new VersionRange("1.0", null)).toCampaign();
-        given(campaignRepository.findAllActiveByModel("model-a")).willReturn(List.of(active));
+        given(campaignRepository.findAllInProgressByModel("model-a")).willReturn(List.of(active));
         RegisterCampaignCommand command = commandOf(ARTIFACT_ID, release, new VersionRange("1.0.0", null));
 
         assertThatThrownBy(() -> service.register(command))
@@ -147,6 +147,13 @@ class CampaignRegistrationServiceTest {
 
     private static RegisterCampaignCommand commandOf(Long artifactId, TargetRelease release, VersionRange range) {
         return new RegisterCampaignCommand(
-                new CampaignName("campaign"), artifactId, release, Set.of("hw-1"), Set.of("KR"), range, PERIOD);
+                new CampaignName("campaign"),
+                artifactId,
+                release,
+                Set.of("hw-1"),
+                Set.of("KR"),
+                Set.of(),
+                range,
+                PERIOD);
     }
 }

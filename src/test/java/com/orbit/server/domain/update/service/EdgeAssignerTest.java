@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.update.domain.VehicleLocation;
-import com.orbit.server.domain.update.service.result.EdgeAssignment;
-import com.orbit.server.domain.update.service.result.EdgeAssignment.FallbackUrl;
+import com.orbit.server.domain.update.dto.result.EdgeAssignment;
+import com.orbit.server.domain.update.dto.result.EdgeAssignment.FallbackUrl;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
@@ -56,7 +56,8 @@ class EdgeAssignerTest {
 
     @BeforeEach
     void setUp() {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle = new Vehicle(
+                new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         vehicleId = vehicleRepository.save(vehicle).getId();
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.0");
     }

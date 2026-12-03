@@ -1,16 +1,17 @@
 package com.orbit.server.domain.monitoring.dto.response;
 
-import com.orbit.server.domain.monitoring.service.result.VehicleDetail;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleDetail;
 import java.time.Instant;
 import java.util.Optional;
 
 /**
- * 대시보드의 차량 상세. 차량 상태에 HW 버전·지역과 [Phase2] 위치·배정 Edge, 최근 결과의 실패 상세·종료 시각을 더한다.
+ * 대시보드의 차량 상세. 차량 상태에 HW 버전·지역·생산 공장과 [Phase2] 위치·배정 Edge, 최근 결과의 실패 상세·종료 시각을 더한다.
  *
  * @param vehicleId 차량이 보내는 식별자
  * @param model 차종
  * @param hwVersion HW 버전
  * @param region 판매·등록 지역
+ * @param factory 생산 공장
  * @param currentVersion 차량의 현재 소프트웨어 버전
  * @param lastSeenAt 마지막 체크인 시각. 체크인한 적 없으면 null
  * @param updatedAt 상태가 마지막으로 바뀐 시각
@@ -23,6 +24,7 @@ public record VehicleDetailResponse(
         String model,
         String hwVersion,
         String region,
+        String factory,
         String currentVersion,
         Instant lastSeenAt,
         Instant updatedAt,
@@ -40,6 +42,7 @@ public record VehicleDetailResponse(
                 detail.model(),
                 detail.hwVersion(),
                 detail.region(),
+                detail.factory(),
                 detail.currentVersion(),
                 detail.lastSeenAt(),
                 detail.updatedAt(),

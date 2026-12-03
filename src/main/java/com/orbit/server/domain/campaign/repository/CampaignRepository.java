@@ -1,10 +1,14 @@
 package com.orbit.server.domain.campaign.repository;
 
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.service.CampaignFilter;
-import com.orbit.server.domain.campaign.service.result.CampaignSummary;
+import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
+import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
+import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,20 +20,67 @@ import org.springframework.data.repository.query.Param;
 public interface CampaignRepository extends JpaRepository<Campaign, Long> {
 
     /**
-     * 이 차종을 대상으로 하는 활성 캠페인을 조회한다. 중복 판정과 체크인 대상 판정에서 후보를 좁힐 때 쓴다.
+     * 이 차종을 대상으로 하는 활성 캠페인을 조회한다. 체크인 대상 판정에서 후보를 좁힐 때 쓴다. 일시 중지한 캠페인은 빠진다.
      *
-     * <p>HW 버전·지역·버전 범위는 여러 테이블에 걸치거나 문자열 비교가 틀리므로 DB 에서 거르지 않고, 차종으로만 좁힌 뒤 도메인에서 판정한다.
+     * <p>차종 외의 대상 조건은 여러 테이블에 걸치거나 문자열 비교가 틀리므로 DB 에서 거르지 않고, 차종으로만 좁힌 뒤 도메인에서 판정한다.
      *
      * @param model 대상 차종
      * @return 이 차종의 활성 캠페인. 없으면 빈 목록
      */
-    // idx_campaign_status_model 인덱스를 타도록 상태와 차종으로만 거른다
+    // idx_campaign_status_model 인덱스를 타도록 상태와 차종으로만 거른다.
+    // 대상 컬렉션을 함께 조인하면 캠페인마다 컬렉션 크기의 곱만큼 행이 불어나므로 fetch join 하지 않고
+    // CampaignTarget 의 @BatchSize 로 읽는다 (#155)
     @Query("""
             select c from Campaign c
             where c.status = com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE
               and c.condition.target.model = :model
             """)
     List<Campaign> findAllActiveByModel(@Param("model") String model);
+
+    /**
+     * 이 차종을 대상으로 하는 진행 중(활성·일시 중지) 캠페인을 조회한다. 등록할 때 중복 판정에서 후보를 좁힐 때 쓴다.
+     *
+     * <p>일시 중지한 캠페인은 재개하면 다시 활성이 되므로, 같은 캠페인을 새로 등록해 재개 뒤 중복이 생기지 않도록 함께 본다.
+     * 차종으로만 좁히는 이유와 대상 컬렉션을 읽는 방식은 {@link #findAllActiveByModel} 과 같다.
+     *
+     * @param model 대상 차종
+     * @return 이 차종의 활성·일시 중지 캠페인. 없으면 빈 목록
+     */
+    @Query("""
+            select c from Campaign c
+            where c.status in (
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE,
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.PAUSED)
+              and c.condition.target.model = :model
+            """)
+    List<Campaign> findAllInProgressByModel(@Param("model") String model);
+
+    /**
+     * 캠페인을 조회하며 트랜잭션이 끝날 때까지 잠근다. 상태 변경이 동시에 들어와도 순서대로 처리해, 먼저 비활성으로 끝낸 캠페인을 뒤늦은
+     * 재개 요청이 되살리지 않게 한다.
+     *
+     * <p>트랜잭션 안에서 호출해야 한다. 트랜잭션 밖에서는 조회가 끝나는 즉시 잠금이 풀린다.
+     *
+     * @param id 캠페인 ID
+     * @return 잠근 캠페인. 없으면 빈 값
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Campaign c where c.id = :id")
+    Optional<Campaign> lockById(@Param("id") Long id);
+
+    /**
+     * 캠페인 하나를 대상 컬렉션까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.
+     *
+     * <p>{@link #findById} 처럼 활성 여부는 보지 않는다.
+     *
+     * @param id 캠페인 ID
+     * @return 캠페인. 없으면 빈 값
+     */
+    // 캠페인 하나라 대상 컬렉션을 함께 조인해도 행은 그 캠페인의 컬렉션 크기의 곱에 그치므로 한 번에 읽는다.
+    // 컬렉션이 모두 Set 이라 여러 개를 함께 fetch 해도 MultipleBagFetchException 이 나지 않는다
+    @EntityGraph(
+            attributePaths = {"condition.target.hwVersions", "condition.target.regions", "condition.target.factories"})
+    Optional<Campaign> findWithTargetById(Long id);
 
     /**
      * 관리자가 보는 캠페인 목록을 조회한다. 목록은 필요한 컬럼만 읽도록 엔티티 대신 JPQL 생성자 표현식으로 바로
@@ -43,7 +94,7 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
      */
     // 필터 조합마다 메서드를 나누지 않도록 값이 없는 조건은 is null 로 건너뛴다
     @Query("""
-            select new com.orbit.server.domain.campaign.service.result.CampaignSummary(
+            select new com.orbit.server.domain.campaign.dto.projection.CampaignSummary(
                 c.id, c.artifactId, c.name.value, c.condition.target.model, c.status,
                 c.condition.period.startAt, c.condition.period.endAt, c.createdAt)
             from Campaign c

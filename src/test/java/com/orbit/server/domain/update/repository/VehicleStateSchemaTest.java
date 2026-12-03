@@ -34,7 +34,8 @@ class VehicleStateSchemaTest {
 
     @BeforeEach
     void setUp() {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle = new Vehicle(
+                new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         vehicleId = vehicle.getId();
         em.createNativeQuery("INSERT INTO vehicle_state (vehicle_id, current_version) VALUES (:id, '1.0.0')")

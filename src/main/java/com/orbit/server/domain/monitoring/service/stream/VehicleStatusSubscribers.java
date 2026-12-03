@@ -1,14 +1,19 @@
 package com.orbit.server.domain.monitoring.service.stream;
 
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.response.VehicleStatusResponse;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter.SseEventBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 이 pod 에 연결된 대시보드 SSE 구독자 목록. 변경분 조회는 pod 당 한 번만 하고 그 결과를 여기 모인 연결 전체에 보낸다.
@@ -25,15 +30,24 @@ public class VehicleStatusSubscribers {
     private static final String SENDER_THREAD_PREFIX = "dashboard-sse-";
 
     private final Map<SseEmitter, DashboardConnection> connections = new ConcurrentHashMap<>();
+    private final JsonMapper jsonMapper;
     private final Executor senderExecutor;
 
+    /**
+     * @param jsonMapper 변경분을 JSON 으로 만들 매퍼. 스냅샷 REST 응답과 같은 형식이 되도록 MVC 가 쓰는 빈을 받는다
+     */
     // 전송은 대부분 상대가 읽기를 기다리는 시간이라, 연결 수만큼 플랫폼 스레드를 두지 않고 가상 스레드에서 돌린다
-    public VehicleStatusSubscribers() {
-        this(new VirtualThreadTaskExecutor(SENDER_THREAD_PREFIX));
+    @Autowired
+    public VehicleStatusSubscribers(JsonMapper jsonMapper) {
+        this(jsonMapper, new VirtualThreadTaskExecutor(SENDER_THREAD_PREFIX));
     }
 
-    /** @param senderExecutor 연결마다 이벤트를 보낼 작업을 돌릴 실행기. 테스트는 호출한 스레드에서 바로 돌리는 실행기를 넘긴다 */
-    VehicleStatusSubscribers(Executor senderExecutor) {
+    /**
+     * @param jsonMapper 변경분을 JSON 으로 만들 매퍼
+     * @param senderExecutor 연결마다 이벤트를 보낼 작업을 돌릴 실행기. 테스트는 호출한 스레드에서 바로 돌리는 실행기를 넘긴다
+     */
+    VehicleStatusSubscribers(JsonMapper jsonMapper, Executor senderExecutor) {
+        this.jsonMapper = jsonMapper;
         this.senderExecutor = senderExecutor;
     }
 
@@ -67,6 +81,11 @@ public class VehicleStatusSubscribers {
         return connections.isEmpty();
     }
 
+    /** @return 이 pod 에 연결된 대시보드 수 */
+    int size() {
+        return connections.size();
+    }
+
     /**
      * 변경분을 한 연결에만 {@code event: vehicles} 로 보낸다. 재연결한 대시보드가 놓친 변경분을 따라잡을 때 쓴다.
      *
@@ -76,7 +95,7 @@ public class VehicleStatusSubscribers {
     public void sendTo(SseEmitter emitter, VehicleStatusChanges changes) {
         DashboardConnection connection = connections.get(emitter);
         if (connection != null) {
-            connection.enqueue(vehiclesEvent(changes));
+            connection.enqueue(vehiclesEvent(changes.asOf(), toJson(changes)));
         }
     }
 
@@ -87,8 +106,10 @@ public class VehicleStatusSubscribers {
      * @param changes 보낼 변경분
      */
     public void broadcast(VehicleStatusChanges changes) {
-        // 이벤트 빌더는 만들 때 내용을 덧붙여 바꾸므로 연결마다 새로 만든다
-        connections.values().forEach(connection -> connection.enqueue(vehiclesEvent(changes)));
+        // 연결마다 emitter 가 직렬화하면 같은 변경분을 대시보드 수만큼 JSON 으로 만들므로 여기서 한 번만 만든다.
+        // 이벤트 빌더는 만들 때 내용을 덧붙여 바꾸므로 연결마다 새로 만들고, 만든 JSON 은 함께 쓴다
+        byte[] vehicles = toJson(changes);
+        connections.values().forEach(connection -> connection.enqueue(vehiclesEvent(changes.asOf(), vehicles)));
     }
 
     /** 프록시·로드밸런서가 유휴 연결을 끊지 않도록 모든 구독자에게 {@code : keep-alive} 주석을 보낸다. */
@@ -98,10 +119,19 @@ public class VehicleStatusSubscribers {
                 .forEach(connection -> connection.enqueue(SseEmitter.event().comment(KEEP_ALIVE_COMMENT)));
     }
 
-    private SseEventBuilder vehiclesEvent(VehicleStatusChanges changes) {
+    // 스냅샷과 같은 응답 타입으로 만들어, 조회 결과에 필드가 늘어도 SSE 에만 새어 나가지 않게 한다.
+    // 문자열로 넘기면 MVC 문자열 컨버터가 SSE 응답 헤더(text/event-stream, charset 없음)를 보고 ISO-8859-1 로 써 한글이 깨지므로
+    // UTF-8 바이트로 만들어 바이트 컨버터가 그대로 쓰게 한다
+    private byte[] toJson(VehicleStatusChanges changes) {
+        List<VehicleStatusResponse> vehicles =
+                changes.vehicles().stream().map(VehicleStatusResponse::from).toList();
+        return jsonMapper.writeValueAsBytes(vehicles);
+    }
+
+    private SseEventBuilder vehiclesEvent(Instant asOf, byte[] vehiclesJson) {
         return SseEmitter.event()
                 .name(VEHICLES_EVENT)
-                .id(changes.asOf().toString())
-                .data(changes.vehicles(), MediaType.APPLICATION_JSON);
+                .id(asOf.toString())
+                .data(vehiclesJson, MediaType.APPLICATION_JSON);
     }
 }

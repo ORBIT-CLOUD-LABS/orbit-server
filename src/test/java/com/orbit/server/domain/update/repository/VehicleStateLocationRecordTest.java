@@ -6,7 +6,7 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.update.domain.SoftwareVersion;
 import com.orbit.server.domain.update.domain.VehicleLocation;
 import com.orbit.server.domain.update.domain.VehicleState;
-import com.orbit.server.domain.update.service.result.ManifestStateRow;
+import com.orbit.server.domain.update.dto.projection.ManifestStateRow;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
@@ -40,7 +40,8 @@ class VehicleStateLocationRecordTest {
 
     @BeforeEach
     void setUp() {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle = new Vehicle(
+                new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         vehicleId = vehicle.getId();
         em.persist(new VehicleState(vehicleId, new SoftwareVersion("1.0.0")));

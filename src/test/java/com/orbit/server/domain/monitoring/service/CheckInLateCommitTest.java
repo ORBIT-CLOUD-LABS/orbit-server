@@ -3,16 +3,16 @@ package com.orbit.server.domain.monitoring.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
 import com.orbit.server.domain.monitoring.repository.VehicleStatusViewRepository;
 import com.orbit.server.domain.monitoring.service.config.DashboardStreamProperties;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
+import com.orbit.server.domain.update.dto.command.CheckInCommand;
 import com.orbit.server.domain.update.service.CheckInService;
-import com.orbit.server.domain.update.service.command.CheckInCommand;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
+import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
 import com.orbit.server.domain.vehicle.service.VehicleRegistrationService;
-import com.orbit.server.domain.vehicle.service.command.RegisterVehicleCommand;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
@@ -61,7 +61,7 @@ class CheckInLateCommitTest {
     @BeforeEach
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
-                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR"), "1.0.0"));
+                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
     }
 
     // 커밋 순서를 직접 다루느라 트랜잭션 롤백에 기대지 않으므로 지운다. 상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다

@@ -7,11 +7,11 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import com.orbit.server.TestcontainersConfiguration;
-import com.orbit.server.domain.monitoring.service.result.VehicleLastLocation;
-import com.orbit.server.domain.monitoring.service.result.VehicleLastUpdate;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusSnapshot;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleLastLocation;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleLastUpdate;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusSnapshot;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -308,6 +308,7 @@ class VehicleStatusViewRepositoryTest {
             assertThat(detail.model()).isEqualTo("model-a");
             assertThat(detail.hwVersion()).isEqualTo("hw-1");
             assertThat(detail.region()).isEqualTo("KR");
+            assertThat(detail.factory()).isEqualTo("factory-1");
             assertThat(detail.currentVersion()).isEqualTo("1.0.0");
             assertThat(detail.lastSeenAt()).isEqualTo(EARLIER);
             assertThat(detail.updatedAt()).isNotNull();
@@ -365,8 +366,8 @@ class VehicleStatusViewRepositoryTest {
 
     // 차량 등록과 같이 차량과 상태를 함께 만든다
     private Long insertVehicle(String externalId) {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR', 'factory-1')")
                 .setParameter("externalId", externalId)
                 .executeUpdate();
         Long vehicleId = lastInsertId();

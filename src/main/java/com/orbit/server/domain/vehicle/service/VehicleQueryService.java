@@ -1,8 +1,8 @@
 package com.orbit.server.domain.vehicle.service;
 
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
+import com.orbit.server.domain.vehicle.dto.projection.VehicleProfile;
 import com.orbit.server.domain.vehicle.repository.VehicleRepository;
-import com.orbit.server.domain.vehicle.service.result.VehicleProfile;
 import com.orbit.server.global.error.InvalidValueException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,7 +22,7 @@ public class VehicleQueryService {
      * 차량 정보를 조회한다. 차량 토큰 인증을 통과한 요청에서 부른다.
      *
      * @param vehicleId 요청 경로의 차량 식별자
-     * @return 차량 ID 와 차종·HW 버전·지역
+     * @return 차량 ID 와 대상 판정에 쓸 차량 스펙
      * @throws InvalidValueException 식별자가 비어 있거나 64자를 넘는 경우
      * @throws IllegalStateException 등록하지 않은 차량인 경우
      */

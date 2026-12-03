@@ -1,12 +1,12 @@
 package com.orbit.server.domain.campaign.dto.response;
 
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
-import com.orbit.server.domain.campaign.service.result.CampaignListItem;
-import com.orbit.server.domain.campaign.service.result.CampaignSummary;
+import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
+import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
 import java.time.Instant;
 
 /**
- * 캠페인 목록의 한 항목. 대상 HW 버전·지역·현재 버전 범위는 상세 조회에서 보여 준다.
+ * 캠페인 목록의 한 항목. 차종 외의 대상 조건은 상세 조회에서 보여 준다.
  *
  * @param campaignId 캠페인 ID
  * @param name 캠페인 이름

@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
+import com.orbit.server.domain.monitoring.dto.projection.VehicleDetail;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusFixture;
+import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusSnapshot;
 import com.orbit.server.domain.monitoring.repository.VehicleStatusViewRepository;
-import com.orbit.server.domain.monitoring.service.result.VehicleDetail;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatus;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusChanges;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusFixture;
-import com.orbit.server.domain.monitoring.service.result.VehicleStatusSnapshot;
 import com.orbit.server.domain.vehicle.exception.VehicleErrorCode;
 import com.orbit.server.global.error.BusinessException;
 import java.time.Instant;
@@ -51,8 +51,8 @@ class VehicleStatusQueryServiceTest {
     @Test
     @DisplayName("차량 상세: 차량 한 대의 상세를 조회한다")
     void getsDetail() {
-        VehicleDetail detail =
-                new VehicleDetail("vehicle-001", "model-a", "hw-1", "KR", "1.0.0", AS_OF, AS_OF, null, null, null);
+        VehicleDetail detail = new VehicleDetail(
+                "vehicle-001", "model-a", "hw-1", "KR", "factory-1", "1.0.0", AS_OF, AS_OF, null, null, null);
         VehicleStatusViewRepository query = mock(VehicleStatusViewRepository.class);
         given(query.findDetail("vehicle-001")).willReturn(Optional.of(detail));
         VehicleStatusQueryService service = new VehicleStatusQueryService(query);
