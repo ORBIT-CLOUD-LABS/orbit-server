@@ -6,7 +6,7 @@ import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
 import java.time.Instant;
 
 /**
- * 캠페인 목록의 한 항목. 대상 HW 버전·지역·현재 버전 범위는 상세 조회에서 보여 준다.
+ * 캠페인 목록의 한 항목. 대상 HW 버전·지역·생산 공장·현재 버전 범위는 상세 조회에서 보여 준다.
  *
  * @param campaignId 캠페인 ID
  * @param name 캠페인 이름

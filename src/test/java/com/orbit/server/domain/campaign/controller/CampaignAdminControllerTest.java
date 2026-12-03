@@ -145,8 +145,8 @@ class CampaignAdminControllerTest {
     @Test
     @DisplayName("캠페인 상세: 대상 조건·기간·상태·목표 버전을 200 으로 응답한다")
     void respondsCampaignDetail() throws Exception {
-        CampaignTargetDetail target =
-                new CampaignTargetDetail("model-a", List.of("hw-1", "hw-2"), List.of("KR"), "1.0.0", null);
+        CampaignTargetDetail target = new CampaignTargetDetail(
+                "model-a", List.of("hw-1", "hw-2"), List.of("KR"), List.of("factory-1"), "1.0.0", null);
         given(campaignDetailService.getById(1L))
                 .willReturn(new CampaignDetail(
                         1L,
@@ -171,6 +171,7 @@ class CampaignAdminControllerTest {
                 .andExpect(jsonPath("$.data.target.hwVersions[0]").value("hw-1"))
                 .andExpect(jsonPath("$.data.target.hwVersions[1]").value("hw-2"))
                 .andExpect(jsonPath("$.data.target.regions[0]").value("KR"))
+                .andExpect(jsonPath("$.data.target.factories[0]").value("factory-1"))
                 .andExpect(jsonPath("$.data.target.currentVersionMin").value("1.0.0"))
                 .andExpect(jsonPath("$.data.target.currentVersionMax").doesNotExist())
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
@@ -198,7 +199,7 @@ class CampaignAdminControllerTest {
                         "campaign",
                         10L,
                         "1.1.0",
-                        new CampaignTargetDetail("model-a", List.of(), List.of(), null, null),
+                        new CampaignTargetDetail("model-a", List.of(), List.of(), List.of(), null, null),
                         CampaignStatus.INACTIVE,
                         Instant.parse(START_AT),
                         Instant.parse(END_AT),
