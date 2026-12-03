@@ -3,16 +3,16 @@ package com.orbit.server.domain.campaign.controller;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
-import com.orbit.server.domain.campaign.dto.request.DeactivateCampaignRequest;
+import com.orbit.server.domain.campaign.dto.request.ChangeCampaignStatusRequest;
 import com.orbit.server.domain.campaign.dto.request.RegisterCampaignRequest;
 import com.orbit.server.domain.campaign.dto.response.CampaignDetailResponse;
 import com.orbit.server.domain.campaign.dto.response.CampaignListResponse;
 import com.orbit.server.domain.campaign.dto.response.CampaignRegistrationResponse;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
-import com.orbit.server.domain.campaign.service.CampaignDeactivationService;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
+import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
 import com.orbit.server.global.openapi.ApiErrorCodes;
 import com.orbit.server.global.openapi.ApiTags;
 import com.orbit.server.global.response.ApiResponse;
@@ -40,7 +40,7 @@ public class CampaignAdminController {
     private final CampaignRegistrationService campaignRegistrationService;
     private final CampaignListService campaignListService;
     private final CampaignDetailService campaignDetailService;
-    private final CampaignDeactivationService campaignDeactivationService;
+    private final CampaignStatusChangeService campaignStatusChangeService;
 
     /**
      * 대상 조건·목표 버전·기간으로 캠페인을 등록한다. 등록 즉시 활성 상태가 된다. (CAMPAIGN-REQ-001 / CAMPAIGN-POL-001)
@@ -108,7 +108,7 @@ public class CampaignAdminController {
             type = CampaignErrorCode.class,
             codes = {"CAMPAIGN_NOT_FOUND"})
     public ApiResponse<CampaignDetailResponse> deactivate(
-            @PathVariable Long campaignId, @Valid @RequestBody DeactivateCampaignRequest request) {
-        return ApiResponse.success(CampaignDetailResponse.from(campaignDeactivationService.deactivate(campaignId)));
+            @PathVariable Long campaignId, @Valid @RequestBody ChangeCampaignStatusRequest request) {
+        return ApiResponse.success(CampaignDetailResponse.from(campaignStatusChangeService.deactivate(campaignId)));
     }
 }

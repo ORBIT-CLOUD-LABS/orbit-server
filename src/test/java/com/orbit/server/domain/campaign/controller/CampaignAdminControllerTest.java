@@ -25,10 +25,10 @@ import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
 import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
-import com.orbit.server.domain.campaign.service.CampaignDeactivationService;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
+import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.CommonErrorCode;
 import com.orbit.server.global.error.GlobalExceptionHandler;
@@ -62,7 +62,7 @@ class CampaignAdminControllerTest {
     private CampaignRegistrationService campaignRegistrationService;
     private CampaignListService campaignListService;
     private CampaignDetailService campaignDetailService;
-    private CampaignDeactivationService campaignDeactivationService;
+    private CampaignStatusChangeService campaignStatusChangeService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -70,12 +70,12 @@ class CampaignAdminControllerTest {
         campaignRegistrationService = mock(CampaignRegistrationService.class);
         campaignListService = mock(CampaignListService.class);
         campaignDetailService = mock(CampaignDetailService.class);
-        campaignDeactivationService = mock(CampaignDeactivationService.class);
+        campaignStatusChangeService = mock(CampaignStatusChangeService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new CampaignAdminController(
                         campaignRegistrationService,
                         campaignListService,
                         campaignDetailService,
-                        campaignDeactivationService))
+                        campaignStatusChangeService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -193,7 +193,7 @@ class CampaignAdminControllerTest {
     @Test
     @DisplayName("캠페인 비활성화: 비활성화한 캠페인 상세를 200 으로 응답한다")
     void deactivatesCampaign() throws Exception {
-        given(campaignDeactivationService.deactivate(1L))
+        given(campaignStatusChangeService.deactivate(1L))
                 .willReturn(new CampaignDetail(
                         1L,
                         "campaign",
@@ -218,7 +218,7 @@ class CampaignAdminControllerTest {
     @Test
     @DisplayName("캠페인 비활성화: 캠페인이 없으면 404 CAMPAIGN_NOT_FOUND 로 응답한다")
     void respondsCampaignNotFoundOnDeactivate() throws Exception {
-        given(campaignDeactivationService.deactivate(1L))
+        given(campaignStatusChangeService.deactivate(1L))
                 .willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
 
         performDeactivate("""
@@ -236,7 +236,7 @@ class CampaignAdminControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
 
-        verify(campaignDeactivationService, never()).deactivate(any());
+        verify(campaignStatusChangeService, never()).deactivate(any());
     }
 
     @Test

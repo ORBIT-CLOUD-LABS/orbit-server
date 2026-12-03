@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class CampaignDeactivationService {
+public class CampaignStatusChangeService {
 
     private final CampaignRepository campaignRepository;
     private final CampaignDetailService campaignDetailService;

@@ -12,7 +12,7 @@ import jakarta.validation.constraints.AssertTrue;
  *
  * @param status 바꿀 상태. {@code INACTIVE} 만 허용한다
  */
-public record DeactivateCampaignRequest(
+public record ChangeCampaignStatusRequest(
         @Schema(allowableValues = "INACTIVE") CampaignStatus status) {
 
     // 직렬화·API 문서에 속성으로 드러나지 않도록 숨긴다

@@ -35,13 +35,13 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 @Transactional
-class CampaignDeactivationServiceTest {
+class CampaignStatusChangeServiceTest {
 
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final Instant END = START.plus(Duration.ofDays(1));
 
     @Autowired
-    private CampaignDeactivationService service;
+    private CampaignStatusChangeService service;
 
     @Autowired
     private CampaignRepository campaignRepository;
