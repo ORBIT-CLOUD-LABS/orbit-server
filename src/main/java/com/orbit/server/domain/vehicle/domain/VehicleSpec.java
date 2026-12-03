@@ -6,17 +6,19 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 /**
- * 캠페인 대상 판정에 쓰는 차량의 차종·HW 버전·지역.
+ * 캠페인 대상 판정에 쓰는 차량의 차종·HW 버전·지역·생산 공장.
  *
  * @param model 차종. 공백 불가, 50자 이하
  * @param hwVersion HW 버전. 공백 불가, 50자 이하
  * @param region 지역. 공백 불가, 50자 이하
+ * @param factory 생산 공장. 공백 불가, 50자 이하. 공장을 받기 전에 등록한 차량은 재등록 전까지 UNKNOWN 이다
  */
 @Embeddable
 public record VehicleSpec(
         @Column(name = "model") String model,
         @Column(name = "hw_version") String hwVersion,
-        @Column(name = "region") String region) {
+        @Column(name = "region") String region,
+        @Column(name = "factory") String factory) {
 
     private static final int MAX_LENGTH = 50;
 
@@ -27,5 +29,6 @@ public record VehicleSpec(
         Preconditions.requireText(model, MAX_LENGTH, "차종");
         Preconditions.requireText(hwVersion, MAX_LENGTH, "HW 버전");
         Preconditions.requireText(region, MAX_LENGTH, "지역");
+        Preconditions.requireText(factory, MAX_LENGTH, "생산 공장");
     }
 }

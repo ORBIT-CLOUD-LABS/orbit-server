@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 class VehicleRepositoryTest {
 
     private static final VehicleExternalId EXTERNAL_ID = new VehicleExternalId("vehicle-001");
-    private static final VehicleSpec SPEC = new VehicleSpec("model-a", "hw-1", "KR");
+    private static final VehicleSpec SPEC = new VehicleSpec("model-a", "hw-1", "KR", "factory-1");
 
     @Autowired
     private VehicleRepository vehicleRepository;
@@ -51,17 +51,17 @@ class VehicleRepositoryTest {
     }
 
     @Test
-    @DisplayName("VEHICLE-REQ-002: 재등록하면 차종·HW 버전·지역을 새 값으로 저장한다")
+    @DisplayName("VEHICLE-REQ-002: 재등록하면 차종·HW 버전·지역·생산 공장을 새 값으로 저장한다")
     void savesReregisteredSpec() {
         Vehicle vehicle = vehicleRepository.save(new Vehicle(EXTERNAL_ID, SPEC));
 
-        vehicle.reregister(new VehicleSpec("model-b", "hw-2", "US"));
+        vehicle.reregister(new VehicleSpec("model-b", "hw-2", "US", "factory-2"));
         entityManager.flush();
 
         Object[] row = (Object[]) entityManager
-                .createNativeQuery("SELECT model, hw_version, region FROM vehicle WHERE id = :id")
+                .createNativeQuery("SELECT model, hw_version, region, factory FROM vehicle WHERE id = :id")
                 .setParameter("id", vehicle.getId())
                 .getSingleResult();
-        assertThat(row).containsExactly("model-b", "hw-2", "US");
+        assertThat(row).containsExactly("model-b", "hw-2", "US", "factory-2");
     }
 }

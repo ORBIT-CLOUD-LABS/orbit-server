@@ -74,7 +74,7 @@ class CheckInServiceTest {
     @BeforeEach
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
-                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR"), "1.0.0"));
+                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
     }
 
     @Test

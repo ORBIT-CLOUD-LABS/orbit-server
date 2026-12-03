@@ -49,7 +49,8 @@ class VehicleEventSchemaTest {
 
     @BeforeEach
     void setUp() {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle = new Vehicle(
+                new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         vehicleId = vehicle.getId();
         ArtifactRelease release = new ArtifactRelease("model-a", "1.0.1");

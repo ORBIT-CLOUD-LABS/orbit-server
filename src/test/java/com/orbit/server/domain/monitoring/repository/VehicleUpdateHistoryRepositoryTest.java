@@ -108,7 +108,8 @@ class VehicleUpdateHistoryRepositoryTest {
     }
 
     private Long persistVehicle(String externalId) {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId(externalId), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle =
+                new Vehicle(new VehicleExternalId(externalId), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         return vehicle.getId();
     }

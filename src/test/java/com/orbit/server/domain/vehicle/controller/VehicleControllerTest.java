@@ -41,7 +41,7 @@ class VehicleControllerTest {
     private static final String VEHICLE_ID = "vehicle-001";
     private static final String BODY = """
             {"vehicleId": "vehicle-001", "model": "model-a", "hwVersion": "hw-1",
-             "region": "KR", "currentVersion": "1.0.0"}""";
+             "region": "KR", "factory": "factory-1", "currentVersion": "1.0.0"}""";
 
     @Autowired
     private MockMvc mockMvc;
@@ -99,11 +99,27 @@ class VehicleControllerTest {
     @DisplayName("VEHICLE-REQ-002: 필수 값이 없으면 400 INVALID_INPUT 으로 응답한다")
     void rejectsMissingField() throws Exception {
         String body = """
-                {"vehicleId": "vehicle-001", "model": "model-a", "hwVersion": "hw-1", "region": "KR"}""";
+                {"vehicleId": "vehicle-001", "model": "model-a", "hwVersion": "hw-1", "region": "KR",
+                 "factory": "factory-1"}""";
 
         register(ENROLLMENT_KEY, body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"\"", "\" \""})
+    @DisplayName("VEHICLE-REQ-002: 생산 공장이 없거나 비어 있으면 400 INVALID_INPUT 이고 차량을 등록하지 않는다")
+    void rejectsBlankFactory(String factoryJson) throws Exception {
+        String body = """
+                {"vehicleId": "vehicle-001", "model": "model-a", "hwVersion": "hw-1", "region": "KR",
+                 "factory": %s, "currentVersion": "1.0.0"}""".formatted(factoryJson);
+
+        register(ENROLLMENT_KEY, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM vehicle", Integer.class))
+                .isZero();
     }
 
     @ParameterizedTest
@@ -112,7 +128,7 @@ class VehicleControllerTest {
     void rejectsNonDottedCurrentVersion(String currentVersion) throws Exception {
         String body = """
                 {"vehicleId": "vehicle-001", "model": "model-a", "hwVersion": "hw-1",
-                 "region": "KR", "currentVersion": "%s"}""".formatted(currentVersion);
+                 "region": "KR", "factory": "factory-1", "currentVersion": "%s"}""".formatted(currentVersion);
 
         register(ENROLLMENT_KEY, body)
                 .andExpect(status().isBadRequest())

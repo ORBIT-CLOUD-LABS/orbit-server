@@ -53,7 +53,8 @@ class SecurityConfigTest {
     private static final String UNKNOWN_VEHICLE_URL = "/api/v1/vehicles/" + VEHICLE_ID + "/unknown";
     private static final String VEHICLES_ROOT_URL = "/api/v1/vehicles";
     private static final String REGISTER_BODY = """
-            {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "currentVersion": "1.0.0"}""".formatted(VEHICLE_ID);
+            {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "factory": "factory-1",
+             "currentVersion": "1.0.0"}""".formatted(VEHICLE_ID);
     private static final String UNKNOWN_URL = "/api/v1/unknown";
     private static final String PROMETHEUS_URL = "/actuator/prometheus";
 

@@ -248,7 +248,8 @@ class ManifestControllerTest {
 
     private String register(String vehicleId) throws Exception {
         String body = """
-                {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "currentVersion": "1.0.0"}""".formatted(vehicleId);
+                {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "factory": "factory-1",
+                 "currentVersion": "1.0.0"}""".formatted(vehicleId);
         String response = mockMvc.perform(post("/api/v1/vehicles/register")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ENROLLMENT_KEY)
                         .contentType(MediaType.APPLICATION_JSON)

@@ -79,7 +79,7 @@ class VehicleAuthenticationServiceTest {
 
     private String register(String vehicleId) {
         RegisterVehicleCommand command = new RegisterVehicleCommand(
-                new VehicleExternalId(vehicleId), new VehicleSpec("model-a", "hw-1", "KR"), "1.0.0");
+                new VehicleExternalId(vehicleId), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0");
         return registrationService.register(command).vehicleToken().value();
     }
 
