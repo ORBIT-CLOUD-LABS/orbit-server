@@ -49,7 +49,7 @@ public class ManifestService {
         VehicleProfile vehicle = vehicleQueryService.getProfile(vehicleId);
         ManifestVehicleState state = vehicleStateService.getManifestState(vehicle.vehicleId());
         TargetVehicleCriteria target = new TargetVehicleCriteria(
-                vehicleId,
+                vehicle.externalId(),
                 vehicle.model(),
                 vehicle.hwVersion(),
                 vehicle.region(),

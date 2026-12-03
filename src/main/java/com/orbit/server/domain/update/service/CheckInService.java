@@ -50,7 +50,7 @@ public class CheckInService {
         VehicleProfile vehicle = vehicleQueryService.getProfile(command.vehicleId());
         checkInRecorder.record(vehicle.vehicleId(), command);
         TargetVehicleCriteria target = new TargetVehicleCriteria(
-                command.vehicleId(),
+                vehicle.externalId(),
                 vehicle.model(),
                 vehicle.hwVersion(),
                 vehicle.region(),
