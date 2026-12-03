@@ -81,7 +81,6 @@ public class CampaignTargetingService {
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 대상 조건이
      *     맞지 않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
      */
-    // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
     public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
@@ -107,7 +106,6 @@ public class CampaignTargetingService {
      * @return 진행 중 차량 수
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
-    // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
     public long countPendingTargets(Long campaignId, List<TargetVehicleCriteria> candidates) {
         Campaign campaign = getCampaign(campaignId);
         return countPending(campaign, toTargetCampaign(campaign), candidates);
@@ -123,7 +121,7 @@ public class CampaignTargetingService {
 
     private Campaign getCampaign(Long campaignId) {
         return campaignRepository
-                .findById(campaignId)
+                .findWithTargetById(campaignId)
                 .orElseThrow(() -> new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
     }
 

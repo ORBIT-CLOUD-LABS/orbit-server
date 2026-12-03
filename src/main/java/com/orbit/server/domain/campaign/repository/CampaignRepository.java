@@ -4,6 +4,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
 import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -33,6 +34,17 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
               and c.condition.target.model = :model
             """)
     List<Campaign> findAllActiveByModel(@Param("model") String model);
+
+    /**
+     * 캠페인 하나를 HW 버전·지역까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.
+     *
+     * <p>{@link #findById} 처럼 활성 여부는 보지 않는다.
+     *
+     * @param id 캠페인 ID
+     * @return 캠페인. 없으면 빈 값
+     */
+    @EntityGraph(attributePaths = {"condition.target.hwVersions", "condition.target.regions"})
+    Optional<Campaign> findWithTargetById(Long id);
 
     /**
      * 관리자가 보는 캠페인 목록을 조회한다. 목록은 필요한 컬럼만 읽도록 엔티티 대신 JPQL 생성자 표현식으로 바로

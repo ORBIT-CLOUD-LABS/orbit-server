@@ -94,27 +94,27 @@ class CampaignTargetingQueryCountTest {
     }
 
     @Test
-    @DisplayName("매니페스트 대상 확인: 요청한 캠페인 하나를 판정할 때의 쿼리 수")
+    @DisplayName("매니페스트 대상 확인: 캠페인과 HW 버전·지역을 한 번에 읽고 Artifact 를 한 번 조회한다")
     void countsQueriesOfManifestTargeting() {
         Long campaignId = register(saveArtifact("1.0.1"));
 
         long queries = countQueries(() -> service.getTargetArtifact(campaignId, VEHICLE, NOW));
 
-        assertThat(queries).isEqualTo(4);
+        assertThat(queries).isEqualTo(2);
     }
 
     @Test
-    @DisplayName("캠페인 진행 현황: 진행 중 차량 수를 셀 때의 쿼리 수")
+    @DisplayName("캠페인 진행 현황: 캠페인과 HW 버전·지역을 한 번에 읽고 Artifact 를 한 번 조회한다")
     void countsQueriesOfPendingTargets() {
         Long campaignId = register(saveArtifact("1.0.1"));
 
         long queries = countQueries(() -> assertThat(service.countPendingTargets(campaignId, List.of(VEHICLE)))
                 .isEqualTo(1));
 
-        assertThat(queries).isEqualTo(4);
+        assertThat(queries).isEqualTo(2);
     }
 
-    // 지연 로딩하는 HW 버전·지역까지 DB 에서 다시 읽도록 쓰기를 내보내고 영속성 컨텍스트를 비운 뒤 센다
+    // 영속성 컨텍스트에 남은 캠페인이 아니라 실제 요청처럼 DB 에서 다시 읽을 때의 쿼리를 세도록 쓰기를 내보내고 비운 뒤 센다
     private long countQueries(Runnable action) {
         em.flush();
         em.clear();
