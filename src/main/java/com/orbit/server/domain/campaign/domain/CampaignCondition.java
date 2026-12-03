@@ -57,8 +57,9 @@ public class CampaignCondition {
      * @param now 판정 시각
      * @return 차종·HW·지역·현재 버전 범위·적용 기간을 모두 만족하면 true
      */
+    // 기간 밖 캠페인은 HW 버전·지역 컬렉션을 읽지 않도록 메모리에서 끝나는 기간 판정을 먼저 한다 (#155)
     boolean matches(TargetVehicle vehicle, Instant now) {
-        return includes(vehicle) && period.contains(now);
+        return period.contains(now) && includes(vehicle);
     }
 
     /**

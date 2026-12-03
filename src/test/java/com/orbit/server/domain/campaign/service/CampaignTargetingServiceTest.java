@@ -291,6 +291,17 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 적용 기간 밖이면 HW 버전·지역을 읽지 않는다")
+    void skipsTargetCollectionsOutsidePeriod() {
+        registerActiveCampaigns();
+
+        long queries = countQueries(() -> assertThat(service.findTargetCampaignId(VEHICLE, START.minusMillis(1)))
+                .isEmpty());
+
+        assertThat(queries).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("매니페스트 대상 확인: 캠페인과 HW 버전·지역을 한 번에 읽고 Artifact 를 한 번 조회한다")
     void readsCampaignWithTargetOnceForManifest() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
