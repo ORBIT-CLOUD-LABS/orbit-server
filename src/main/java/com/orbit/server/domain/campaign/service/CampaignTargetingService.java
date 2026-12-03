@@ -39,7 +39,6 @@ public class CampaignTargetingService {
      * @param now 판정 시각
      * @return 대상 캠페인 ID. 대상이 아니면 빈 값
      */
-    // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
     public Optional<Long> findTargetCampaignId(TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         return campaignRepository.findAllActiveByModel(vehicle.model()).stream()

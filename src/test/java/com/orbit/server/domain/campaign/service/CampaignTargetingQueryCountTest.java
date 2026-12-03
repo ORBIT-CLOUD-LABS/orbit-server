@@ -77,11 +77,12 @@ class CampaignTargetingQueryCountTest {
                 () -> target.set(service.findTargetCampaignId(VEHICLE, NOW).orElseThrow()));
 
         assertThat(target.get()).isEqualTo(campaignIds.getLast());
-        assertThat(queries).isEqualTo(16);
+        // 캠페인 조회 1 + 조건을 통과한 캠페인마다 Artifact 조회 1
+        assertThat(queries).isEqualTo(1 + ACTIVE_CAMPAIGNS);
     }
 
     @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠질 때의 쿼리 수")
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 캠페인 조회 한 번으로 끝난다")
     void countsQueriesWhenNoCampaignMatches() {
         registerActiveCampaigns();
         TargetVehicleCriteria otherHw = new TargetVehicleCriteria("model-a", "hw-9", "KR", "1.0.0");
@@ -89,7 +90,7 @@ class CampaignTargetingQueryCountTest {
         long queries = countQueries(
                 () -> assertThat(service.findTargetCampaignId(otherHw, NOW)).isEmpty());
 
-        assertThat(queries).isEqualTo(6);
+        assertThat(queries).isEqualTo(1);
     }
 
     @Test

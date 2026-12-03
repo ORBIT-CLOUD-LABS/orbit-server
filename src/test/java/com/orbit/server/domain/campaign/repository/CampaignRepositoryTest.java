@@ -84,7 +84,7 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: 중복 판정에서 활성 캠페인을 모두 비교할 때의 쿼리 수")
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 HW 버전·지역까지 한 번에 읽는다")
     void countsQueriesOfDuplicateCheck() {
         int activeCampaigns = 5;
         IntStream.range(0, activeCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
@@ -98,7 +98,7 @@ class CampaignRepositoryTest {
                                 .anyMatch(candidate::duplicates))
                         .isFalse());
 
-        assertThat(queries).isEqualTo(1 + 2 * activeCampaigns);
+        assertThat(queries).isEqualTo(1);
     }
 
     private Campaign campaignOf(String model) {
