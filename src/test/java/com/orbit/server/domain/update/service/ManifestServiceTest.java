@@ -12,6 +12,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -148,7 +149,7 @@ class ManifestServiceTest {
     @DisplayName("MANIFEST-POL-001: 비활성화한 캠페인이면 적용 기간 안이어도 CAMPAIGN_INACTIVE")
     void rejectsDeactivatedCampaign() {
         Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
-        campaignStatusChangeService.deactivate(campaignId);
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.INACTIVE);
 
         assertThatThrownBy(() -> service.issue(VEHICLE_ID, campaignId))
                 .isInstanceOf(BusinessException.class)

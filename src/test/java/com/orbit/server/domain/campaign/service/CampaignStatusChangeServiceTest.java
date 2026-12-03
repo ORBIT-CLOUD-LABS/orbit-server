@@ -25,6 +25,8 @@ import java.time.Instant;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -51,11 +53,11 @@ class CampaignStatusChangeServiceTest {
 
     // 보조 API(제안)라 요구사항 ID 가 없다
     @Test
-    @DisplayName("캠페인 비활성화: 활성 캠페인을 비활성으로 저장하고 상세를 돌려준다")
+    @DisplayName("캠페인 상태 변경: 활성 캠페인을 비활성으로 저장하고 상세를 돌려준다")
     void deactivatesCampaign() {
         Long campaignId = saveAndClear(saveArtifact());
 
-        CampaignDetail detail = service.deactivate(campaignId);
+        CampaignDetail detail = service.changeStatus(campaignId, CampaignStatus.INACTIVE);
 
         assertThat(detail.campaignId()).isEqualTo(campaignId);
         assertThat(detail.status()).isEqualTo(CampaignStatus.INACTIVE);
@@ -64,21 +66,62 @@ class CampaignStatusChangeServiceTest {
     }
 
     @Test
-    @DisplayName("캠페인 비활성화: 이미 비활성이면 그대로 두고 상세를 돌려준다")
-    void keepsInactiveWhenAlreadyInactive() {
+    @DisplayName("캠페인 상태 변경: 일시 중지한 캠페인을 저장하고, 재개하면 다시 활성으로 저장한다")
+    void pausesAndResumesCampaign() {
         Long campaignId = saveAndClear(saveArtifact());
-        service.deactivate(campaignId);
 
-        CampaignDetail detail = service.deactivate(campaignId);
+        CampaignDetail paused = service.changeStatus(campaignId, CampaignStatus.PAUSED);
 
-        assertThat(detail.status()).isEqualTo(CampaignStatus.INACTIVE);
+        assertThat(paused.status()).isEqualTo(CampaignStatus.PAUSED);
+        assertThat(reloadStatus(campaignId)).isEqualTo(CampaignStatus.PAUSED);
+
+        CampaignDetail resumed = service.changeStatus(campaignId, CampaignStatus.ACTIVE);
+
+        assertThat(resumed.status()).isEqualTo(CampaignStatus.ACTIVE);
+        assertThat(reloadStatus(campaignId)).isEqualTo(CampaignStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("캠페인 상태 변경: 일시 중지한 캠페인도 비활성으로 끝낼 수 있다")
+    void deactivatesPausedCampaign() {
+        Long campaignId = saveAndClear(saveArtifact());
+        service.changeStatus(campaignId, CampaignStatus.PAUSED);
+
+        service.changeStatus(campaignId, CampaignStatus.INACTIVE);
+
+        assertThat(reloadStatus(campaignId)).isEqualTo(CampaignStatus.INACTIVE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CampaignStatus.class)
+    @DisplayName("캠페인 상태 변경: 지금과 같은 상태로 바꾸면 그대로 두고 상세를 돌려준다")
+    void keepsStatusWhenSame(CampaignStatus status) {
+        Long campaignId = saveAndClear(saveArtifact());
+        service.changeStatus(campaignId, status);
+
+        CampaignDetail detail = service.changeStatus(campaignId, status);
+
+        assertThat(detail.status()).isEqualTo(status);
+        assertThat(reloadStatus(campaignId)).isEqualTo(status);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "INACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("캠페인 상태 변경: 비활성 캠페인을 활성·일시 중지로 바꾸려 하면 CAMPAIGN_STATUS_NOT_CHANGEABLE 이고 바꾸지 않는다")
+    void rejectsChangeFromInactive(CampaignStatus target) {
+        Long campaignId = saveAndClear(saveArtifact());
+        service.changeStatus(campaignId, CampaignStatus.INACTIVE);
+
+        assertThatThrownBy(() -> service.changeStatus(campaignId, target))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", CampaignErrorCode.CAMPAIGN_STATUS_NOT_CHANGEABLE);
         assertThat(reloadStatus(campaignId)).isEqualTo(CampaignStatus.INACTIVE);
     }
 
     @Test
-    @DisplayName("캠페인 비활성화: 캠페인이 없으면 CAMPAIGN_NOT_FOUND")
+    @DisplayName("캠페인 상태 변경: 캠페인이 없으면 CAMPAIGN_NOT_FOUND")
     void rejectsNotFound() {
-        assertThatThrownBy(() -> service.deactivate(Long.MAX_VALUE))
+        assertThatThrownBy(() -> service.changeStatus(Long.MAX_VALUE, CampaignStatus.PAUSED))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", CampaignErrorCode.CAMPAIGN_NOT_FOUND);
     }

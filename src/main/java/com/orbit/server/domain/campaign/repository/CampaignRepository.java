@@ -3,10 +3,12 @@ package com.orbit.server.domain.campaign.repository;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
 import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -52,6 +54,19 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
               and c.condition.target.model = :model
             """)
     List<Campaign> findAllInProgressByModel(@Param("model") String model);
+
+    /**
+     * 캠페인을 조회하며 트랜잭션이 끝날 때까지 잠근다. 상태 변경이 동시에 들어와도 순서대로 처리해, 먼저 비활성으로 끝낸 캠페인을 뒤늦은
+     * 재개 요청이 되살리지 않게 한다.
+     *
+     * <p>트랜잭션 안에서 호출해야 한다. 트랜잭션 밖에서는 조회가 끝나는 즉시 잠금이 풀린다.
+     *
+     * @param id 캠페인 ID
+     * @return 잠근 캠페인. 없으면 빈 값
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Campaign c where c.id = :id")
+    Optional<Campaign> lockById(@Param("id") Long id);
 
     /**
      * 캠페인 하나를 대상 컬렉션까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.

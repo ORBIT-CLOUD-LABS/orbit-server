@@ -96,19 +96,20 @@ public class CampaignAdminController {
     }
 
     /**
-     * 활성 캠페인을 비활성으로 바꿔 배포를 중지한다. 이후 체크인 대상 판정과 매니페스트 발급에서 빠진다. 이미 비활성이면 그대로 두고
-     * 200 으로 응답한다.
+     * 캠페인을 일시 중지·재개·비활성화한다. 일시 중지·비활성 캠페인은 이후 체크인 대상 판정과 매니페스트 발급에서 빠지고, 재개하면
+     * 멈췄던 지점에서 이어 간다. 지금과 같은 상태로 바꾸면 그대로 두고 200 으로 응답한다.
      *
      * @param campaignId 캠페인 ID
-     * @param request 바꿀 상태. {@code INACTIVE} 만 허용하고, 그 밖의 값이면 400 INVALID_INPUT
-     * @return 200 과 비활성화한 캠페인 상세
+     * @param request 바꿀 상태. 없거나 정의되지 않은 값이면 400 INVALID_INPUT
+     * @return 200 과 상태를 바꾼 캠페인 상세
      */
     @PatchMapping("/{campaignId}")
     @ApiErrorCodes(
             type = CampaignErrorCode.class,
-            codes = {"CAMPAIGN_NOT_FOUND"})
-    public ApiResponse<CampaignDetailResponse> deactivate(
+            codes = {"CAMPAIGN_NOT_FOUND", "CAMPAIGN_STATUS_NOT_CHANGEABLE"})
+    public ApiResponse<CampaignDetailResponse> changeStatus(
             @PathVariable Long campaignId, @Valid @RequestBody ChangeCampaignStatusRequest request) {
-        return ApiResponse.success(CampaignDetailResponse.from(campaignStatusChangeService.deactivate(campaignId)));
+        return ApiResponse.success(
+                CampaignDetailResponse.from(campaignStatusChangeService.changeStatus(campaignId, request.status())));
     }
 }

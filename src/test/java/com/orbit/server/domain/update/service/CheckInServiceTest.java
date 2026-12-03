@@ -12,6 +12,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -102,7 +103,7 @@ class CheckInServiceTest {
     @DisplayName("VEHICLE-REQ-001: 비활성화한 캠페인은 적용 기간 안이어도 대상이 아니다")
     void returnsNotTargetAfterDeactivation() {
         Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
-        campaignStatusChangeService.deactivate(campaignId);
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.INACTIVE);
 
         CheckInResult result = service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
 

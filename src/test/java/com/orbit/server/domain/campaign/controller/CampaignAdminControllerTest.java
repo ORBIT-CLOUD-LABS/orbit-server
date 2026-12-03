@@ -41,6 +41,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
@@ -190,53 +191,65 @@ class CampaignAdminControllerTest {
                 .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_NOT_FOUND.getCode()));
     }
 
-    @Test
-    @DisplayName("캠페인 비활성화: 비활성화한 캠페인 상세를 200 으로 응답한다")
-    void deactivatesCampaign() throws Exception {
-        given(campaignStatusChangeService.deactivate(1L))
+    @ParameterizedTest
+    @EnumSource(CampaignStatus.class)
+    @DisplayName("캠페인 상태 변경: 요청한 상태로 바꾼 캠페인 상세를 200 으로 응답한다")
+    void changesStatus(CampaignStatus target) throws Exception {
+        given(campaignStatusChangeService.changeStatus(1L, target))
                 .willReturn(new CampaignDetail(
                         1L,
                         "campaign",
                         10L,
                         "1.1.0",
                         new CampaignTargetDetail("model-a", List.of(), List.of(), List.of(), null, null),
-                        CampaignStatus.INACTIVE,
+                        target,
                         Instant.parse(START_AT),
                         Instant.parse(END_AT),
                         Instant.parse(CREATED_AT)));
 
-        performDeactivate("""
-                        {"status": "INACTIVE"}""")
+        performChangeStatus("""
+                        {"status": "%s"}""".formatted(target))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true))
                 .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
                 .andExpect(jsonPath("$.data.campaignId").value(1))
                 .andExpect(jsonPath("$.data.targetVersion").value("1.1.0"))
-                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+                .andExpect(jsonPath("$.data.status").value(target.name()));
     }
 
     @Test
-    @DisplayName("캠페인 비활성화: 캠페인이 없으면 404 CAMPAIGN_NOT_FOUND 로 응답한다")
-    void respondsCampaignNotFoundOnDeactivate() throws Exception {
-        given(campaignStatusChangeService.deactivate(1L))
+    @DisplayName("캠페인 상태 변경: 캠페인이 없으면 404 CAMPAIGN_NOT_FOUND 로 응답한다")
+    void respondsCampaignNotFoundOnChangeStatus() throws Exception {
+        given(campaignStatusChangeService.changeStatus(1L, CampaignStatus.INACTIVE))
                 .willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
 
-        performDeactivate("""
+        performChangeStatus("""
                         {"status": "INACTIVE"}""")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_NOT_FOUND.getCode()));
     }
 
-    // 재활성화는 허용하지 않으므로 ACTIVE 도 정의되지 않은 값과 같이 요청 값 오류로 본다
+    @Test
+    @DisplayName("캠페인 상태 변경: 비활성 캠페인을 되돌리려 하면 409 CAMPAIGN_STATUS_NOT_CHANGEABLE 로 응답한다")
+    void respondsStatusNotChangeable() throws Exception {
+        given(campaignStatusChangeService.changeStatus(1L, CampaignStatus.ACTIVE))
+                .willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_STATUS_NOT_CHANGEABLE));
+
+        performChangeStatus("""
+                        {"status": "ACTIVE"}""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_STATUS_NOT_CHANGEABLE.getCode()));
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"{\"status\": \"ACTIVE\"}", "{\"status\": \"PAUSED\"}", "{\"status\": null}", "{}"})
-    @DisplayName("캠페인 비활성화: 상태가 INACTIVE 가 아니면 400 INVALID_INPUT 이고 바꾸지 않는다")
-    void rejectsStatusOtherThanInactive(String body) throws Exception {
-        performDeactivate(body)
+    @ValueSource(strings = {"{\"status\": \"DELETED\"}", "{\"status\": null}", "{}"})
+    @DisplayName("캠페인 상태 변경: 상태가 없거나 정의되지 않은 값이면 400 INVALID_INPUT 이고 바꾸지 않는다")
+    void rejectsMissingOrUnknownStatus(String body) throws Exception {
+        performChangeStatus(body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
 
-        verify(campaignStatusChangeService, never()).deactivate(any());
+        verify(campaignStatusChangeService, never()).changeStatus(any(), any());
     }
 
     @Test
@@ -360,7 +373,7 @@ class CampaignAdminControllerTest {
         return mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private ResultActions performDeactivate(String body) throws Exception {
+    private ResultActions performChangeStatus(String body) throws Exception {
         return mockMvc.perform(
                 patch(URL + "/1").contentType(MediaType.APPLICATION_JSON).content(body));
     }
