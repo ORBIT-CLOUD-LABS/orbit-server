@@ -14,6 +14,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -173,7 +174,7 @@ class CampaignTargetingServiceTest {
     @DisplayName("MANIFEST-POL-001: 비활성 캠페인이면 CAMPAIGN_INACTIVE")
     void rejectsInactiveCampaign() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
-        deactivate(campaignId);
+        updateStatus(campaignId, CampaignStatus.INACTIVE);
 
         assertRejected(campaignId, VEHICLE, NOW, CampaignErrorCode.CAMPAIGN_INACTIVE);
     }
@@ -195,10 +196,51 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
+    @DisplayName("MANIFEST-POL-001: 일시 중지한 캠페인이면 CAMPAIGN_PAUSED")
+    void rejectsPausedCampaign() {
+        Long campaignId = register("1.0.1", VersionRange.unbounded());
+        updateStatus(campaignId, CampaignStatus.PAUSED);
+
+        assertRejected(campaignId, VEHICLE, NOW, CampaignErrorCode.CAMPAIGN_PAUSED);
+    }
+
+    @Test
+    @DisplayName("MANIFEST-POL-001: 일시 중지했어도 적용 기간이 끝났으면 CAMPAIGN_INACTIVE")
+    void rejectsPausedCampaignAfterEndAsInactive() {
+        Long campaignId = register("1.0.1", VersionRange.unbounded());
+        updateStatus(campaignId, CampaignStatus.PAUSED);
+
+        assertRejected(campaignId, VEHICLE, PERIOD.endAt(), CampaignErrorCode.CAMPAIGN_INACTIVE);
+    }
+
+    @Test
+    @DisplayName("MANIFEST-POL-001: 일시 중지하면서 대상도 아니면 CAMPAIGN_PAUSED 를 먼저 응답한다")
+    void rejectsPausedBeforeNotTarget() {
+        Long campaignId = register("1.0.1", VersionRange.unbounded());
+        updateStatus(campaignId, CampaignStatus.PAUSED);
+
+        assertRejected(
+                campaignId,
+                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                NOW,
+                CampaignErrorCode.CAMPAIGN_PAUSED);
+    }
+
+    @Test
+    @DisplayName("MANIFEST-POL-001: 일시 중지했다가 재개하면 다시 배포할 파일을 돌려준다")
+    void returnsArtifactAfterResume() {
+        Long campaignId = register("1.0.1", VersionRange.unbounded());
+        updateStatus(campaignId, CampaignStatus.PAUSED);
+        updateStatus(campaignId, CampaignStatus.ACTIVE);
+
+        assertThat(getTargetArtifact(campaignId, VEHICLE, NOW).version()).isEqualTo("1.0.1");
+    }
+
+    @Test
     @DisplayName("MANIFEST-POL-001: 비활성이면서 대상도 아니면 CAMPAIGN_INACTIVE 를 먼저 응답한다")
     void rejectsInactiveBeforeNotTarget() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
-        deactivate(campaignId);
+        updateStatus(campaignId, CampaignStatus.INACTIVE);
 
         assertRejected(
                 campaignId,
@@ -261,7 +303,7 @@ class CampaignTargetingServiceTest {
     @DisplayName("캠페인 진행 현황: 비활성이거나 적용 기간이 끝난 캠페인도 대상 조건으로 센다")
     void countsPendingTargetsOfInactiveCampaign() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
-        deactivate(campaignId);
+        updateStatus(campaignId, CampaignStatus.INACTIVE);
 
         assertThat(countPendingTargets(campaignId, List.of(VEHICLE))).isEqualTo(1);
     }
@@ -372,12 +414,9 @@ class CampaignTargetingServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", errorCode);
     }
 
-    // 비활성화 기능은 아직 없으므로 DB 상태만 바꾼다
-    private void deactivate(Long campaignId) {
+    private void updateStatus(Long campaignId, CampaignStatus status) {
+        em.find(Campaign.class, campaignId).changeStatus(status);
         em.flush();
-        em.createNativeQuery("UPDATE campaign SET status = 'INACTIVE' WHERE id = :id")
-                .setParameter("id", campaignId)
-                .executeUpdate();
     }
 
     private Long register(String targetVersion, VersionRange range) {

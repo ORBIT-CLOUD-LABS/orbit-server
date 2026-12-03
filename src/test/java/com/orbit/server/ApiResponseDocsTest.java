@@ -69,11 +69,13 @@ class ApiResponseDocsTest {
                 "/api/v1/admin/artifacts/{artifactId} | get | 404 | ARTIFACT_NOT_FOUND",
                 "/api/v1/admin/campaigns | post | 404 | ARTIFACT_NOT_FOUND",
                 "/api/v1/admin/campaigns | post | 409 | ACTIVE_CAMPAIGN_EXISTS",
+                "/api/v1/admin/campaigns/{campaignId} | patch | 404 | CAMPAIGN_NOT_FOUND",
+                "/api/v1/admin/campaigns/{campaignId} | patch | 409 | CAMPAIGN_STATUS_NOT_CHANGEABLE",
                 "/api/v1/admin/campaigns/{campaignId}/stats | get | 404 | CAMPAIGN_NOT_FOUND",
                 "/api/v1/vehicles/{vehicleId}/check-in | post | 403 | VEHICLE_MISMATCH",
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 403 | VEHICLE_MISMATCH",
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 404 | CAMPAIGN_NOT_FOUND",
-                "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 409 | NOT_UPDATE_TARGET",
+                "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 409 | NOT_UPDATE_TARGET, CAMPAIGN_PAUSED",
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 410 | CAMPAIGN_INACTIVE"
             })
     @DisplayName("API 별 오류 코드를 HTTP 상태별 응답으로 표시한다")

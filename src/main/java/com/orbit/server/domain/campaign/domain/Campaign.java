@@ -106,13 +106,38 @@ public class Campaign {
     }
 
     /**
-     * 배포를 중지한다. 이후 체크인 대상 판정과 매니페스트 발급에서 빠진다.
+     * 적용 기간 안에서 잠시 멈춘 캠페인인지 판정한다. 매니페스트 요청을 거부할 때 끝난 캠페인과 구분하는 데 쓴다. 적용 기간 밖(시작 전·종료
+     * 후)이면 일시 중지하지 않은 캠페인과 같게 기간 밖으로 응답하도록 일시 중지로 보지 않는다.
      *
-     * <p>이미 비활성이면 그대로 둬서 재시도해도 같은 결과가 되게 한다. 다시 활성으로 바꾸는 전이는 두지 않는다. 재활성화하려면 중복
-     * 활성 캠페인 확인(CAMPAIGN-POL-001)을 다시 거쳐야 하므로 새로 등록한다.
+     * @param now 판정 시각
+     * @return 일시 중지 상태이고 적용 기간 안이면 true
      */
-    public void deactivate() {
-        this.status = CampaignStatus.INACTIVE;
+    public boolean isPausedAt(Instant now) {
+        return status == CampaignStatus.PAUSED && condition.isInPeriod(now);
+    }
+
+    /**
+     * 이 캠페인의 상태를 대상 상태로 바꿀 수 있는지 판정한다. 전이 규칙은 {@link CampaignStatus#canChangeTo} 를 따른다.
+     *
+     * @param target 바꿀 상태
+     * @return 바꿀 수 있으면 true
+     */
+    public boolean canChangeStatusTo(CampaignStatus target) {
+        return status.canChangeTo(target);
+    }
+
+    /**
+     * 상태를 바꾼다. 일시 중지·비활성이 되면 체크인 대상 판정과 매니페스트 발급에서 빠지고, 재개하면 다시 대상이 된다.
+     *
+     * @param target 바꿀 상태. null 불가
+     * @throws IllegalStateException 바꿀 수 없는 상태인 경우. 호출하는 쪽이 {@link #canChangeStatusTo} 로 먼저 확인한다
+     */
+    public void changeStatus(CampaignStatus target) {
+        Objects.requireNonNull(target, "target");
+        if (!canChangeStatusTo(target)) {
+            throw new IllegalStateException("캠페인 상태를 " + status + " 에서 " + target + " 로 바꿀 수 없습니다.");
+        }
+        this.status = target;
     }
 
     /**
@@ -120,7 +145,7 @@ public class Campaign {
      *
      * <p>조건이 일부만 겹치는 경우는 중복으로 보지 않는다. 한 차량이 여러 캠페인에 걸릴 때의 처리는 체크인 대상 판정에서 정한다.
      *
-     * @param other 비교할 캠페인. 활성 여부는 호출하는 쪽이 활성 캠페인만 골라 넘긴다
+     * @param other 비교할 캠페인. 상태는 호출하는 쪽이 진행 중(활성·일시 중지) 캠페인만 골라 넘긴다
      * @return 파일과 대상 조건이 모두 같으면 true
      */
     public boolean duplicates(Campaign other) {

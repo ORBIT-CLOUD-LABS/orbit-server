@@ -72,14 +72,14 @@ public class CampaignTargetingService {
      * 요청한 캠페인이 지금 이 차량의 대상인지 다시 확인하고 배포할 파일을 돌려준다. 체크인과 같은 규칙으로 판정하되, 더 높은 버전의
      * 캠페인이 있어도 요청한 캠페인만 본다.
      *
-     * <p>판정 순서는 캠페인 없음 → 비활성·기간 밖 → 대상 아님이다.
+     * <p>판정 순서는 캠페인 없음 → 비활성·기간 밖 → 일시 중지 → 대상 아님이다.
      *
      * @param campaignId 차량이 요청한 캠페인 ID
      * @param criteria 판정할 차량. 현재 버전은 마지막 체크인 때 기록한 값
      * @param now 판정 시각
      * @return 캠페인이 배포하는 파일
-     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 대상 조건이
-     *     맞지 않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
+     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 적용 기간
+     *     안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
      */
     public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
@@ -129,10 +129,11 @@ public class CampaignTargetingService {
 
     private Campaign getActiveCampaign(Long campaignId, Instant now) {
         Campaign campaign = getCampaign(campaignId);
-        if (!campaign.isActiveAt(now)) {
-            throw new BusinessException(CampaignErrorCode.CAMPAIGN_INACTIVE);
+        if (campaign.isActiveAt(now)) {
+            return campaign;
         }
-        return campaign;
+        throw new BusinessException(
+                campaign.isPausedAt(now) ? CampaignErrorCode.CAMPAIGN_PAUSED : CampaignErrorCode.CAMPAIGN_INACTIVE);
     }
 
     // 캠페인마다 따로 읽지 않도록 한 번에 읽는다. campaign.artifact_id 는 외래 키라 Artifact 가 빠지는 일은 없다

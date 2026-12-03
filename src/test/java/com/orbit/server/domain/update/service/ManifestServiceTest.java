@@ -12,11 +12,12 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.campaign.service.CampaignDeactivationService;
+import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
 import com.orbit.server.domain.update.domain.VehicleLocation;
 import com.orbit.server.domain.update.dto.command.CheckInCommand;
 import com.orbit.server.domain.update.dto.result.EdgeAssignment.FallbackUrl;
@@ -74,7 +75,7 @@ class ManifestServiceTest {
     private CampaignRepository campaignRepository;
 
     @Autowired
-    private CampaignDeactivationService campaignDeactivationService;
+    private CampaignStatusChangeService campaignStatusChangeService;
 
     @Autowired
     private EntityManager em;
@@ -148,7 +149,7 @@ class ManifestServiceTest {
     @DisplayName("MANIFEST-POL-001: 비활성화한 캠페인이면 적용 기간 안이어도 CAMPAIGN_INACTIVE")
     void rejectsDeactivatedCampaign() {
         Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
-        campaignDeactivationService.deactivate(campaignId);
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.INACTIVE);
 
         assertThatThrownBy(() -> service.issue(VEHICLE_ID, campaignId))
                 .isInstanceOf(BusinessException.class)
