@@ -6,7 +6,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 /**
- * 캠페인 대상 판정에 쓰는 차량의 차종·HW 버전·지역·생산 공장.
+ * 캠페인 대상 판정에 쓰는 차량의 차종·HW 버전·지역·생산 공장(차량 스펙). 다른 클래스의 주석은 이 넷을 나열하지 않고 "차량 스펙"이라 부른다.
  *
  * @param model 차종. 공백 불가, 50자 이하
  * @param hwVersion HW 버전. 공백 불가, 50자 이하

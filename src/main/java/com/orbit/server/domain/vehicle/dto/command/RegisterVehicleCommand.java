@@ -9,7 +9,7 @@ import java.util.Objects;
  * 차량 등록 요청.
  *
  * @param externalId 차량이 보낸 식별자
- * @param spec 차종·HW 버전·지역·생산 공장
+ * @param spec 차량 스펙
  * @param currentVersion 차량의 현재 소프트웨어 버전. 형식은 차량 상태를 기록할 때 검증한다
  */
 public record RegisterVehicleCommand(VehicleExternalId externalId, VehicleSpec spec, String currentVersion) {

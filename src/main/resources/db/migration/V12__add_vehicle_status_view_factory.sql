@@ -3,7 +3,7 @@
 -- 조인과 최근 결과 선택(상관 서브쿼리)은 V7 그대로 두어, ALGORITHM = MERGE 로 SSE 의 updated_at 조건이 계속 인덱스를 타게 한다.
 -- 컬럼은 끝에 더하기만 하므로 이 컬럼을 모르는 직전 버전 코드도 그대로 뷰를 읽는다.
 --
--- factory : 차량 등록 때 받은 생산 공장 (vehicle, V10). 공장을 받기 전에 등록한 차량은 재등록 전까지 UNKNOWN 이다
+-- factory : 차량 등록 때 받은 생산 공장 (vehicle.factory, V10)
 CREATE OR REPLACE ALGORITHM = MERGE VIEW vehicle_status AS
 SELECT v.external_id,
        v.model,
