@@ -12,7 +12,8 @@ import org.springframework.http.HttpStatus;
  */
 @Getter
 public enum CampaignErrorCode implements ErrorCode {
-    ACTIVE_CAMPAIGN_EXISTS(HttpStatus.CONFLICT, "같은 대상 조건과 목표 버전의 활성 캠페인이 이미 있습니다."),
+    // 일시 중지한 캠페인도 재개하면 다시 활성이 되므로 중복으로 본다. 코드 이름은 API 호환을 위해 그대로 둔다
+    ACTIVE_CAMPAIGN_EXISTS(HttpStatus.CONFLICT, "같은 대상 조건과 목표 버전의 활성·일시 중지 캠페인이 이미 있습니다."),
     CAMPAIGN_NOT_FOUND(HttpStatus.NOT_FOUND, "캠페인이 없습니다."),
     // 캠페인은 있지만 지금은 배포하지 않는 상태라 없는 캠페인(404)과 구분한다
     CAMPAIGN_INACTIVE(HttpStatus.GONE, "비활성이거나 적용 기간이 아닌 캠페인입니다."),

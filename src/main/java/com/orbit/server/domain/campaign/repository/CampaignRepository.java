@@ -18,7 +18,7 @@ import org.springframework.data.repository.query.Param;
 public interface CampaignRepository extends JpaRepository<Campaign, Long> {
 
     /**
-     * 이 차종을 대상으로 하는 활성 캠페인을 조회한다. 중복 판정과 체크인 대상 판정에서 후보를 좁힐 때 쓴다.
+     * 이 차종을 대상으로 하는 활성 캠페인을 조회한다. 체크인 대상 판정에서 후보를 좁힐 때 쓴다. 일시 중지한 캠페인은 빠진다.
      *
      * <p>차종 외의 대상 조건은 여러 테이블에 걸치거나 문자열 비교가 틀리므로 DB 에서 거르지 않고, 차종으로만 좁힌 뒤 도메인에서 판정한다.
      *
@@ -34,6 +34,24 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
               and c.condition.target.model = :model
             """)
     List<Campaign> findAllActiveByModel(@Param("model") String model);
+
+    /**
+     * 이 차종을 대상으로 하는 진행 중(활성·일시 중지) 캠페인을 조회한다. 등록할 때 중복 판정에서 후보를 좁힐 때 쓴다.
+     *
+     * <p>일시 중지한 캠페인은 재개하면 다시 활성이 되므로, 같은 캠페인을 새로 등록해 재개 뒤 중복이 생기지 않도록 함께 본다.
+     * 차종으로만 좁히는 이유와 대상 컬렉션을 읽는 방식은 {@link #findAllActiveByModel} 과 같다.
+     *
+     * @param model 대상 차종
+     * @return 이 차종의 활성·일시 중지 캠페인. 없으면 빈 목록
+     */
+    @Query("""
+            select c from Campaign c
+            where c.status in (
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE,
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.PAUSED)
+              and c.condition.target.model = :model
+            """)
+    List<Campaign> findAllInProgressByModel(@Param("model") String model);
 
     /**
      * 캠페인 하나를 대상 컬렉션까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.

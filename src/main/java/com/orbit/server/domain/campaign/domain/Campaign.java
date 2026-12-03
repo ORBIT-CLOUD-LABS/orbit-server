@@ -134,7 +134,7 @@ public class Campaign {
      *
      * <p>조건이 일부만 겹치는 경우는 중복으로 보지 않는다. 한 차량이 여러 캠페인에 걸릴 때의 처리는 체크인 대상 판정에서 정한다.
      *
-     * @param other 비교할 캠페인. 활성 여부는 호출하는 쪽이 활성 캠페인만 골라 넘긴다
+     * @param other 비교할 캠페인. 상태는 호출하는 쪽이 진행 중(활성·일시 중지) 캠페인만 골라 넘긴다
      * @return 파일과 대상 조건이 모두 같으면 true
      */
     public boolean duplicates(Campaign other) {

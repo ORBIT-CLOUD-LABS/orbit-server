@@ -78,29 +78,47 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: DB 에서 읽은 활성 캠페인과도 대상 조건을 비교해 중복을 판정한다")
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정 후보로 차종의 활성·일시 중지 캠페인을 조회하고 비활성 캠페인은 뺀다")
+    void findsInProgressCampaignsByModel() {
+        Campaign active = campaignRepository.save(campaignOf("model-a"));
+        Campaign paused = campaignRepository.save(campaignOf("model-a"));
+        Campaign inactive = campaignRepository.save(campaignOf("model-a"));
+        campaignRepository.save(campaignOf("model-b"));
+        paused.changeStatus(CampaignStatus.PAUSED);
+        inactive.changeStatus(CampaignStatus.INACTIVE);
+        em.flush();
+        em.clear();
+
+        List<Campaign> found = campaignRepository.findAllInProgressByModel("model-a");
+
+        assertThat(found).extracting(Campaign::getId).containsExactlyInAnyOrder(active.getId(), paused.getId());
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-POL-001: DB 에서 읽은 진행 중 캠페인과도 대상 조건을 비교해 중복을 판정한다")
     void judgesDuplicateAgainstReloadedCampaign() {
         campaignRepository.save(campaignOf("model-a"));
         em.flush();
         em.clear();
 
-        Campaign reloaded = campaignRepository.findAllActiveByModel("model-a").getFirst();
+        Campaign reloaded =
+                campaignRepository.findAllInProgressByModel("model-a").getFirst();
 
         assertThat(campaignOf("model-a").duplicates(reloaded)).isTrue();
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 대상 컬렉션을 컬렉션마다 한 번에 읽는다")
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 진행 중 캠페인 수와 상관없이 대상 컬렉션을 컬렉션마다 한 번에 읽는다")
     void countsQueriesOfDuplicateCheck() {
-        int activeCampaigns = 5;
-        IntStream.range(0, activeCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
+        int inProgressCampaigns = 5;
+        IntStream.range(0, inProgressCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
         em.flush();
         em.clear();
-        // 생산 공장만 달라 활성 캠페인마다 대상 컬렉션을 모두 비교하고도 중복이 아니다
+        // 생산 공장만 달라 진행 중 캠페인마다 대상 컬렉션을 모두 비교하고도 중복이 아니다
         Campaign candidate = campaignOf("model-a", Set.of("factory-2"));
 
         long queries = new QueryCounter(entityManagerFactory)
-                .count(() -> assertThat(campaignRepository.findAllActiveByModel("model-a").stream()
+                .count(() -> assertThat(campaignRepository.findAllInProgressByModel("model-a").stream()
                                 .anyMatch(candidate::duplicates))
                         .isFalse());
 
