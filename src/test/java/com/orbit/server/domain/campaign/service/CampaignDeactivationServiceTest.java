@@ -92,7 +92,7 @@ class CampaignDeactivationServiceTest {
 
     private Long saveAndClear(Long artifactId) {
         CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", Set.of(), Set.of()),
+                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()),
                 VersionRange.unbounded(),
                 new CampaignPeriod(START, END));
         Campaign campaign = campaignRepository.save(new Campaign(new CampaignName("campaign"), artifactId, condition));

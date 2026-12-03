@@ -52,6 +52,7 @@ public class ManifestService {
                 vehicle.model(),
                 vehicle.hwVersion(),
                 vehicle.region(),
+                vehicle.factory(),
                 state.currentVersion().value());
         // 적용 기간 판정과 URL 만료 시각이 같은 시각을 기준으로 하도록 한 번만 읽는다
         Instant now = clock.instant();

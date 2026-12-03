@@ -131,7 +131,7 @@ class CampaignRepositorySummaryTest {
     }
 
     private Campaign campaignOf(String model) {
-        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1"), Set.of("KR"));
+        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1"), Set.of("KR"), Set.of());
         CampaignCondition condition =
                 new CampaignCondition(target, VersionRange.unbounded(), new CampaignPeriod(START, END));
         return new Campaign(new CampaignName("campaign"), artifactId, condition);

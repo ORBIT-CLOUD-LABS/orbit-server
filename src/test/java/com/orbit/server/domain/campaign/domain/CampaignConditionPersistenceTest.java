@@ -66,7 +66,7 @@ class CampaignConditionPersistenceTest {
                 SIGNATURE);
         em.persist(artifact);
         CampaignCondition condition =
-                new CampaignCondition(new CampaignTarget("model-a", null, null), versionRange, PERIOD);
+                new CampaignCondition(new CampaignTarget("model-a", null, null, null), versionRange, PERIOD);
         Campaign campaign = new Campaign(new CampaignName("campaign"), artifact.getId(), condition);
         em.persist(campaign);
         em.flush();

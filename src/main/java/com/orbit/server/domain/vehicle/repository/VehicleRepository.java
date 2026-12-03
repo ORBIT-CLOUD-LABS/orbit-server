@@ -38,7 +38,7 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     // uk_vehicle_external_id 인덱스로 찾는다
     @Query("""
             select new com.orbit.server.domain.vehicle.dto.projection.VehicleProfile(
-                v.id, v.spec.model, v.spec.hwVersion, v.spec.region)
+                v.id, v.spec.model, v.spec.hwVersion, v.spec.region, v.spec.factory)
             from Vehicle v
             where v.externalId = :externalId
             """)

@@ -61,7 +61,7 @@ class CheckInLateCommitTest {
     @BeforeEach
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
-                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR"), "1.0.0"));
+                new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
     }
 
     // 커밋 순서를 직접 다루느라 트랜잭션 롤백에 기대지 않으므로 지운다. 상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다

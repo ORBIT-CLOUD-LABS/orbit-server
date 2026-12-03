@@ -147,6 +147,13 @@ class CampaignRegistrationServiceTest {
 
     private static RegisterCampaignCommand commandOf(Long artifactId, TargetRelease release, VersionRange range) {
         return new RegisterCampaignCommand(
-                new CampaignName("campaign"), artifactId, release, Set.of("hw-1"), Set.of("KR"), range, PERIOD);
+                new CampaignName("campaign"),
+                artifactId,
+                release,
+                Set.of("hw-1"),
+                Set.of("KR"),
+                Set.of(),
+                range,
+                PERIOD);
     }
 }

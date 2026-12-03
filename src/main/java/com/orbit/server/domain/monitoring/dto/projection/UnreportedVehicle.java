@@ -8,14 +8,16 @@ import java.util.Objects;
  * @param model 차종. null 불가
  * @param hwVersion HW 버전. null 불가
  * @param region 지역. null 불가
+ * @param factory 생산 공장. null 불가
  * @param currentVersion 마지막 체크인 때 기록한 현재 소프트웨어 버전. null 불가
  */
-public record UnreportedVehicle(String model, String hwVersion, String region, String currentVersion) {
+public record UnreportedVehicle(String model, String hwVersion, String region, String factory, String currentVersion) {
 
     public UnreportedVehicle {
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(hwVersion, "hwVersion");
         Objects.requireNonNull(region, "region");
+        Objects.requireNonNull(factory, "factory");
         Objects.requireNonNull(currentVersion, "currentVersion");
     }
 }

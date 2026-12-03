@@ -56,7 +56,8 @@ class EdgeAssignerTest {
 
     @BeforeEach
     void setUp() {
-        Vehicle vehicle = new Vehicle(new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR"));
+        Vehicle vehicle = new Vehicle(
+                new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         vehicleId = vehicleRepository.save(vehicle).getId();
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.0");
     }

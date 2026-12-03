@@ -42,7 +42,7 @@ public class CampaignTargetingService {
      * @param now 판정 시각
      * @return 대상 캠페인 ID. 대상이 아니면 빈 값
      */
-    // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
+    // 대상 컬렉션을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
     public Optional<Long> findTargetCampaignId(TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         List<Campaign> matched = campaignRepository.findAllActiveByModel(vehicle.model()).stream()
@@ -98,7 +98,7 @@ public class CampaignTargetingService {
     /**
      * 결과를 아직 보고하지 않은 후보 차량 중 이 캠페인으로 업데이트할 차량 수를 센다. 진행 현황의 진행 중 차량 수다.
      *
-     * <p>대상 조건(차종·HW·지역·현재 버전 범위)에 맞고 현재 버전이 목표 버전보다 낮은 차량을 센다. 활성 여부·적용 기간은 보지 않아, 배포를
+     * <p>대상 조건(대상 차량·현재 버전 범위)에 맞고 현재 버전이 목표 버전보다 낮은 차량을 센다. 활성 여부·적용 기간은 보지 않아, 배포를
      * 중지했거나 기간이 끝난 캠페인에서도 끝내지 못한 차량이 드러나게 한다.
      *
      * @param campaignId 캠페인 ID

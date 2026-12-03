@@ -176,6 +176,7 @@ class DashboardVehicleControllerTest {
                 "model-a",
                 "hw-1",
                 "KR",
+                "factory-1",
                 "1.0.0",
                 Instant.parse(LAST_SEEN_AT),
                 Instant.parse(UPDATED_AT),
@@ -192,6 +193,7 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.model").value("model-a"))
                 .andExpect(jsonPath("$.data.hwVersion").value("hw-1"))
                 .andExpect(jsonPath("$.data.region").value("KR"))
+                .andExpect(jsonPath("$.data.factory").value("factory-1"))
                 .andExpect(jsonPath("$.data.currentVersion").value("1.0.0"))
                 .andExpect(jsonPath("$.data.lastSeenAt").value(LAST_SEEN_AT))
                 .andExpect(jsonPath("$.data.updatedAt").value(UPDATED_AT))
@@ -211,7 +213,17 @@ class DashboardVehicleControllerTest {
     @DisplayName("차량 상세: 위치·업데이트 결과가 없으면 location 과 lastUpdate 를 null 로 응답한다")
     void respondsDetailWithoutLocationAndLastUpdate() throws Exception {
         VehicleDetail detail = new VehicleDetail(
-                "vehicle-001", "model-a", "hw-1", "KR", "1.0.0", null, Instant.parse(UPDATED_AT), null, null, null);
+                "vehicle-001",
+                "model-a",
+                "hw-1",
+                "KR",
+                "factory-1",
+                "1.0.0",
+                null,
+                Instant.parse(UPDATED_AT),
+                null,
+                null,
+                null);
         given(vehicleStatusQueryService.getDetail("vehicle-001")).willReturn(detail);
 
         mockMvc.perform(get(DETAIL_URL, "vehicle-001"))

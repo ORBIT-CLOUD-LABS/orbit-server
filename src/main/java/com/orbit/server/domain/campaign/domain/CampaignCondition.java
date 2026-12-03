@@ -9,7 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 차량이 캠페인 대상인지 판정하는 조건. 차종·HW·지역·현재 버전 범위·적용 기간을 모두 만족해야 대상이다.
+ * 차량이 캠페인 대상인지 판정하는 조건. 대상 차량({@link CampaignTarget})·현재 버전 범위·적용 기간을 모두 만족해야 대상이다.
  *
  * <p>판정 규칙이 이 조건들을 함께 보므로 하나로 묶는다.
  */
@@ -29,7 +29,7 @@ public class CampaignCondition {
     private CampaignPeriod period;
 
     /**
-     * @param target 대상 차종·HW 버전·지역. null 불가
+     * @param target 대상 차량. null 불가
      * @param currentVersionRange 대상 차량의 현재 버전 범위. null 불가 (범위 제한이 없으면 {@link VersionRange#unbounded()})
      * @param period 적용 기간. null 불가
      */
@@ -40,7 +40,7 @@ public class CampaignCondition {
     }
 
     /**
-     * 적용 기간을 뺀 대상 조건(차종·HW·지역·현재 버전 범위)이 같은지 판정한다. 현재 버전 범위는 표기가 아니라 비교 규칙으로
+     * 적용 기간을 뺀 대상 조건(대상 차량·현재 버전 범위)이 같은지 판정한다. 현재 버전 범위는 표기가 아니라 비교 규칙으로
      * 비교한다. (CAMPAIGN-POL-001)
      *
      * @param other 비교할 조건
@@ -55,18 +55,18 @@ public class CampaignCondition {
      *
      * @param vehicle 판정할 차량
      * @param now 판정 시각
-     * @return 차종·HW·지역·현재 버전 범위·적용 기간을 모두 만족하면 true
+     * @return 대상 차량·현재 버전 범위·적용 기간을 모두 만족하면 true
      */
-    // 기간 밖 캠페인은 HW 버전·지역 컬렉션을 읽지 않도록 메모리에서 끝나는 기간 판정을 먼저 한다 (#155)
+    // 기간 밖 캠페인은 대상 컬렉션을 읽지 않도록 메모리에서 끝나는 기간 판정을 먼저 한다 (#155)
     boolean matches(TargetVehicle vehicle, Instant now) {
         return period.contains(now) && includes(vehicle);
     }
 
     /**
-     * 적용 기간을 빼고 차량이 대상 조건(차종·HW·지역·현재 버전 범위)을 만족하는지 판정한다.
+     * 적용 기간을 빼고 차량이 대상 조건(대상 차량·현재 버전 범위)을 만족하는지 판정한다.
      *
      * @param vehicle 판정할 차량
-     * @return 차종·HW·지역·현재 버전 범위를 모두 만족하면 true
+     * @return 대상 차량·현재 버전 범위를 모두 만족하면 true
      */
     boolean includes(TargetVehicle vehicle) {
         return target.includes(vehicle) && getCurrentVersionRange().contains(vehicle.currentVersion());

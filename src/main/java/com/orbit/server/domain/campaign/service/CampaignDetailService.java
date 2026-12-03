@@ -28,7 +28,7 @@ public class CampaignDetailService {
      * @return 캠페인 상세와 목표 버전. 활성 여부와 무관하게 조회한다
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
-    // open-in-view 가 꺼져 있어 HW 버전·지역을 지연 로딩하려면 트랜잭션 안에서 변환해야 한다
+    // open-in-view 가 꺼져 있어 대상 컬렉션을 지연 로딩하려면 트랜잭션 안에서 변환해야 한다
     public CampaignDetail getById(Long campaignId) {
         Campaign campaign = campaignRepository
                 .findById(campaignId)

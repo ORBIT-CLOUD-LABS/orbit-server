@@ -11,6 +11,7 @@ import java.time.Instant;
  * @param model 차종
  * @param hwVersion HW 버전
  * @param region 판매·등록 지역
+ * @param factory 생산 공장
  * @param currentVersion 차량의 현재 소프트웨어 버전
  * @param lastSeenAt 마지막 체크인 시각. 체크인한 적 없으면 null
  * @param updatedAt 상태가 마지막으로 바뀐 시각
@@ -23,6 +24,7 @@ public record VehicleDetail(
         String model,
         String hwVersion,
         String region,
+        String factory,
         String currentVersion,
         Instant lastSeenAt,
         Instant updatedAt,
@@ -41,6 +43,7 @@ public record VehicleDetail(
             String model,
             String hwVersion,
             String region,
+            String factory,
             String currentVersion,
             Instant lastSeenAt,
             Instant updatedAt,
@@ -59,6 +62,7 @@ public record VehicleDetail(
                 model,
                 hwVersion,
                 region,
+                factory,
                 currentVersion,
                 lastSeenAt,
                 updatedAt,

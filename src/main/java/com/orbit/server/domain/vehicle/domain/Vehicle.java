@@ -50,7 +50,7 @@ public class Vehicle {
      * 차량을 등록한다.
      *
      * @param externalId 차량이 보내는 식별자. null 불가
-     * @param spec 차종·HW 버전·지역. null 불가
+     * @param spec 등록 때 받은 차량 스펙. null 불가
      */
     public Vehicle(VehicleExternalId externalId, VehicleSpec spec) {
         this.externalId = Objects.requireNonNull(externalId, "externalId");
@@ -58,9 +58,9 @@ public class Vehicle {
     }
 
     /**
-     * 재등록한 차량의 차종·HW 버전·지역을 바꾼다. 이 값은 등록 때만 받으므로 바뀌면 재등록으로 반영한다. (VEHICLE-REQ-002)
+     * 재등록한 차량의 스펙을 바꾼다. 스펙은 등록 때만 받으므로 바뀌면 재등록으로 반영한다. (VEHICLE-REQ-002)
      *
-     * @param spec 새 차종·HW 버전·지역. null 불가
+     * @param spec 새 차량 스펙. null 불가
      */
     public void reregister(VehicleSpec spec) {
         this.spec = Objects.requireNonNull(spec, "spec");

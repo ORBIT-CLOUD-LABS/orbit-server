@@ -83,8 +83,8 @@ class CampaignListServiceTest {
         ArtifactRelease release = new ArtifactRelease(model, version);
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         em.persist(artifact);
-        CampaignCondition condition =
-                new CampaignCondition(new CampaignTarget(model, Set.of(), Set.of()), VersionRange.unbounded(), PERIOD);
+        CampaignCondition condition = new CampaignCondition(
+                new CampaignTarget(model, Set.of(), Set.of(), Set.of()), VersionRange.unbounded(), PERIOD);
         return campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))
                 .getId();

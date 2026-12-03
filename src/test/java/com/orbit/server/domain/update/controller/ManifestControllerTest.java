@@ -248,7 +248,8 @@ class ManifestControllerTest {
 
     private String register(String vehicleId) throws Exception {
         String body = """
-                {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "currentVersion": "1.0.0"}""".formatted(vehicleId);
+                {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1", "region": "KR", "factory": "factory-1",
+                 "currentVersion": "1.0.0"}""".formatted(vehicleId);
         String response = mockMvc.perform(post("/api/v1/vehicles/register")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ENROLLMENT_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -276,7 +277,7 @@ class ManifestControllerTest {
         ArtifactRelease release = new ArtifactRelease("model-a", targetVersion);
         Artifact artifact = new Artifact(release, new ArtifactFile(SHA256, FILE_SIZE, release.originPath()), SIGNATURE);
         em.persist(artifact);
-        CampaignTarget target = new CampaignTarget("model-a", Set.of(hwVersion), Set.of("KR"));
+        CampaignTarget target = new CampaignTarget("model-a", Set.of(hwVersion), Set.of("KR"), Set.of());
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), period);
         Long campaignId = campaignRepository
                 .save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition))

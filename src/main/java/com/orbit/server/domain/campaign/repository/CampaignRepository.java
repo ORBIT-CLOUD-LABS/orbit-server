@@ -20,13 +20,13 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     /**
      * 이 차종을 대상으로 하는 활성 캠페인을 조회한다. 중복 판정과 체크인 대상 판정에서 후보를 좁힐 때 쓴다.
      *
-     * <p>HW 버전·지역·버전 범위는 여러 테이블에 걸치거나 문자열 비교가 틀리므로 DB 에서 거르지 않고, 차종으로만 좁힌 뒤 도메인에서 판정한다.
+     * <p>차종 외의 대상 조건은 여러 테이블에 걸치거나 문자열 비교가 틀리므로 DB 에서 거르지 않고, 차종으로만 좁힌 뒤 도메인에서 판정한다.
      *
      * @param model 대상 차종
      * @return 이 차종의 활성 캠페인. 없으면 빈 목록
      */
     // idx_campaign_status_model 인덱스를 타도록 상태와 차종으로만 거른다.
-    // 두 컬렉션을 함께 조인하면 캠페인마다 HW 수 × 지역 수만큼 행이 불어나므로 HW 버전·지역은 fetch join 하지 않고
+    // 대상 컬렉션을 함께 조인하면 캠페인마다 컬렉션 크기의 곱만큼 행이 불어나므로 fetch join 하지 않고
     // CampaignTarget 의 @BatchSize 로 읽는다 (#155)
     @Query("""
             select c from Campaign c
@@ -36,15 +36,17 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     List<Campaign> findAllActiveByModel(@Param("model") String model);
 
     /**
-     * 캠페인 하나를 HW 버전·지역까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.
+     * 캠페인 하나를 대상 컬렉션까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.
      *
      * <p>{@link #findById} 처럼 활성 여부는 보지 않는다.
      *
      * @param id 캠페인 ID
      * @return 캠페인. 없으면 빈 값
      */
-    // 캠페인 하나라 두 컬렉션을 함께 조인해도 행은 HW 수 × 지역 수에 그치므로 한 번에 읽는다
-    @EntityGraph(attributePaths = {"condition.target.hwVersions", "condition.target.regions"})
+    // 캠페인 하나라 대상 컬렉션을 함께 조인해도 행은 그 캠페인의 컬렉션 크기의 곱에 그치므로 한 번에 읽는다.
+    // 컬렉션이 모두 Set 이라 여러 개를 함께 fetch 해도 MultipleBagFetchException 이 나지 않는다
+    @EntityGraph(
+            attributePaths = {"condition.target.hwVersions", "condition.target.regions", "condition.target.factories"})
     Optional<Campaign> findWithTargetById(Long id);
 
     /**
