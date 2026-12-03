@@ -111,6 +111,21 @@ class CampaignRolloutPersistenceTest {
         assertThat(found.getSelection().getPriorityValues()).containsExactlyInAnyOrder("Seoul", "seoul");
     }
 
+    // PAD SPACE 정렬 규칙(utf8mb4_bin 등)은 끝 공백만 다른 값을 같은 값으로 봐 PK 중복이 난다 (#184)
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001(#184): 끝 공백만 다른 우선 값은 서로 다른 값으로 저장한다")
+    void storesTrailingSpaceDistinctPriorityValues() {
+        RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR", "KR ");
+        Long campaignId =
+                persist(new Campaign(new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, START));
+        em.clear();
+
+        RolloutPolicy found =
+                em.find(Campaign.class, campaignId).getRollout().orElseThrow().getPolicy();
+
+        assertThat(found.getSelection().getPriorityValues()).containsExactlyInAnyOrder("KR", "KR ");
+    }
+
     @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 필수 카나리 컬럼이 일부만 비면 DB 가 거부한다")
     void rejectsPartialRolloutColumns() {
