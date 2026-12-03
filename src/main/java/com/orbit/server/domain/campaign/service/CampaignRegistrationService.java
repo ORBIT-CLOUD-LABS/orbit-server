@@ -4,7 +4,6 @@ import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.TargetRelease;
-import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.RegisterCampaignCommand;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -49,19 +48,10 @@ public class CampaignRegistrationService {
         ArtifactSummary artifact = artifactQueryService.lockAndGetById(command.artifactId());
         TargetRelease release = command.release();
         release.requireSameAs(new TargetRelease(artifact.model(), artifact.version()));
-        Campaign campaign = toCampaign(command);
+        // 카나리 캠페인은 등록이 곧 첫 단계 시작이라, 첫 단계의 경계를 계산할 대상 수를 지금 센다 (#190)
+        Campaign campaign = command.toCampaign(rolloutAudienceCounter::count, clock.instant());
         requireNoDuplicate(campaign, release.model());
         return campaignRepository.save(campaign).getId();
-    }
-
-    // 카나리 캠페인은 등록이 곧 첫 단계 시작이라, 첫 단계의 경계를 계산할 대상 수를 지금 센다 (#190)
-    private Campaign toCampaign(RegisterCampaignCommand command) {
-        if (command.rollout() == null) {
-            return command.toCampaign();
-        }
-        StageAudience audience =
-                rolloutAudienceCounter.count(command.target(), command.rollout().selector());
-        return command.toCampaign(audience, clock.instant());
     }
 
     private void requireNoDuplicate(Campaign campaign, String model) {
