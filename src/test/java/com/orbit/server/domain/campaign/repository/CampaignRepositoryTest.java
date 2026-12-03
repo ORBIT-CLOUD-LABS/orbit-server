@@ -12,6 +12,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import jakarta.persistence.EntityManager;
@@ -59,12 +60,17 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: 차종으로 활성 캠페인만 조회한다")
+    @DisplayName("CAMPAIGN-POL-001: 차종으로 활성 캠페인만 조회하고 일시 중지·비활성 캠페인은 뺀다")
     void findsActiveCampaignsByModel() {
         Campaign active = campaignRepository.save(campaignOf("model-a"));
+        Campaign paused = campaignRepository.save(campaignOf("model-a"));
         Campaign inactive = campaignRepository.save(campaignOf("model-a"));
         campaignRepository.save(campaignOf("model-b"));
-        deactivate(inactive);
+        paused.changeStatus(CampaignStatus.PAUSED);
+        inactive.changeStatus(CampaignStatus.INACTIVE);
+        // 상태 CHECK 제약이 PAUSED 를 받는지도 확인하도록 DB 에 쓰고 다시 읽는다
+        em.flush();
+        em.clear();
 
         List<Campaign> found = campaignRepository.findAllActiveByModel("model-a");
 
@@ -129,14 +135,5 @@ class CampaignRepositoryTest {
         CampaignTarget target = new CampaignTarget(model, Set.of("hw-1", "hw-2"), Set.of("KR"), factories);
         CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), PERIOD);
         return new Campaign(new CampaignName("campaign"), artifactId, condition);
-    }
-
-    // 비활성화 기능은 아직 없으므로 DB 상태만 바꾼다
-    private void deactivate(Campaign campaign) {
-        em.flush();
-        em.createNativeQuery("UPDATE campaign SET status = 'INACTIVE' WHERE id = :id")
-                .setParameter("id", campaign.getId())
-                .executeUpdate();
-        em.clear();
     }
 }

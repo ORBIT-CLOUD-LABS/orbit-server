@@ -1,6 +1,7 @@
 package com.orbit.server.domain.campaign.service;
 
 import com.orbit.server.domain.campaign.domain.Campaign;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -34,7 +35,7 @@ public class CampaignStatusChangeService {
         Campaign campaign = campaignRepository
                 .findById(campaignId)
                 .orElseThrow(() -> new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
-        campaign.deactivate();
+        campaign.changeStatus(CampaignStatus.INACTIVE);
         return campaignDetailService.getById(campaignId);
     }
 }

@@ -113,7 +113,7 @@ class CampaignAdminControllerTest {
     @ParameterizedTest
     @CsvSource(
             nullValues = "NULL",
-            value = {"NULL, NULL", "INACTIVE, NULL", "NULL, model-a", "ACTIVE, model-a"})
+            value = {"NULL, NULL", "INACTIVE, NULL", "PAUSED, NULL", "NULL, model-a", "ACTIVE, model-a"})
     @DisplayName("캠페인 목록: 상태·차종 필터 조합을 그대로 넘긴다")
     void passesFilter(CampaignStatus status, String model) throws Exception {
         given(campaignListService.findAll(any())).willReturn(List.of());
@@ -135,7 +135,7 @@ class CampaignAdminControllerTest {
     @Test
     @DisplayName("캠페인 목록: 정의되지 않은 상태로 필터링하면 400 INVALID_INPUT 이고 조회하지 않는다")
     void rejectsUnknownStatus() throws Exception {
-        mockMvc.perform(get(URL).param("status", "PAUSED"))
+        mockMvc.perform(get(URL).param("status", "DELETED"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
 

@@ -1,12 +1,16 @@
 package com.orbit.server.domain.campaign.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class CampaignTest {
 
@@ -125,7 +129,7 @@ class CampaignTest {
     @Test
     @DisplayName("캠페인 진행 현황: 비활성이어도 대상 조건을 만족하면 조건 대상이다")
     void includesVehicleRegardlessOfStatus() {
-        campaign.deactivate();
+        campaign.changeStatus(CampaignStatus.INACTIVE);
 
         assertThat(campaign.includes(vehicleOf("hw-1", "1.0.5"))).isTrue();
     }
@@ -142,29 +146,42 @@ class CampaignTest {
         assertThat(campaign.isActiveAt(START)).isTrue();
     }
 
-    @Test
-    @DisplayName("MANIFEST-POL-001: 비활성이면 적용 기간 안이어도 배포 중이 아니다")
-    void notActiveWhenInactiveStatus() {
-        campaign.deactivate();
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "ACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("MANIFEST-POL-001: 일시 중지·비활성이면 적용 기간 안이어도 배포 중이 아니다")
+    void notActiveWhenNotActiveStatus(CampaignStatus status) {
+        campaign.changeStatus(status);
 
         assertThat(campaign.isActiveAt(START)).isFalse();
     }
 
-    @Test
-    @DisplayName("캠페인 비활성화: 활성 캠페인을 비활성으로 바꾼다")
-    void deactivatesActiveCampaign() {
-        campaign.deactivate();
+    @ParameterizedTest
+    @CsvSource({
+        "ACTIVE, ACTIVE",
+        "ACTIVE, PAUSED",
+        "ACTIVE, INACTIVE",
+        "PAUSED, ACTIVE",
+        "PAUSED, PAUSED",
+        "PAUSED, INACTIVE",
+        "INACTIVE, INACTIVE"
+    })
+    @DisplayName("캠페인 상태 변경: 활성·일시 중지는 서로 오가고 비활성으로 끝낼 수 있으며, 같은 상태로 바꾸면 그대로 둔다")
+    void changesStatus(CampaignStatus from, CampaignStatus to) {
+        campaign.changeStatus(from);
 
-        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.INACTIVE);
+        campaign.changeStatus(to);
+
+        assertThat(campaign.getStatus()).isEqualTo(to);
     }
 
-    @Test
-    @DisplayName("캠페인 비활성화: 이미 비활성이면 비활성으로 그대로 둔다")
-    void keepsInactiveWhenAlreadyInactive() {
-        campaign.deactivate();
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "INACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("캠페인 상태 변경: 비활성 캠페인은 다시 활성·일시 중지로 바꿀 수 없다")
+    void rejectsChangeFromInactive(CampaignStatus to) {
+        campaign.changeStatus(CampaignStatus.INACTIVE);
 
-        campaign.deactivate();
-
+        assertThat(campaign.canChangeStatusTo(to)).isFalse();
+        assertThatThrownBy(() -> campaign.changeStatus(to)).isInstanceOf(IllegalStateException.class);
         assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.INACTIVE);
     }
 
