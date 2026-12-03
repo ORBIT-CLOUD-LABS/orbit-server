@@ -3,6 +3,11 @@ package com.orbit.server.domain.campaign.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
+import com.orbit.server.global.error.InvalidValueException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
@@ -93,6 +98,64 @@ class CampaignTest {
         Campaign other = campaignOf(ARTIFACT_ID, conditionOf(TARGET, VersionRange.unbounded()));
 
         assertThat(campaign.duplicates(other)).isFalse();
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-POL-001(#189): 카나리 정책만 다르면 중복이다")
+    void duplicatesRegardlessOfRollout() {
+        Campaign other = new Campaign(
+                new CampaignName("campaign"),
+                ARTIFACT_ID,
+                conditionOf(TARGET, RANGE),
+                RolloutPolicyFixture.ratio(),
+                START);
+
+        assertThat(campaign.duplicates(other)).isTrue();
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 없이 등록한 캠페인은 정책이 없다")
+    void hasNoRolloutWithoutPolicy() {
+        assertThat(campaign.getRollout()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001(#189): 적용 기간 시작 전에 등록하면 첫 단계는 기간 시작 시각에 시작한다")
+    void startsFirstStageAtPeriodStartWhenRegisteredBefore() {
+        Campaign registered = new Campaign(
+                new CampaignName("campaign"),
+                ARTIFACT_ID,
+                conditionOf(TARGET, RANGE),
+                RolloutPolicyFixture.ratio(),
+                START.minus(Duration.ofHours(1)));
+
+        CampaignRollout rollout = registered.getRollout().orElseThrow();
+        assertThat(rollout.getCurrentStage()).isEqualTo(1);
+        assertThat(rollout.getStageStartedAt()).isEqualTo(START);
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001(#189): 적용 기간 중에 등록하면 첫 단계는 등록 시각에 시작한다")
+    void startsFirstStageAtRegistrationWhenRegisteredDuringPeriod() {
+        Instant registeredAt = START.plus(Duration.ofHours(1));
+        Campaign registered = new Campaign(
+                new CampaignName("campaign"),
+                ARTIFACT_ID,
+                conditionOf(TARGET, RANGE),
+                RolloutPolicyFixture.ratio(),
+                registeredAt);
+
+        assertThat(registered.getRollout().orElseThrow().getStageStartedAt()).isEqualTo(registeredAt);
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001(#189): 우선 지역이 대상 지역 밖이면 거부한다")
+    void rejectsPriorityOutsideTarget() {
+        RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "US");
+
+        assertThatThrownBy(() -> new Campaign(
+                        new CampaignName("campaign"), ARTIFACT_ID, conditionOf(TARGET, RANGE), policy, START))
+                .isInstanceOf(InvalidValueException.class);
     }
 
     @Test
