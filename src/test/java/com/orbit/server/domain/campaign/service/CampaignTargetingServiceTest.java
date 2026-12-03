@@ -288,7 +288,7 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 지역·생산 공장과 Artifact 는 읽지 않는다")
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 나머지 대상 컬렉션과 Artifact 는 읽지 않는다")
     void doesNotQueryPerCampaignWhenNoneMatches() {
         registerActiveCampaigns();
         TargetVehicleCriteria otherHw = new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0");
@@ -301,7 +301,7 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 적용 기간 밖이면 HW 버전·지역·생산 공장을 읽지 않는다")
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 적용 기간 밖이면 대상 컬렉션을 읽지 않는다")
     void skipsTargetCollectionsOutsidePeriod() {
         registerActiveCampaigns();
 
@@ -312,7 +312,7 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
-    @DisplayName("매니페스트 대상 확인: 캠페인과 HW 버전·지역·생산 공장을 한 번에 읽고 Artifact 를 한 번 조회한다")
+    @DisplayName("매니페스트 대상 확인: 캠페인과 대상 컬렉션을 한 번에 읽고 Artifact 를 한 번 조회한다")
     void readsCampaignWithTargetOnceForManifest() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
 
@@ -322,7 +322,7 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
-    @DisplayName("캠페인 진행 현황: 캠페인과 HW 버전·지역·생산 공장을 한 번에 읽고 Artifact 를 한 번 조회한다")
+    @DisplayName("캠페인 진행 현황: 캠페인과 대상 컬렉션을 한 번에 읽고 Artifact 를 한 번 조회한다")
     void readsCampaignWithTargetOnceForPendingTargets() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
 
@@ -352,7 +352,7 @@ class CampaignTargetingServiceTest {
         return service.countPendingTargets(campaignId, candidates);
     }
 
-    // 지연 로딩하는 HW 버전·지역까지 DB 에서 다시 읽은 캠페인으로 판정하도록 영속성 컨텍스트를 비운다
+    // 지연 로딩하는 대상 컬렉션까지 DB 에서 다시 읽은 캠페인으로 판정하도록 영속성 컨텍스트를 비운다
     private Optional<Long> findTarget(TargetVehicleCriteria vehicle) {
         em.flush();
         em.clear();

@@ -84,13 +84,13 @@ class CampaignRepositoryTest {
     }
 
     @Test
-    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 HW 버전·지역·생산 공장을 컬렉션마다 한 번에 읽는다")
+    @DisplayName("CAMPAIGN-POL-001: 중복 판정은 활성 캠페인 수와 상관없이 대상 컬렉션을 컬렉션마다 한 번에 읽는다")
     void countsQueriesOfDuplicateCheck() {
         int activeCampaigns = 5;
         IntStream.range(0, activeCampaigns).forEach(i -> campaignRepository.save(campaignOf("model-a")));
         em.flush();
         em.clear();
-        // 생산 공장만 달라 활성 캠페인마다 HW 버전·지역·생산 공장을 모두 비교하고도 중복이 아니다
+        // 생산 공장만 달라 활성 캠페인마다 대상 컬렉션을 모두 비교하고도 중복이 아니다
         Campaign candidate = campaignOf("model-a", Set.of("factory-2"));
 
         long queries = new QueryCounter(entityManagerFactory)

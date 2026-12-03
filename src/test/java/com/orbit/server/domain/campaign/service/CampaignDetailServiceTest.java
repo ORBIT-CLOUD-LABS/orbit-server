@@ -81,7 +81,7 @@ class CampaignDetailServiceTest {
     }
 
     @Test
-    @DisplayName("캠페인 상세: HW 버전·지역·생산 공장은 이름 순서로 담는다")
+    @DisplayName("캠페인 상세: 대상 컬렉션은 이름 순서로 담는다")
     void sortsTargets() {
         Long campaignId = saveAndClear(
                 saveArtifact("1.1.0"),
@@ -97,7 +97,7 @@ class CampaignDetailServiceTest {
     }
 
     @Test
-    @DisplayName("캠페인 상세: HW 버전·지역·생산 공장이 전체 대상이면 빈 목록, 버전 범위 제한이 없으면 양 끝을 null 로 조회한다")
+    @DisplayName("캠페인 상세: 대상 컬렉션이 전체 대상이면 빈 목록, 버전 범위 제한이 없으면 양 끝을 null 로 조회한다")
     void emptyTargetsAndUnboundedRange() {
         Long campaignId = saveAndClear(
                 saveArtifact("1.1.0"),

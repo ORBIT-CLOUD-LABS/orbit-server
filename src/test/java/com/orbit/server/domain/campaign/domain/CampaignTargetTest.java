@@ -15,7 +15,7 @@ class CampaignTargetTest {
 
     @Test
     @DisplayName("CAMPAIGN-REQ-001: HW 버전·지역·생산 공장을 생략하면 전체 대상으로 생성한다")
-    void createsWithoutHwVersionsAndRegions() {
+    void createsWithoutOptionalTargets() {
         assertThatCode(() -> new CampaignTarget("model-a", null, null, null)).doesNotThrowAnyException();
     }
 
@@ -69,7 +69,7 @@ class CampaignTargetTest {
 
     @Test
     @DisplayName("VEHICLE-POL-001: HW 버전·지역·생산 공장을 생략한 캠페인은 차종만 같으면 대상이다")
-    void includesAnyHwVersionAndRegionWhenOmitted() {
+    void includesAnyWhenTargetsOmitted() {
         CampaignTarget target = new CampaignTarget("model-a", null, null, null);
 
         assertThat(target.includes(vehicle("model-a", "hw-9", "US", "factory-9")))
