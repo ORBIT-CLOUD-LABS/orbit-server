@@ -106,6 +106,17 @@ public class Campaign {
     }
 
     /**
+     * 적용 기간 안에서 잠시 멈춘 캠페인인지 판정한다. 매니페스트 요청을 거부할 때 끝난 캠페인과 구분하는 데 쓴다. 적용 기간 밖(시작 전·종료
+     * 후)이면 일시 중지하지 않은 캠페인과 같게 기간 밖으로 응답하도록 일시 중지로 보지 않는다.
+     *
+     * @param now 판정 시각
+     * @return 일시 중지 상태이고 적용 기간 안이면 true
+     */
+    public boolean isPausedAt(Instant now) {
+        return status == CampaignStatus.PAUSED && condition.isInPeriod(now);
+    }
+
+    /**
      * 이 캠페인의 상태를 대상 상태로 바꿀 수 있는지 판정한다. 전이 규칙은 {@link CampaignStatus#canChangeTo} 를 따른다.
      *
      * @param target 바꿀 상태

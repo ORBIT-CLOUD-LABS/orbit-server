@@ -19,6 +19,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -173,11 +174,22 @@ class ManifestControllerTest {
     @DisplayName("MANIFEST-POL-001: 비활성 캠페인이면 410 CAMPAIGN_INACTIVE 로 응답한다")
     void rejectsInactiveCampaign() throws Exception {
         Long campaignId = registerCampaign("1.0.1", "hw-1", periodAroundNow());
-        deactivate(campaignId);
+        updateStatus(campaignId, CampaignStatus.INACTIVE);
 
         requestManifest(VEHICLE_ID, campaignId, token)
                 .andExpect(status().isGone())
                 .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_INACTIVE.getCode()));
+    }
+
+    @Test
+    @DisplayName("MANIFEST-POL-001: 일시 중지한 캠페인이면 409 CAMPAIGN_PAUSED 로 응답한다")
+    void rejectsPausedCampaign() throws Exception {
+        Long campaignId = registerCampaign("1.0.1", "hw-1", periodAroundNow());
+        updateStatus(campaignId, CampaignStatus.PAUSED);
+
+        requestManifest(VEHICLE_ID, campaignId, token)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_PAUSED.getCode()));
     }
 
     @Test
@@ -287,11 +299,9 @@ class ManifestControllerTest {
         return campaignId;
     }
 
-    // 비활성화 기능은 아직 없으므로 DB 상태만 바꾼다
-    private void deactivate(Long campaignId) {
-        em.createNativeQuery("UPDATE campaign SET status = 'INACTIVE' WHERE id = :id")
-                .setParameter("id", campaignId)
-                .executeUpdate();
+    private void updateStatus(Long campaignId, CampaignStatus status) {
+        em.find(Campaign.class, campaignId).changeStatus(status);
+        em.flush();
     }
 
     // 실제 시계로 판정하므로 지금을 포함하는 기간으로 등록한다

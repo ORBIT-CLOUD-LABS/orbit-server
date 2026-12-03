@@ -155,6 +155,31 @@ class CampaignTest {
         assertThat(campaign.isActiveAt(START)).isFalse();
     }
 
+    @Test
+    @DisplayName("MANIFEST-POL-001: 일시 중지했고 적용 기간 안이면 일시 중지 중이다")
+    void pausedWhenPausedStatusAndInPeriod() {
+        campaign.changeStatus(CampaignStatus.PAUSED);
+
+        assertThat(campaign.isPausedAt(START)).isTrue();
+    }
+
+    @Test
+    @DisplayName("MANIFEST-POL-001: 일시 중지했어도 적용 기간이 끝났으면 일시 중지 중이 아니다")
+    void notPausedAfterEnd() {
+        campaign.changeStatus(CampaignStatus.PAUSED);
+
+        assertThat(campaign.isPausedAt(PERIOD.endAt())).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "PAUSED", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("MANIFEST-POL-001: 활성·비활성이면 일시 중지 중이 아니다")
+    void notPausedWhenNotPausedStatus(CampaignStatus status) {
+        campaign.changeStatus(status);
+
+        assertThat(campaign.isPausedAt(START)).isFalse();
+    }
+
     @ParameterizedTest
     @CsvSource({
         "ACTIVE, ACTIVE",

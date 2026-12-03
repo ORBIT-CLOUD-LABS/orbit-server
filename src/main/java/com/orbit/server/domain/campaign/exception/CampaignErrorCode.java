@@ -19,6 +19,8 @@ public enum CampaignErrorCode implements ErrorCode {
     CAMPAIGN_STATUS_NOT_CHANGEABLE(HttpStatus.CONFLICT, "비활성 캠페인은 다시 활성·일시 중지로 바꿀 수 없습니다."),
     // 캠페인은 있지만 지금은 배포하지 않는 상태라 없는 캠페인(404)과 구분한다
     CAMPAIGN_INACTIVE(HttpStatus.GONE, "비활성이거나 적용 기간이 아닌 캠페인입니다."),
+    // 끝난 것이 아니라 잠시 멈춘 것이라 410 CAMPAIGN_INACTIVE 와 구분한다. 차량은 체크인으로 돌아가 재개를 기다린다
+    CAMPAIGN_PAUSED(HttpStatus.CONFLICT, "일시 중지한 캠페인입니다."),
     NOT_UPDATE_TARGET(HttpStatus.CONFLICT, "이 차량은 캠페인의 업데이트 대상이 아닙니다.");
 
     private final HttpStatus status;
