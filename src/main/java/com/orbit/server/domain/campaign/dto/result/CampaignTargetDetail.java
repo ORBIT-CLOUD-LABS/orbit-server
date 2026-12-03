@@ -31,10 +31,10 @@ public record CampaignTargetDetail(
     }
 
     /**
-     * HW 버전·지역·생산 공장을 지연 로딩하므로 트랜잭션 안에서 부른다.
+     * 대상 컬렉션을 지연 로딩하므로 트랜잭션 안에서 부른다.
      *
      * @param condition 캠페인 대상 조건
-     * @return 대상 조건. HW 버전·지역·생산 공장은 응답 순서가 요청마다 바뀌지 않도록 이름 순서로 담는다
+     * @return 대상 조건. 대상 컬렉션은 응답 순서가 요청마다 바뀌지 않도록 이름 순서로 담는다
      */
     static CampaignTargetDetail of(CampaignCondition condition) {
         CampaignTarget target = condition.getTarget();

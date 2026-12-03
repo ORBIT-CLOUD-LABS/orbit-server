@@ -76,7 +76,7 @@ public class Campaign {
      *
      * @param vehicle 판정할 차량
      * @param now 판정 시각
-     * @return 차종·HW·지역·공장·현재 버전 범위·적용 기간을 모두 만족하면 true
+     * @return 대상 조건과 적용 기간을 모두 만족하면 true
      */
     public boolean targets(TargetVehicle vehicle, Instant now) {
         return condition.matches(vehicle, now);
@@ -88,7 +88,7 @@ public class Campaign {
      * <p>진행 현황은 배포를 중지했거나 기간이 끝난 캠페인에서도 아직 끝내지 못한 차량을 보여 줘야 하므로 기간을 보지 않는다.
      *
      * @param vehicle 판정할 차량
-     * @return 차종·HW·지역·공장·현재 버전 범위를 모두 만족하면 true
+     * @return 대상 조건을 만족하면 true
      */
     public boolean includes(TargetVehicle vehicle) {
         return condition.includes(vehicle);
