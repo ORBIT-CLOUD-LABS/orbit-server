@@ -7,6 +7,9 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.TargetRelease;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.global.error.InvalidValueException;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
 
@@ -21,6 +24,7 @@ import java.util.Set;
  * @param factories 대상 생산 공장. null 이거나 비어 있으면 전체
  * @param currentVersionRange 대상 차량의 현재 버전 범위
  * @param period 적용 기간
+ * @param rollout 카나리 정책. null 이면 대상 전체에 한 번에 배포한다
  */
 public record RegisterCampaignCommand(
         CampaignName name,
@@ -30,7 +34,8 @@ public record RegisterCampaignCommand(
         Set<String> regions,
         Set<String> factories,
         VersionRange currentVersionRange,
-        CampaignPeriod period) {
+        CampaignPeriod period,
+        RolloutPolicy rollout) {
 
     public RegisterCampaignCommand {
         Objects.requireNonNull(name, "name");
@@ -39,10 +44,16 @@ public record RegisterCampaignCommand(
     }
 
     /**
+     * @param registeredAt 등록 시각. 카나리 첫 단계의 시작 시각을 정하는 데 쓴다
      * @return 등록 즉시 활성 상태인 캠페인. 목표 버전은 파일 버전을 따르므로 담지 않는다
+     * @throws InvalidValueException 카나리 우선 지역·공장이 대상 밖에 있는 경우
      */
-    public Campaign toCampaign() {
+    public Campaign toCampaign(Instant registeredAt) {
         CampaignTarget target = new CampaignTarget(release.model(), hwVersions, regions, factories);
-        return new Campaign(name, artifactId, new CampaignCondition(target, currentVersionRange, period));
+        CampaignCondition condition = new CampaignCondition(target, currentVersionRange, period);
+        if (rollout == null) {
+            return new Campaign(name, artifactId, condition);
+        }
+        return new Campaign(name, artifactId, condition, rollout, registeredAt);
     }
 }

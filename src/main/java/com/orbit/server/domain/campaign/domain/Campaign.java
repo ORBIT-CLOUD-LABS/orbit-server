@@ -1,5 +1,8 @@
 package com.orbit.server.domain.campaign.domain;
 
+import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -11,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -50,12 +54,17 @@ public class Campaign {
     @Column(name = "status")
     private CampaignStatus status;
 
+    // 카나리 정책이 없는 캠페인이면 null 이거나 Hibernate 가 채운 빈 객체다(CampaignRollout.isEmpty).
+    // 둘을 같게 다루도록 Lombok 대신 직접 만든 getRollout() 으로 읽는다
+    @Embedded
+    private CampaignRollout rollout;
+
     @Generated
     @Column(name = "created_at")
     private Instant createdAt;
 
     /**
-     * 캠페인을 등록한다. 등록 즉시 활성 상태가 되어 체크인 대상 판정에 반영된다.
+     * 카나리 정책 없이 대상 차량 전체에 한 번에 배포하는 캠페인을 등록한다. 등록 즉시 활성 상태가 되어 체크인 대상 판정에 반영된다.
      *
      * @param name 캠페인 이름. null 불가
      * @param artifactId 배포할 Artifact ID. null 불가
@@ -66,6 +75,35 @@ public class Campaign {
         this.artifactId = Objects.requireNonNull(artifactId, "artifactId");
         this.condition = Objects.requireNonNull(condition, "condition");
         this.status = CampaignStatus.ACTIVE;
+    }
+
+    /**
+     * 카나리 정책을 따라 단계적으로 배포하는 캠페인을 등록한다. 첫 단계에서 시작한다.
+     *
+     * <p>적용 기간 시작 전에 등록하면 첫 단계는 기간 시작 시각에 시작한 것으로 본다. 등록 시각부터 재면 기간이 시작되자마자 자동 승격의
+     * 최소 대기 시간이 이미 지난 것이 되기 때문이다.
+     *
+     * @param name 캠페인 이름. null 불가
+     * @param artifactId 배포할 Artifact ID. null 불가
+     * @param condition 대상 차량 조건과 적용 기간. null 불가
+     * @param policy 카나리 정책. null 불가
+     * @param registeredAt 등록 시각. null 불가
+     * @throws InvalidValueException 우선할 지역·공장이 대상 밖에 있는 경우
+     */
+    public Campaign(
+            CampaignName name,
+            Long artifactId,
+            CampaignCondition condition,
+            RolloutPolicy policy,
+            Instant registeredAt) {
+        this(name, artifactId, condition);
+        Objects.requireNonNull(policy, "policy");
+        Objects.requireNonNull(registeredAt, "registeredAt");
+        CampaignTarget target = condition.getTarget();
+        policy.requirePrioritiesWithin(target.getRegions(), target.getFactories());
+        Instant startAt = condition.getPeriod().startAt();
+        Instant firstStageStartedAt = registeredAt.isAfter(startAt) ? registeredAt : startAt;
+        this.rollout = new CampaignRollout(policy, firstStageStartedAt);
     }
 
     /**
@@ -148,7 +186,15 @@ public class Campaign {
      * @param other 비교할 캠페인. 상태는 호출하는 쪽이 진행 중(활성·일시 중지) 캠페인만 골라 넘긴다
      * @return 파일과 대상 조건이 모두 같으면 true
      */
+    // 카나리 정책은 비교하지 않는다. 같은 차량들에 같은 파일을 내보내는 캠페인이 둘 활성이면 단계 진행과 집계가 섞이기 때문이다 (#189)
     public boolean duplicates(Campaign other) {
         return artifactId.equals(other.artifactId) && condition.hasSameTargetAs(other.condition);
+    }
+
+    /**
+     * @return 카나리 정책과 진행 상태. 정책 없이 전체에 배포하는 캠페인이면 빈 값
+     */
+    public Optional<CampaignRollout> getRollout() {
+        return Optional.ofNullable(rollout).filter(found -> !found.isEmpty());
     }
 }

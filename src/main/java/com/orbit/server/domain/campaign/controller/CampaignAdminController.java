@@ -8,6 +8,7 @@ import com.orbit.server.domain.campaign.dto.request.RegisterCampaignRequest;
 import com.orbit.server.domain.campaign.dto.response.CampaignDetailResponse;
 import com.orbit.server.domain.campaign.dto.response.CampaignListResponse;
 import com.orbit.server.domain.campaign.dto.response.CampaignRegistrationResponse;
+import com.orbit.server.domain.campaign.dto.response.RolloutOptionsResponse;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
@@ -79,6 +80,17 @@ public class CampaignAdminController {
             @RequestParam(required = false) CampaignStatus status, @RequestParam(required = false) String model) {
         return ApiResponse.success(
                 CampaignListResponse.from(campaignListService.findAll(new CampaignFilter(status, model))));
+    }
+
+    /**
+     * 캠페인 등록 화면이 고를 수 있는 카나리 정책 선택지와 값 범위·기본값을 조회한다. (#161)
+     *
+     * @return 200 과 카나리 정책 선택지
+     */
+    // DB 를 읽지 않고 도메인 규칙을 그대로 내려주므로 서비스를 거치지 않는다
+    @GetMapping("/rollout-options")
+    public ApiResponse<RolloutOptionsResponse> findRolloutOptions() {
+        return ApiResponse.success(RolloutOptionsResponse.current());
     }
 
     /**
