@@ -68,7 +68,7 @@ class CampaignTargetingQueryCountTest {
     }
 
     @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 조건을 통과할 때의 쿼리 수")
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 조건을 통과해도 캠페인 수와 상관없이 두 번 조회한다")
     void countsQueriesWhenAllCampaignsMatch() {
         List<Long> campaignIds = registerActiveCampaigns();
         AtomicReference<Long> target = new AtomicReference<>();
@@ -77,8 +77,8 @@ class CampaignTargetingQueryCountTest {
                 () -> target.set(service.findTargetCampaignId(VEHICLE, NOW).orElseThrow()));
 
         assertThat(target.get()).isEqualTo(campaignIds.getLast());
-        // 캠페인 조회 1 + 조건을 통과한 캠페인마다 Artifact 조회 1
-        assertThat(queries).isEqualTo(1 + ACTIVE_CAMPAIGNS);
+        // 캠페인 조회 1 + 조건을 통과한 캠페인의 Artifact 일괄 조회 1
+        assertThat(queries).isEqualTo(2);
     }
 
     @Test

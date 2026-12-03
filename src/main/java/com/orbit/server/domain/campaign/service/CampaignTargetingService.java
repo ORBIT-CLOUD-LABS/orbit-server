@@ -11,7 +11,11 @@ import com.orbit.server.domain.shared.DottedVersion;
 import com.orbit.server.global.error.BusinessException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,9 +45,12 @@ public class CampaignTargetingService {
      */
     public Optional<Long> findTargetCampaignId(TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
-        return campaignRepository.findAllActiveByModel(vehicle.model()).stream()
+        List<Campaign> matched = campaignRepository.findAllActiveByModel(vehicle.model()).stream()
                 .filter(campaign -> campaign.targets(vehicle, now))
-                .map(this::toTargetCampaign)
+                .toList();
+        Map<Long, ArtifactSummary> artifacts = artifactsOf(matched);
+        return matched.stream()
+                .map(campaign -> toTargetCampaign(campaign, artifacts.get(campaign.getArtifactId())))
                 .filter(target -> target.upgrades(vehicle.currentVersion()))
                 .max(TargetCampaign.PRIORITY)
                 .map(TargetCampaign::campaignId);
@@ -126,6 +133,17 @@ public class CampaignTargetingService {
             throw new BusinessException(CampaignErrorCode.CAMPAIGN_INACTIVE);
         }
         return campaign;
+    }
+
+    // 캠페인마다 따로 읽지 않도록 한 번에 읽는다. campaign.artifact_id 는 외래 키라 Artifact 가 빠지는 일은 없다
+    private Map<Long, ArtifactSummary> artifactsOf(List<Campaign> campaigns) {
+        // 대상 조건에 맞는 캠페인이 없는 차량은 Artifact 를 읽지 않고 끝낸다
+        if (campaigns.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> artifactIds = campaigns.stream().map(Campaign::getArtifactId).collect(Collectors.toSet());
+        return artifactQueryService.findAllByIds(artifactIds).stream()
+                .collect(Collectors.toMap(ArtifactSummary::artifactId, Function.identity()));
     }
 
     private TargetCampaign toTargetCampaign(Campaign campaign) {
