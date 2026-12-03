@@ -19,6 +19,9 @@ import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RatioSelector;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.RegisterCampaignCommand;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -56,6 +59,7 @@ class CampaignRegistrationServiceTest {
     private static final Instant REGISTERED_AT = START.plus(Duration.ofHours(1));
 
     private CampaignRepository campaignRepository;
+    private RolloutAudienceCounter rolloutAudienceCounter;
     private CampaignRegistrationService service;
 
     @BeforeEach
@@ -71,8 +75,13 @@ class CampaignRegistrationServiceTest {
             ReflectionTestUtils.setField(campaign, "id", 1L);
             return campaign;
         });
+        rolloutAudienceCounter = mock(RolloutAudienceCounter.class);
+        given(rolloutAudienceCounter.count(any(), any())).willReturn(new StageAudience(1000, 0));
         service = new CampaignRegistrationService(
-                artifactQueryService, campaignRepository, Clock.fixed(REGISTERED_AT, ZoneOffset.UTC));
+                artifactQueryService,
+                campaignRepository,
+                rolloutAudienceCounter,
+                Clock.fixed(REGISTERED_AT, ZoneOffset.UTC));
     }
 
     @Test
@@ -94,6 +103,28 @@ class CampaignRegistrationServiceTest {
     }
 
     @Test
+    @DisplayName("#190: 카나리 정책과 함께 등록하면 대상 수를 세어 첫 단계(1%)의 경계를 기록한다")
+    void recordsFirstStageCutoffsOnRegistration() {
+        RegisterCampaignCommand command = commandOf(
+                ARTIFACT_ID,
+                new TargetRelease("model-a", "1.0.1"),
+                VersionRange.unbounded(),
+                RolloutPolicyFixture.ratio());
+
+        service.register(command);
+
+        ArgumentCaptor<Campaign> captor = ArgumentCaptor.forClass(Campaign.class);
+        verify(campaignRepository).save(captor.capture());
+        verify(rolloutAudienceCounter).count(command.target(), new RatioSelector());
+        CampaignRollout rollout = captor.getValue().getRollout().orElseThrow();
+        // 1% = 버킷 10,000 개
+        assertThat(rollout.includes(new RolloutBucket(9_999), "KR", "factory-1"))
+                .isTrue();
+        assertThat(rollout.includes(new RolloutBucket(10_000), "KR", "factory-1"))
+                .isFalse();
+    }
+
+    @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 없이 등록하면 정책 없는 캠페인으로 저장한다")
     void registersCampaignWithoutRollout() {
         service.register(commandOf(ARTIFACT_ID, new TargetRelease("model-a", "1.0.1")));
@@ -101,6 +132,7 @@ class CampaignRegistrationServiceTest {
         ArgumentCaptor<Campaign> captor = ArgumentCaptor.forClass(Campaign.class);
         verify(campaignRepository).save(captor.capture());
         assertThat(captor.getValue().getRollout()).isEmpty();
+        verify(rolloutAudienceCounter, never()).count(any(), any());
     }
 
     @Test
@@ -155,8 +187,7 @@ class CampaignRegistrationServiceTest {
     void rejectsDuplicateActiveCampaign() {
         RegisterCampaignCommand command = commandOf(ARTIFACT_ID, new TargetRelease("model-a", "1.0.1"));
         // 상태·대상 차종 필터는 CampaignRepositoryTest 에서 검증하므로 같은 조건의 진행 중 캠페인이 있다고 둔다
-        given(campaignRepository.findAllInProgressByModel("model-a"))
-                .willReturn(List.of(command.toCampaign(REGISTERED_AT)));
+        given(campaignRepository.findAllInProgressByModel("model-a")).willReturn(List.of(command.toCampaign()));
 
         assertThatThrownBy(() -> service.register(command))
                 .isInstanceOf(BusinessException.class)
@@ -169,7 +200,7 @@ class CampaignRegistrationServiceTest {
     void rejectsDuplicateActiveCampaignWithEquivalentVersionRange() {
         TargetRelease release = new TargetRelease("model-a", "1.0.1");
         Campaign active =
-                commandOf(ARTIFACT_ID, release, new VersionRange("1.0", null)).toCampaign(REGISTERED_AT);
+                commandOf(ARTIFACT_ID, release, new VersionRange("1.0", null)).toCampaign();
         given(campaignRepository.findAllInProgressByModel("model-a")).willReturn(List.of(active));
         RegisterCampaignCommand command = commandOf(ARTIFACT_ID, release, new VersionRange("1.0.0", null));
 

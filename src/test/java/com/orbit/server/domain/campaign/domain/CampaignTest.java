@@ -7,6 +7,7 @@ import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,6 +26,8 @@ class CampaignTest {
     private static final CampaignTarget TARGET =
             new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"), Set.of("factory-1", "factory-2"));
     private static final VersionRange RANGE = new VersionRange("1.0.0", "1.0.9");
+    // 대상 수가 결과에 영향을 주지 않는 테스트에서 쓴다
+    private static final StageAudience NO_VEHICLES = new StageAudience(0, 0);
 
     private final Campaign campaign = campaignOf(ARTIFACT_ID, conditionOf(TARGET, RANGE));
 
@@ -108,6 +111,7 @@ class CampaignTest {
                 ARTIFACT_ID,
                 conditionOf(TARGET, RANGE),
                 RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
                 START);
 
         assertThat(campaign.duplicates(other)).isTrue();
@@ -127,6 +131,7 @@ class CampaignTest {
                 ARTIFACT_ID,
                 conditionOf(TARGET, RANGE),
                 RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
                 START.minus(Duration.ofHours(1)));
 
         CampaignRollout rollout = registered.getRollout().orElseThrow();
@@ -143,6 +148,7 @@ class CampaignTest {
                 ARTIFACT_ID,
                 conditionOf(TARGET, RANGE),
                 RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
                 registeredAt);
 
         assertThat(registered.getRollout().orElseThrow().getStageStartedAt()).isEqualTo(registeredAt);
@@ -154,7 +160,12 @@ class CampaignTest {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "US");
 
         assertThatThrownBy(() -> new Campaign(
-                        new CampaignName("campaign"), ARTIFACT_ID, conditionOf(TARGET, RANGE), policy, START))
+                        new CampaignName("campaign"),
+                        ARTIFACT_ID,
+                        conditionOf(TARGET, RANGE),
+                        policy,
+                        NO_VEHICLES,
+                        START))
                 .isInstanceOf(InvalidValueException.class);
     }
 

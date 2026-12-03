@@ -22,6 +22,7 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
@@ -102,8 +103,8 @@ class CampaignDetailServiceTest {
                 new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()),
                 VersionRange.unbounded(),
                 new CampaignPeriod(START, END));
-        Campaign campaign = campaignRepository.save(
-                new Campaign(new CampaignName("campaign"), artifactId, condition, policy, START));
+        Campaign campaign = campaignRepository.save(new Campaign(
+                new CampaignName("campaign"), artifactId, condition, policy, new StageAudience(0, 0), START));
         em.flush();
         em.clear();
 

@@ -2,6 +2,7 @@ package com.orbit.server.domain.campaign.domain;
 
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -87,6 +88,7 @@ public class Campaign {
      * @param artifactId 배포할 Artifact ID. null 불가
      * @param condition 대상 차량 조건과 적용 기간. null 불가
      * @param policy 카나리 정책. null 불가
+     * @param firstStageAudience 첫 단계의 경계를 계산할 대상 수. 등록할 때 센다. null 불가
      * @param registeredAt 등록 시각. null 불가
      * @throws InvalidValueException 우선할 지역·공장이 대상 밖에 있는 경우
      */
@@ -95,6 +97,7 @@ public class Campaign {
             Long artifactId,
             CampaignCondition condition,
             RolloutPolicy policy,
+            StageAudience firstStageAudience,
             Instant registeredAt) {
         this(name, artifactId, condition);
         Objects.requireNonNull(policy, "policy");
@@ -103,7 +106,7 @@ public class Campaign {
         policy.requirePrioritiesWithin(target.getRegions(), target.getFactories());
         Instant startAt = condition.getPeriod().startAt();
         Instant firstStageStartedAt = registeredAt.isAfter(startAt) ? registeredAt : startAt;
-        this.rollout = new CampaignRollout(policy, firstStageStartedAt);
+        this.rollout = new CampaignRollout(policy, firstStageAudience, firstStageStartedAt);
     }
 
     /**
