@@ -14,6 +14,7 @@ import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * 캠페인 대상 차량의 차종·HW 버전·지역.
@@ -26,17 +27,22 @@ import lombok.NoArgsConstructor;
 public class CampaignTarget {
 
     private static final int MAX_LENGTH = 50;
+    private static final int BATCH_SIZE = 100;
 
     @Column(name = "model")
     private String model;
 
-    // 밖에서 바꿀 수 없게 Lombok 대신 직접 만든 getHwVersions()·getRegions() 로 읽는다
+    // 밖에서 바꿀 수 없게 Lombok 대신 직접 만든 getHwVersions()·getRegions() 로 읽는다.
+    // 체크인·중복 판정이 차종의 활성 캠페인마다 HW 버전·지역을 읽으므로, 한 캠페인의 컬렉션을 읽을 때 함께 조회한 캠페인 몫을 한 번에 읽는다.
+    // 크기는 한 차종의 활성 캠페인 수보다 넉넉히 잡는다 (#155)
     @ElementCollection
+    @BatchSize(size = BATCH_SIZE)
     @CollectionTable(name = "campaign_target_hw_version", joinColumns = @JoinColumn(name = "campaign_id"))
     @Column(name = "hw_version")
     private Set<String> hwVersions = new HashSet<>();
 
     @ElementCollection
+    @BatchSize(size = BATCH_SIZE)
     @CollectionTable(name = "campaign_target_region", joinColumns = @JoinColumn(name = "campaign_id"))
     @Column(name = "region")
     private Set<String> regions = new HashSet<>();

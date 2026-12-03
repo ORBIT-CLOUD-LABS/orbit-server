@@ -11,7 +11,10 @@ import com.orbit.server.domain.shared.DottedVersion;
 import com.orbit.server.global.error.BusinessException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,9 +45,12 @@ public class CampaignTargetingService {
     // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
     public Optional<Long> findTargetCampaignId(TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
-        return campaignRepository.findAllActiveByModel(vehicle.model()).stream()
+        List<Campaign> matched = campaignRepository.findAllActiveByModel(vehicle.model()).stream()
                 .filter(campaign -> campaign.targets(vehicle, now))
-                .map(this::toTargetCampaign)
+                .toList();
+        Map<Long, String> targetVersions = targetVersionsOf(matched);
+        return matched.stream()
+                .map(campaign -> toTargetCampaign(campaign, targetVersions.get(campaign.getArtifactId())))
                 .filter(target -> target.upgrades(vehicle.currentVersion()))
                 .max(TargetCampaign.PRIORITY)
                 .map(TargetCampaign::campaignId);
@@ -75,7 +81,6 @@ public class CampaignTargetingService {
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 대상 조건이
      *     맞지 않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
      */
-    // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
     public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
@@ -84,7 +89,7 @@ public class CampaignTargetingService {
         }
         ArtifactSummary artifact = artifactQueryService.getById(campaign.getArtifactId());
         // 체크인과 같게, 현재 버전이 목표 버전 이상이면 배포하지 않는다
-        if (!toTargetCampaign(campaign, artifact).upgrades(vehicle.currentVersion())) {
+        if (!toTargetCampaign(campaign, artifact.version()).upgrades(vehicle.currentVersion())) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
         return artifact;
@@ -101,10 +106,11 @@ public class CampaignTargetingService {
      * @return 진행 중 차량 수
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
-    // HW 버전·지역을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
     public long countPendingTargets(Long campaignId, List<TargetVehicleCriteria> candidates) {
         Campaign campaign = getCampaign(campaignId);
-        return countPending(campaign, toTargetCampaign(campaign), candidates);
+        String targetVersion =
+                artifactQueryService.getById(campaign.getArtifactId()).version();
+        return countPending(campaign, toTargetCampaign(campaign, targetVersion), candidates);
     }
 
     private long countPending(Campaign campaign, TargetCampaign target, List<TargetVehicleCriteria> candidates) {
@@ -117,7 +123,7 @@ public class CampaignTargetingService {
 
     private Campaign getCampaign(Long campaignId) {
         return campaignRepository
-                .findById(campaignId)
+                .findWithTargetById(campaignId)
                 .orElseThrow(() -> new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
     }
 
@@ -129,11 +135,18 @@ public class CampaignTargetingService {
         return campaign;
     }
 
-    private TargetCampaign toTargetCampaign(Campaign campaign) {
-        return toTargetCampaign(campaign, artifactQueryService.getById(campaign.getArtifactId()));
+    // 캠페인마다 따로 읽지 않도록 한 번에 읽는다. campaign.artifact_id 는 외래 키라 Artifact 가 빠지는 일은 없다
+    private Map<Long, String> targetVersionsOf(List<Campaign> campaigns) {
+        // 대상 조건에 맞는 캠페인이 없는 차량은 Artifact 를 읽지 않고 끝낸다
+        if (campaigns.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> artifactIds = campaigns.stream().map(Campaign::getArtifactId).collect(Collectors.toSet());
+        return artifactQueryService.findAllByIds(artifactIds).stream()
+                .collect(Collectors.toMap(ArtifactSummary::artifactId, ArtifactSummary::version));
     }
 
-    private TargetCampaign toTargetCampaign(Campaign campaign, ArtifactSummary artifact) {
-        return new TargetCampaign(campaign.getId(), DottedVersion.of(artifact.version(), TARGET_VERSION_NAME));
+    private TargetCampaign toTargetCampaign(Campaign campaign, String targetVersion) {
+        return new TargetCampaign(campaign.getId(), DottedVersion.of(targetVersion, TARGET_VERSION_NAME));
     }
 }
