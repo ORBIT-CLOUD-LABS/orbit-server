@@ -2,6 +2,7 @@ package com.orbit.server.domain.campaign.repository;
 
 import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
@@ -63,8 +64,10 @@ class CampaignRepositorySummaryTest {
         inactiveA = campaignRepository.save(campaignOf("model-a"));
         activeB = campaignRepository.save(campaignOf("model-b"));
         inactiveB = campaignRepository.save(campaignOf("model-b"));
-        deactivate(inactiveA);
-        deactivate(inactiveB);
+        inactiveA.changeStatus(CampaignStatus.INACTIVE);
+        inactiveB.changeStatus(CampaignStatus.INACTIVE);
+        em.flush();
+        em.clear();
     }
 
     // 보조 API(제안)라 요구사항 ID 가 없다
@@ -87,6 +90,22 @@ class CampaignRepositorySummaryTest {
         assertThat(summaries)
                 .extracting(CampaignSummary::campaignId)
                 .containsExactly(inactiveB.getId(), inactiveA.getId());
+    }
+
+    @Test
+    @DisplayName("캠페인 목록: 일시 중지 상태로 필터링하면 일시 중지한 캠페인만 조회한다")
+    void findAllByPausedStatus() {
+        Campaign paused = campaignRepository.save(campaignOf("model-a"));
+        paused.changeStatus(CampaignStatus.PAUSED);
+        em.flush();
+        em.clear();
+
+        List<CampaignSummary> summaries =
+                campaignRepository.findAllSummaries(new CampaignFilter(CampaignStatus.PAUSED, null));
+
+        assertThat(summaries)
+                .extracting(CampaignSummary::campaignId, CampaignSummary::status)
+                .containsExactly(tuple(paused.getId(), CampaignStatus.PAUSED));
     }
 
     @Test
@@ -135,14 +154,5 @@ class CampaignRepositorySummaryTest {
         CampaignCondition condition =
                 new CampaignCondition(target, VersionRange.unbounded(), new CampaignPeriod(START, END));
         return new Campaign(new CampaignName("campaign"), artifactId, condition);
-    }
-
-    // 비활성화 기능은 아직 없으므로 DB 상태만 바꾼다
-    private void deactivate(Campaign campaign) {
-        em.flush();
-        em.createNativeQuery("UPDATE campaign SET status = 'INACTIVE' WHERE id = :id")
-                .setParameter("id", campaign.getId())
-                .executeUpdate();
-        em.clear();
     }
 }

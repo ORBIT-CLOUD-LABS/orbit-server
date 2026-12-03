@@ -111,6 +111,29 @@ class CheckInServiceTest {
     }
 
     @Test
+    @DisplayName("VEHICLE-REQ-001: 일시 중지한 캠페인은 적용 기간 안이어도 대상이 아니다")
+    void returnsNotTargetWhilePaused() {
+        Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.PAUSED);
+
+        CheckInResult result = service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
+
+        assertThat(result.updateTarget()).isFalse();
+    }
+
+    @Test
+    @DisplayName("VEHICLE-REQ-001: 일시 중지했던 캠페인을 재개하면 다시 대상이다")
+    void returnsTargetAfterResume() {
+        Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.PAUSED);
+        campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.ACTIVE);
+
+        CheckInResult result = service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
+
+        assertThat(result.targetCampaignId()).contains(campaignId);
+    }
+
+    @Test
     @DisplayName("VEHICLE-POL-001: 주입한 시계의 시각으로 적용 기간을 판정한다")
     void judgesPeriodWithInjectedClock() {
         registerCampaign("1.0.1", periodAround(NOW.plus(Duration.ofDays(7))));
