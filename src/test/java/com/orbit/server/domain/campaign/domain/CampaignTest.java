@@ -333,6 +333,75 @@ class CampaignTest {
         assertThat(campaign.isActiveAt(PERIOD.endAt())).isFalse();
     }
 
+    @Test
+    @DisplayName("#191: 수동 승격하면 다음 단계를 시작하고 마지막 변경 사유를 수동 승격으로 남긴다")
+    void promotesToNextStage() {
+        Campaign rolling = rolloutCampaign();
+        Instant promotedAt = START.plus(Duration.ofHours(1));
+
+        rolling.promote(NO_VEHICLES, promotedAt);
+
+        CampaignRollout rollout = rolling.getRollout().orElseThrow();
+        assertThat(rollout.getCurrentStage()).isEqualTo(2);
+        assertThat(rollout.getStageStartedAt()).isEqualTo(promotedAt);
+        assertThat(rolling.getLastChange()).contains(CampaignChange.manual(CampaignChangeAction.PROMOTED, promotedAt));
+    }
+
+    @Test
+    @DisplayName("#191: 카나리 정책이 없는 캠페인은 승격할 수 없다")
+    void rejectsPromotionWithoutRollout() {
+        assertThatThrownBy(() -> campaign.promote(NO_VEHICLES, START)).isInstanceOf(IllegalStateException.class);
+        assertThat(campaign.getLastChange()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "ACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("#191: 일시 중지·비활성 캠페인은 승격할 수 없다")
+    void rejectsPromotionWhenNotActive(CampaignStatus status) {
+        Campaign rolling = rolloutCampaign();
+        rolling.changeStatus(status, START);
+
+        assertThatThrownBy(() -> rolling.promote(NO_VEHICLES, START)).isInstanceOf(IllegalStateException.class);
+        assertThat(rolling.getRollout().orElseThrow().getCurrentStage()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#191: 적용 기간 밖이면 승격할 수 없다")
+    void rejectsPromotionOutOfPeriod() {
+        Campaign rolling = rolloutCampaign();
+
+        assertThatThrownBy(() -> rolling.promote(NO_VEHICLES, START.minusMillis(1)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> rolling.promote(NO_VEHICLES, PERIOD.endAt()))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(rolling.getLastChange()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("#191: 마지막 단계면 승격할 수 없고 마지막 변경 사유도 그대로다")
+    void rejectsPromotionAtLastStage() {
+        Campaign rolling = rolloutCampaign();
+        rolling.promote(NO_VEHICLES, START);
+        rolling.promote(NO_VEHICLES, START);
+        Instant lastPromotedAt = START;
+
+        assertThatThrownBy(() -> rolling.promote(NO_VEHICLES, START.plus(Duration.ofMinutes(1))))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(rolling.getLastChange())
+                .contains(CampaignChange.manual(CampaignChangeAction.PROMOTED, lastPromotedAt));
+    }
+
+    // 단계 [1, 10, 100]·수동 승격
+    private static Campaign rolloutCampaign() {
+        return new Campaign(
+                new CampaignName("campaign"),
+                ARTIFACT_ID,
+                conditionOf(TARGET, RANGE),
+                RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
+                START);
+    }
+
     private static TargetVehicle vehicleOf(String hwVersion, String currentVersion) {
         return new TargetVehicle("model-a", hwVersion, "KR", "factory-1", currentVersion);
     }

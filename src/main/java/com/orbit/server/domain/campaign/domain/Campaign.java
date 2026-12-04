@@ -214,6 +214,27 @@ public class Campaign {
     }
 
     /**
+     * 관리자가 카나리 다음 단계를 시작한다. 승격 방식이 자동이어도 수동으로 승격할 수 있다. 마지막 변경 사유를 수동 승격으로 남긴다. (#161)
+     *
+     * <p>배포 중일 때만 승격한다. 일시 중지 중이면 실패가 늘어 멈췄을 수 있고, 적용 기간 전에 단계를 시작하면 자동 승격의 대기 시간이 기간
+     * 시작 전에 흘러가 버린다.
+     *
+     * @param audience 다음 단계 시작 때 센 대상 수. null 불가
+     * @param promotedAt 승격 시각. null 불가
+     * @throws IllegalStateException 카나리 정책이 없거나, 배포 중이 아니거나, 마지막 단계인 경우. 호출하는 쪽이 먼저 확인한다
+     */
+    public void promote(StageAudience audience, Instant promotedAt) {
+        Objects.requireNonNull(promotedAt, "promotedAt");
+        CampaignRollout found =
+                getRollout().orElseThrow(() -> new IllegalStateException("카나리 정책이 없는 캠페인은 승격할 수 없습니다: " + id));
+        if (!isActiveAt(promotedAt)) {
+            throw new IllegalStateException("배포 중이 아닌 캠페인은 승격할 수 없습니다: " + id);
+        }
+        found.startNextStage(audience, promotedAt);
+        this.lastChange = CampaignChange.manual(CampaignChangeAction.PROMOTED, promotedAt);
+    }
+
+    /**
      * 같은 파일을 같은 대상 조건으로 배포하는 캠페인인지 판정한다. 적용 기간은 비교하지 않는다. (CAMPAIGN-POL-001)
      *
      * <p>조건이 일부만 겹치는 경우는 중복으로 보지 않는다. 한 차량이 여러 캠페인에 걸릴 때의 처리는 체크인 대상 판정에서 정한다.
