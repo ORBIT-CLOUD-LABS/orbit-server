@@ -2,15 +2,17 @@ package com.orbit.server.domain.campaign.service;
 
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
+import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.dto.command.ChangeRolloutPolicyCommand;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -51,22 +53,27 @@ public class RolloutPolicyChangeService {
         if (campaign.getStatus() == CampaignStatus.INACTIVE) {
             throw new BusinessException(CampaignErrorCode.ROLLOUT_POLICY_NOT_CHANGEABLE);
         }
-        // 바뀐 뒤 값으로 덮이므로 로그에 남길 이전 단계 비율을 먼저 복사해 둔다
-        List<Integer> previousStages =
-                List.copyOf(rollout.getPolicy().getStages().getCumulativePercents());
+        // 바꾸면 정책 안의 값이 새 객체로 교체되므로 로그에 남길 이전 값은 참조만 잡아 둔다
+        RolloutPolicy policy = rollout.getPolicy();
+        RolloutStages previousStages = policy.getStages();
+        RolloutPromotion previousPromotion = policy.getPromotion();
+        AutoHaltCondition previousAutoHalt = policy.getAutoHalt().orElse(null);
         campaign.changeRolloutPolicy(command.stages(), command.promotion(), command.autoHalt());
         // 이력 테이블을 두지 않으므로 정책 변경 이력은 로그로 남긴다 (#161)
-        RolloutPolicy changed = rollout.getPolicy();
         log.info(
-                "카나리 정책을 바꿨습니다: campaignId={}, currentStage={}, fromStages={}, toStages={}, promotion={}, "
-                        + "autoPromotion={}, autoHalt={}",
+                "카나리 정책을 바꿨습니다: campaignId={}, currentStage={}, fromStages={}, toStages={}, "
+                        + "fromPromotion={}, toPromotion={}, fromAutoPromotion={}, toAutoPromotion={}, "
+                        + "fromAutoHalt={}, toAutoHalt={}",
                 campaignId,
                 rollout.getCurrentStage(),
-                previousStages,
-                changed.getStages().getCumulativePercents(),
-                changed.getPromotion().getMode(),
-                changed.getPromotion().getAutoCondition().orElse(null),
-                changed.getAutoHalt().orElse(null));
+                previousStages.getCumulativePercents(),
+                policy.getStages().getCumulativePercents(),
+                previousPromotion.getMode(),
+                policy.getPromotion().getMode(),
+                previousPromotion.getAutoCondition().orElse(null),
+                policy.getPromotion().getAutoCondition().orElse(null),
+                previousAutoHalt,
+                policy.getAutoHalt().orElse(null));
         return campaignDetailService.getById(campaignId);
     }
 }
