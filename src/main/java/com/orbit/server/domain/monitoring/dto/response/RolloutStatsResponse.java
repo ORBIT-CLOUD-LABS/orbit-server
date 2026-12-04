@@ -54,7 +54,8 @@ public record RolloutStatsResponse(
     /**
      * 현재 단계에 새로 포함된 차량 기준의 자동 승격 조건 충족 정도. 세 조건을 모두 충족하면 자동 승격한다.
      *
-     * @param successRate 보고한 결과 중 성공 비율(%). 보고가 없으면 없다
+     * @param successRate 보고한 결과 중 성공 비율(%). 반올림하지 않은 표시용 값이다. 충족 여부는 경계값에서 어긋나지 않게
+     *     {@code successRateMet} 으로 판단한다. 보고가 없으면 없다
      * @param minSuccessRate 최소 성공률(%)
      * @param successRateMet 성공률이 최소 성공률 이상이면 true
      * @param reportCount 결과 보고 수

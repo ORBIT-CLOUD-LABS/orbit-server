@@ -10,9 +10,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 카나리 단계가 시작될 때 캠페인 대상 차량 수와 우선 그룹 크기를 센다. 등록(첫 단계)과 승격(#191)이 단계 경계를 계산하기 전에 쓴다. (#190)
+ * 캠페인 대상 차량 수와 우선 그룹 크기를 센다. 등록(첫 단계)과 승격(#191)이 단계 경계를 계산하기 전에 쓰고, 진행 현황이 경계를 저장하지 않은
+ * 앞 단계를 다시 계산할 때 쓴다. (#190, #192)
  *
- * <p>체크인마다 세지 않도록 단계 시작 때만 부른다. 다른 컨텍스트인 Vehicle 은 {@link VehicleQueryService} 로만 읽는다.
+ * <p>체크인 경로에서는 부르지 않는다. 체크인마다 세면 #155 에서 줄인 비용이 다시 늘어난다. 다른 컨텍스트인 Vehicle 은
+ * {@link VehicleQueryService} 로만 읽는다.
  */
 @Component
 @RequiredArgsConstructor
