@@ -7,7 +7,7 @@ import com.orbit.server.domain.campaign.domain.TargetCampaign;
 import com.orbit.server.domain.campaign.domain.TargetVehicle;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionProgress;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
-import com.orbit.server.domain.campaign.domain.rollout.StageResults;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutStageTally;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleResult;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
@@ -20,7 +20,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -116,7 +115,7 @@ public class CampaignTargetingService {
      *
      * <p>대상 조건(대상 차량·현재 버전 범위)에 맞고 현재 버전이 목표 버전보다 낮은 차량을 센다. 활성 여부·적용 기간은 보지 않아, 배포를
      * 중지했거나 기간이 끝난 캠페인에서도 끝내지 못한 차량이 드러나게 한다. 카나리 단계는 보지 않아 아직 단계에 포함되지 않은 차량도
-     * 센다. 단계별로는 {@link #getRolloutProgress} 로 나눈다.
+     * 센다. 카나리 캠페인은 {@link #getRolloutProgress} 의 단계별 진행 중 수와 대기를 더한 값이 이 값과 같다.
      *
      * @param campaignId 캠페인 ID
      * @param candidates 이 캠페인에 결과를 보고하지 않은 차량. 결과를 보고한 차량은 호출하는 쪽이 뺀다
@@ -124,10 +123,7 @@ public class CampaignTargetingService {
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
     public long countPendingTargets(Long campaignId, List<TargetVehicleCriteria> candidates) {
-        Campaign campaign = getCampaign(campaignId);
-        String targetVersion =
-                artifactQueryService.getById(campaign.getArtifactId()).version();
-        return countPending(campaign, toTargetCampaign(campaign, targetVersion), candidates);
+        return pendingTargets(getCampaign(campaignId), candidates).size();
     }
 
     /**
@@ -145,7 +141,7 @@ public class CampaignTargetingService {
      * @return 단계별 진행 현황. 카나리 정책이 없는 캠페인이면 빈 값
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
-    // 단계 소속은 지금 센 대상 수로 판정한다(Campaign.stageOf). 체크인 경로가 아니라 집계 쿼리를 더해도 된다
+    // 경계를 저장하지 않은 앞 단계는 지금 센 대상 수로 다시 계산한다(CampaignRollout.tally). 체크인 경로가 아니라 집계 쿼리를 더해도 된다
     public Optional<CampaignRolloutProgress> getRolloutProgress(
             Long campaignId,
             List<ReportedVehicleResult> reported,
@@ -163,51 +159,28 @@ public class CampaignTargetingService {
             Instant now) {
         StageAudience audience = rolloutAudienceCounter.count(
                 campaign.getCondition().getTarget(), rollout.getPolicy().selector());
-        int stageCount = rollout.getCurrentStage();
-        long[] succeeded = new long[stageCount + 1];
-        long[] failed = new long[stageCount + 1];
-        long[] inProgress = new long[stageCount + 1];
-        for (ReportedVehicleResult vehicle : reported) {
-            OptionalInt stage = campaign.stageOf(vehicle.externalId(), vehicle.region(), vehicle.factory(), audience);
-            if (stage.isEmpty()) {
-                continue;
-            }
-            if (vehicle.succeeded()) {
-                succeeded[stage.getAsInt()]++;
-            } else {
-                failed[stage.getAsInt()]++;
-            }
-        }
-        long waiting = 0;
-        for (TargetVehicleCriteria vehicle : pendingTargets(campaign, unreported)) {
-            OptionalInt stage = campaign.stageOf(vehicle.externalId(), vehicle.region(), vehicle.factory(), audience);
-            if (stage.isPresent()) {
-                inProgress[stage.getAsInt()]++;
-            } else {
-                waiting++;
-            }
-        }
-        List<StageProgress> stages = IntStream.rangeClosed(1, stageCount)
-                .mapToObj(stage -> new StageProgress(
+        RolloutStageTally tally = rollout.tally(audience);
+        reported.forEach(vehicle -> tally.addResult(
+                campaign.rolloutBucketOf(vehicle.externalId()),
+                vehicle.region(),
+                vehicle.factory(),
+                vehicle.succeeded()));
+        pendingTargets(campaign, unreported)
+                .forEach(vehicle -> tally.addPending(
+                        campaign.rolloutBucketOf(vehicle.externalId()), vehicle.region(), vehicle.factory()));
+        List<StageProgress> stages = IntStream.rangeClosed(1, tally.stageCount())
+                .mapToObj(stage -> StageProgress.of(
                         stage,
                         rollout.getPolicy().cumulativePercentAt(stage),
-                        succeeded[stage],
-                        failed[stage],
-                        inProgress[stage]))
+                        tally.resultsAt(stage),
+                        tally.inProgressAt(stage)))
                 .toList();
-        StageResults currentStageResults = new StageResults(succeeded[stageCount], failed[stageCount]);
-        AutoPromotionProgress autoPromotion =
-                rollout.autoPromotionProgress(currentStageResults, now).orElse(null);
-        return CampaignRolloutProgress.of(campaign, rollout, stages, waiting, autoPromotion);
+        AutoPromotionProgress autoPromotion = rollout.autoPromotionProgress(tally.resultsAt(tally.stageCount()), now)
+                .orElse(null);
+        return CampaignRolloutProgress.of(campaign, rollout, stages, tally.waiting(), autoPromotion);
     }
 
-    private long countPending(Campaign campaign, TargetCampaign target, List<TargetVehicleCriteria> candidates) {
-        return candidates.stream()
-                .map(TargetVehicleCriteria::toTargetVehicle)
-                .filter(vehicle -> awaitsUpdate(campaign, target, vehicle))
-                .count();
-    }
-
+    // 진행 중 기준은 전체 진행 중 수와 단계별 진행 중 수가 이 한 곳을 같이 쓴다
     private List<TargetVehicleCriteria> pendingTargets(Campaign campaign, List<TargetVehicleCriteria> candidates) {
         TargetCampaign target = toTargetCampaign(
                 campaign, artifactQueryService.getById(campaign.getArtifactId()).version());
@@ -216,7 +189,7 @@ public class CampaignTargetingService {
                 .toList();
     }
 
-    // 진행 중 = 대상 조건에 맞고 아직 목표 버전보다 낮은 차량. 전체 진행 중 수와 단계별 진행 중 수가 같은 기준을 쓴다
+    // 진행 중 = 대상 조건에 맞고 아직 목표 버전보다 낮은 차량
     private static boolean awaitsUpdate(Campaign campaign, TargetCampaign target, TargetVehicle vehicle) {
         return campaign.includes(vehicle) && target.upgrades(vehicle.currentVersion());
     }

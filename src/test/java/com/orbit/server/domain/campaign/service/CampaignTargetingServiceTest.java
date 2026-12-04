@@ -20,11 +20,7 @@ import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleResult;
@@ -531,16 +527,33 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
+    @DisplayName("#192: 승격 때 남긴 직전 단계 경계를 다시 읽어 지금 대상 수와 상관없이 직전 단계 차량을 가른다")
+    void judgesPreviousStageWithStoredCutoffs() {
+        // [1, 10, 100], 1000대 중 KR 100대: 1단계 KR 경계 100,000, 나머지 0
+        Long campaignId = registerCanary(
+                RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR"),
+                new StageAudience(1000, 100));
+        em.find(Campaign.class, campaignId)
+                .getRollout()
+                .orElseThrow()
+                .startNextStage(new StageAudience(1000, 100), NOW);
+        // 저장된 차량이 없어 지금 대상 수로 다시 계산하면 1단계는 비율 1%(버킷 10,000 미만)라 이 차량을 2단계로 센다
+        String firstStage = vehicleIdInBucket(campaignId, ONE_PERCENT, TEN_PERCENT);
+
+        CampaignRolloutProgress progress = getRolloutProgress(
+                        campaignId, List.of(new ReportedVehicleResult(firstStage, "KR", "factory-1", true)), List.of())
+                .orElseThrow();
+
+        assertThat(progress.stages())
+                .containsExactly(new StageProgress(1, 1, 1, 0, 0), new StageProgress(2, 10, 0, 0, 0));
+    }
+
+    @Test
     @DisplayName("#192: 자동 승격이면 현재 단계에 새로 포함된 차량의 결과로 충족 정도를 계산한다")
     void calculatesAutoPromotionProgressOfCurrentStage() {
         // 성공률 50% 이상, 보고 2건 이상, 단계 시작 뒤 60분
-        Long campaignId = registerCanary(
-                new RolloutPolicy(
-                        new RolloutSelection(RolloutSelectionMethod.RATIO, null),
-                        new RolloutStages(List.of(1, 10, 100)),
-                        new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(50, 2, 60)),
-                        null),
-                NO_VEHICLES);
+        Long campaignId =
+                registerCanary(RolloutPolicyFixture.autoPromoting(new AutoPromotionCondition(50, 2, 60)), NO_VEHICLES);
         String firstStage = vehicleIdInBucket(campaignId, 0, ONE_PERCENT);
 
         CampaignRolloutProgress progress = getRolloutProgress(

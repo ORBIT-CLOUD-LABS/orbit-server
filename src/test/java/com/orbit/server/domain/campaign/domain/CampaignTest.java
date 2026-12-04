@@ -136,13 +136,6 @@ class CampaignTest {
     }
 
     @Test
-    @DisplayName("#192: 카나리 정책 없는 캠페인은 단계가 없다")
-    void hasNoStageWithoutRollout() {
-        assertThat(campaign.stageOf("vehicle-001", "KR", "factory-1", NO_VEHICLES))
-                .isEmpty();
-    }
-
-    @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 없이 등록한 캠페인은 정책이 없다")
     void hasNoRolloutWithoutPolicy() {
         assertThat(campaign.getRollout()).isEmpty();
