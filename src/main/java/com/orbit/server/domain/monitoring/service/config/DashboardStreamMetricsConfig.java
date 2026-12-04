@@ -7,10 +7,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * 대시보드 SSE 요청을 HTTP 지연 히스토그램에서 뺀다.
+ * 대시보드 SSE 요청의 HTTP 지연 히스토그램을 가장 큰 버킷 하나로 줄인다.
  *
- * <p>SSE 요청은 연결이 끊길 때 한 건으로 기록되어 기록된 시간이 지연이 아니라 연결 유지 시간이다. 버킷에 넣으면 거의 모두 {@code +Inf} 로
- * 들어가 시계열만 늘고, uri 를 거르지 않은 백분위를 끌어올린다. 요청 수·합계·최댓값은 그대로 남긴다.
+ * <p>SSE 요청은 연결이 끊길 때 한 건으로 기록되어 기록된 시간이 지연이 아니라 연결 유지 시간이다. 버킷을 그대로 두면 거의 모두 {@code +Inf}
+ * 로 들어가 시계열만 늘어난다. 요청 수·합계·최댓값은 그대로 남긴다.
+ *
+ * <p>히스토그램을 아예 끄지는 않는다. Prometheus 는 이름이 같은 지표가 모두 같은 형식이어야 해서, 이 uri 만 Summary 가 되면
+ * {@code /actuator/prometheus} 출력 전체가 실패한다. 그래서 SSE 요청도 {@code +Inf} 버킷에는 남으므로, 백분위를 구하는 쿼리는 이
+ * uri 를 걸러야 한다.
  */
 @Configuration(proxyBeanMethods = false)
 class DashboardStreamMetricsConfig {
@@ -27,11 +31,13 @@ class DashboardStreamMetricsConfig {
         return new MeterFilter() {
             @Override
             public DistributionStatisticConfig configure(Meter.Id id, DistributionStatisticConfig config) {
-                if (!isDashboardStream(id)) {
+                Double maximumExpectedValue = config.getMaximumExpectedValueAsDouble();
+                if (!isDashboardStream(id) || maximumExpectedValue == null) {
                     return config;
                 }
+                // 최소·최대 기대값이 같으면 그 값 하나만 버킷 경계로 남는다. 다른 uri 의 가장 큰 버킷과 경계가 같아 함께 집계해도 어긋나지 않는다
                 return DistributionStatisticConfig.builder()
-                        .percentilesHistogram(false)
+                        .minimumExpectedValue(maximumExpectedValue)
                         .build()
                         .merge(config);
             }

@@ -10,15 +10,22 @@ import com.orbit.server.domain.monitoring.controller.DashboardVehicleController;
 import com.orbit.server.domain.monitoring.service.VehicleStatusQueryService;
 import com.orbit.server.domain.monitoring.service.VehicleStatusStreamService;
 import com.orbit.server.domain.monitoring.service.VehicleUpdateHistoryService;
-import io.micrometer.core.instrument.Meter;
-import io.micrometer.core.instrument.Tags;
-import io.micrometer.core.instrument.config.MeterFilter;
-import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.actuate.endpoint.web.WebEndpointResponse;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration;
+import org.springframework.boot.micrometer.metrics.autoconfigure.export.prometheus.PrometheusMetricsExportAutoConfiguration;
+import org.springframework.boot.micrometer.metrics.autoconfigure.export.prometheus.PrometheusOutputFormat;
+import org.springframework.boot.micrometer.metrics.autoconfigure.export.prometheus.PrometheusScrapeEndpoint;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
@@ -31,20 +38,42 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 class DashboardStreamMetricsConfigTest {
 
     private static final String OTHER_URI = "/api/v1/dashboard/vehicles/{vehicleId}";
+    private static final Duration REQUEST_DURATION = Duration.ofMillis(50);
+    private static final String BUCKET_METRIC = "http_server_requests_seconds_bucket";
+    private static final Pattern BUCKET_BOUND = Pattern.compile("le=\"([^\"]+)\"");
 
-    // 설정 파일(application.yml)의 히스토그램 설정을 읽는 Boot 필터와 함께 띄운다
+    // 설정 파일(application.yml)의 히스토그램 설정을 읽는 Boot 필터, 운영과 같은 Prometheus 레지스트리와 함께 띄운다
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
-            .withConfiguration(AutoConfigurations.of(MetricsAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(
+                    MetricsAutoConfiguration.class, PrometheusMetricsExportAutoConfiguration.class))
             .withUserConfiguration(DashboardStreamMetricsConfig.class);
 
     @Test
-    @DisplayName("대시보드 SSE 요청은 HTTP 지연 히스토그램을 내보내지 않고, 다른 요청은 내보낸다")
-    void excludesStreamFromHistogram() {
+    @DisplayName("대시보드 SSE 요청이 기록된 뒤에도 Prometheus 수집이 성공한다")
+    void scrapesAfterStreamRequest() {
         contextRunner.run(context -> {
-            assertThat(publishesHistogram(context, DashboardStreamMetricsConfig.STREAM_URI))
-                    .isFalse();
-            assertThat(publishesHistogram(context, OTHER_URI)).isTrue();
+            recordRequest(context, OTHER_URI);
+            recordRequest(context, DashboardStreamMetricsConfig.STREAM_URI);
+
+            WebEndpointResponse<byte[]> response = scrape(context);
+
+            assertThat(response.getStatus()).isEqualTo(WebEndpointResponse.STATUS_OK);
+        });
+    }
+
+    @Test
+    @DisplayName("대시보드 SSE 요청은 가장 큰 버킷 하나만 내보내고, 다른 요청은 여러 버킷을 내보낸다")
+    void collapsesStreamHistogramToSingleBucket() {
+        contextRunner.run(context -> {
+            recordRequest(context, OTHER_URI);
+            recordRequest(context, DashboardStreamMetricsConfig.STREAM_URI);
+
+            String body = new String(scrape(context).getBody(), StandardCharsets.UTF_8);
+
+            assertThat(bucketBounds(body, DashboardStreamMetricsConfig.STREAM_URI))
+                    .containsExactly("10.0", "+Inf");
+            assertThat(bucketBounds(body, OTHER_URI)).hasSizeGreaterThan(2).endsWith("10.0", "+Inf");
         });
     }
 
@@ -65,23 +94,26 @@ class DashboardStreamMetricsConfigTest {
                                 DashboardStreamMetricsConfig.STREAM_URI));
     }
 
-    // SimpleMeterRegistry 는 집계용 버킷을 만들지 않고 Prometheus 레지스트리는 런타임 의존성이라, 레지스트리 대신 Boot 가 필터를
-    // 등록하는 순서(orderedStream)대로 필터를 적용해 최종 분포 설정을 본다
-    private boolean publishesHistogram(ApplicationContext context, String uri) {
-        Meter.Id id = new Meter.Id(
-                DashboardStreamMetricsConfig.HTTP_SERVER_REQUESTS,
-                Tags.of(DashboardStreamMetricsConfig.URI_TAG, uri),
-                null,
-                null,
-                Meter.Type.TIMER);
-        DistributionStatisticConfig config = DistributionStatisticConfig.NONE;
-        for (MeterFilter filter :
-                context.getBeanProvider(MeterFilter.class).orderedStream().toList()) {
-            DistributionStatisticConfig filtered = filter.configure(id, config);
-            if (filtered != null) {
-                config = filtered;
-            }
-        }
-        return Boolean.TRUE.equals(config.isPercentileHistogram());
+    private static void recordRequest(ApplicationContext context, String uri) {
+        Timer.builder(DashboardStreamMetricsConfig.HTTP_SERVER_REQUESTS)
+                .tag(DashboardStreamMetricsConfig.URI_TAG, uri)
+                .register(context.getBean(MeterRegistry.class))
+                .record(REQUEST_DURATION);
+    }
+
+    // Prometheus 레지스트리는 런타임 의존성이라 직접 부르지 못하므로, 수집기가 실제로 호출하는 actuator 엔드포인트로 출력한다
+    private static WebEndpointResponse<byte[]> scrape(ApplicationContext context) {
+        return context.getBean(PrometheusScrapeEndpoint.class).scrape(PrometheusOutputFormat.CONTENT_TYPE_004, null);
+    }
+
+    private static List<String> bucketBounds(String body, String uri) {
+        return body.lines()
+                .filter(line -> line.startsWith(BUCKET_METRIC) && line.contains("uri=\"" + uri + "\""))
+                .map(line -> {
+                    Matcher matcher = BUCKET_BOUND.matcher(line);
+                    assertThat(matcher.find()).isTrue();
+                    return matcher.group(1);
+                })
+                .toList();
     }
 }
