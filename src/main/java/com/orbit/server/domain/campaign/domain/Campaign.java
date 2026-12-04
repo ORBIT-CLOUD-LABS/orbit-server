@@ -1,5 +1,6 @@
 package com.orbit.server.domain.campaign.domain;
 
+import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
@@ -60,6 +61,11 @@ public class Campaign {
     // 둘을 같게 다루도록 Lombok 대신 직접 만든 getRollout() 으로 읽는다
     @Embedded
     private CampaignRollout rollout;
+
+    // 아직 상태를 바꾼 적 없으면 null. Lombok 대신 직접 만든 getLastChange() 로 읽는다
+    @Getter(AccessLevel.NONE)
+    @Embedded
+    private CampaignChange lastChange;
 
     @Generated
     @Column(name = "created_at")
@@ -217,5 +223,12 @@ public class Campaign {
      */
     public Optional<CampaignRollout> getRollout() {
         return Optional.ofNullable(rollout).filter(found -> !found.isEmpty());
+    }
+
+    /**
+     * @return 마지막 상태 변경 사유. 등록한 뒤 상태를 바꾼 적 없으면 빈 값
+     */
+    public Optional<CampaignChange> getLastChange() {
+        return Optional.ofNullable(lastChange);
     }
 }
