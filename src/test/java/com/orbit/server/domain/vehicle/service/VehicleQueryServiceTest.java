@@ -36,7 +36,16 @@ class VehicleQueryServiceTest {
                 new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1")));
 
         assertThat(service.getProfile("vehicle-001"))
-                .isEqualTo(new VehicleProfile(vehicle.getId(), "model-a", "hw-1", "KR", "factory-1"));
+                .isEqualTo(new VehicleProfile(vehicle.getId(), "vehicle-001", "model-a", "hw-1", "KR", "factory-1"));
+    }
+
+    @Test
+    @DisplayName("#190: 요청 식별자의 대소문자가 달라도 등록 때 저장한 식별자를 돌려준다")
+    void returnsStoredExternalIdForCaseDifferentRequest() {
+        vehicleRepository.save(
+                new Vehicle(new VehicleExternalId("VIN-ABC"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1")));
+
+        assertThat(service.getProfile("vin-abc").externalId()).isEqualTo("VIN-ABC");
     }
 
     @Test

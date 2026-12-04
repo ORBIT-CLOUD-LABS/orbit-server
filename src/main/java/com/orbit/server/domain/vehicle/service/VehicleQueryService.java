@@ -2,8 +2,10 @@ package com.orbit.server.domain.vehicle.service;
 
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.dto.projection.VehicleProfile;
+import com.orbit.server.domain.vehicle.dto.projection.VehicleSpecCount;
 import com.orbit.server.domain.vehicle.repository.VehicleRepository;
 import com.orbit.server.global.error.InvalidValueException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,5 +33,15 @@ public class VehicleQueryService {
         return vehicleRepository
                 .findProfileByExternalId(new VehicleExternalId(vehicleId))
                 .orElseThrow(() -> new IllegalStateException("인증한 차량이 등록돼 있지 않습니다: " + vehicleId));
+    }
+
+    /**
+     * 이 차종의 등록 차량을 스펙 조합별로 센다. 캠페인이 카나리 단계를 시작할 때 대상 수를 세는 데 쓴다.
+     *
+     * @param model 차종
+     * @return 차종·HW 버전·지역·생산 공장 조합별 차량 수. 값은 정확히 같아야 같은 조합이다. 차량이 없으면 빈 목록
+     */
+    public List<VehicleSpecCount> countBySpecOfModel(String model) {
+        return vehicleRepository.countBySpecOfModel(model);
     }
 }

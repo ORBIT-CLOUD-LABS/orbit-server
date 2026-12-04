@@ -26,10 +26,12 @@ public class CampaignRegistrationService {
 
     private final ArtifactQueryService artifactQueryService;
     private final CampaignRepository campaignRepository;
+    private final RolloutAudienceCounter rolloutAudienceCounter;
     private final Clock clock;
 
     /**
-     * 파일 잠금·확인 → 차종·목표 버전 검증 → 중복 진행 중(활성·일시 중지) 캠페인 확인 → 저장 순서로 등록한다.
+     * 파일 잠금·확인 → 차종·목표 버전 검증 → (카나리면) 첫 단계 대상 수 집계 → 중복 진행 중(활성·일시 중지) 캠페인 확인 → 저장 순서로
+     * 등록한다.
      *
      * <p>중복 확인은 대상 컬렉션이 여러 테이블에 걸쳐 DB 제약으로 막을 수 없어 앱에서 한다. 같은 요청이 동시에 이 확인을 통과하지
      * 않도록, 고른 파일 행을 커밋할 때까지 잠가 같은 파일의 등록 요청을 순서대로 처리한다.
@@ -46,7 +48,8 @@ public class CampaignRegistrationService {
         ArtifactSummary artifact = artifactQueryService.lockAndGetById(command.artifactId());
         TargetRelease release = command.release();
         release.requireSameAs(new TargetRelease(artifact.model(), artifact.version()));
-        Campaign campaign = command.toCampaign(clock.instant());
+        // 카나리 캠페인은 등록이 곧 첫 단계 시작이라, 첫 단계의 경계를 계산할 대상 수를 지금 센다 (#190)
+        Campaign campaign = command.toCampaign(rolloutAudienceCounter::count, clock.instant());
         requireNoDuplicate(campaign, release.model());
         return campaignRepository.save(campaign).getId();
     }

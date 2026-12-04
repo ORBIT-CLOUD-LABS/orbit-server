@@ -2,6 +2,8 @@ package com.orbit.server.domain.campaign.domain;
 
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -87,6 +89,7 @@ public class Campaign {
      * @param artifactId 배포할 Artifact ID. null 불가
      * @param condition 대상 차량 조건과 적용 기간. null 불가
      * @param policy 카나리 정책. null 불가
+     * @param firstStageAudience 첫 단계의 경계를 계산할 대상 수. 등록할 때 센다. null 불가
      * @param registeredAt 등록 시각. null 불가
      * @throws InvalidValueException 우선할 지역·공장이 대상 밖에 있는 경우
      */
@@ -95,6 +98,7 @@ public class Campaign {
             Long artifactId,
             CampaignCondition condition,
             RolloutPolicy policy,
+            StageAudience firstStageAudience,
             Instant registeredAt) {
         this(name, artifactId, condition);
         Objects.requireNonNull(policy, "policy");
@@ -103,7 +107,7 @@ public class Campaign {
         policy.requirePrioritiesWithin(target.getRegions(), target.getFactories());
         Instant startAt = condition.getPeriod().startAt();
         Instant firstStageStartedAt = registeredAt.isAfter(startAt) ? registeredAt : startAt;
-        this.rollout = new CampaignRollout(policy, firstStageStartedAt);
+        this.rollout = new CampaignRollout(policy, firstStageAudience, firstStageStartedAt);
     }
 
     /**
@@ -118,6 +122,23 @@ public class Campaign {
      */
     public boolean targets(TargetVehicle vehicle, Instant now) {
         return condition.matches(vehicle, now);
+    }
+
+    /**
+     * 차량이 카나리 현재 단계에 포함되는지 판정한다. 대상 조건은 {@link #targets} 로 따로 본다. (#190)
+     *
+     * <p>같은 차량은 단계가 바뀌어도 포함 여부가 흔들리지 않고, 한 번 포함되면 이후 단계에서도 포함된다. 다만 우선 선정 방식에서 재등록으로
+     * 지역·생산 공장이 바뀌어 우선 그룹을 벗어난 차량은 나머지 차량의 경계로 다시 판정한다. 체크인 경로에 차량별 포함 이력을 두지 않기
+     * 때문이다. (#161)
+     *
+     * @param externalId 차량이 보낸 식별자. 포함 순서를 정하는 해시에 쓴다
+     * @param vehicle 판정할 차량. 우선 선정 방식이면 지역·생산 공장으로 우선 그룹을 가린다
+     * @return 현재 단계에 포함되거나 카나리 정책이 없는 캠페인이면 true
+     */
+    public boolean includesAtCurrentStage(String externalId, TargetVehicle vehicle) {
+        return getRollout()
+                .map(rollout -> rollout.includes(RolloutBucket.of(id, externalId), vehicle.region(), vehicle.factory()))
+                .orElse(true);
     }
 
     /**

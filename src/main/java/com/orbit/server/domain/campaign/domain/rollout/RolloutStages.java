@@ -60,6 +60,32 @@ public class RolloutStages {
         return Collections.unmodifiableList(cumulativePercents);
     }
 
+    /**
+     * @param stage 단계. 1 부터 센다
+     * @return 그 단계의 누적 비율(%)
+     * @throws IllegalArgumentException 단계가 1 보다 작거나 단계 수보다 큰 경우
+     */
+    public int cumulativePercentAt(int stage) {
+        requireStageWithin(stage);
+        return cumulativePercents.get(stage - 1);
+    }
+
+    /**
+     * @param stage 단계. 1 부터 센다
+     * @return 마지막 단계면 true. 마지막 단계는 대상 전체에 배포하므로 다음 단계가 없다
+     * @throws IllegalArgumentException 단계가 1 보다 작거나 단계 수보다 큰 경우
+     */
+    public boolean isLast(int stage) {
+        requireStageWithin(stage);
+        return stage == cumulativePercents.size();
+    }
+
+    private void requireStageWithin(int stage) {
+        if (stage < 1 || stage > cumulativePercents.size()) {
+            throw new IllegalArgumentException("단계는 1~" + cumulativePercents.size() + " 사이여야 합니다: " + stage);
+        }
+    }
+
     private static void requireStageCount(List<Integer> percents) {
         if (percents == null || percents.size() < MIN_STAGE_COUNT || percents.size() > MAX_STAGE_COUNT) {
             throw new InvalidValueException("카나리 단계는 " + MIN_STAGE_COUNT + "~" + MAX_STAGE_COUNT + "개여야 합니다.");

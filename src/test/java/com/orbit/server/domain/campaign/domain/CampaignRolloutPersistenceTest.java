@@ -18,6 +18,8 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import java.time.Duration;
@@ -40,6 +42,8 @@ class CampaignRolloutPersistenceTest {
 
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
+    // 대상 수가 결과에 영향을 주지 않는 테스트에서 쓴다
+    private static final StageAudience NO_VEHICLES = new StageAudience(0, 0);
 
     @Autowired
     private EntityManager em;
@@ -63,8 +67,8 @@ class CampaignRolloutPersistenceTest {
                 new RolloutStages(List.of(5, 30, 100)),
                 new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
                 new AutoHaltCondition(5, 20));
-        Long campaignId =
-                persist(new Campaign(new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, START));
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
         em.clear();
 
         CampaignRollout rollout =
@@ -85,7 +89,12 @@ class CampaignRolloutPersistenceTest {
     @DisplayName("CAMPAIGN-REQ-001(#189): 수동 승격·자동 중단 없는 정책은 자동 조건 없이 복원한다")
     void restoresManualRolloutWithoutOptionalConditions() {
         Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), RolloutPolicyFixture.ratio(), START));
+                new CampaignName("campaign"),
+                persistArtifact(),
+                conditionOf(),
+                RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
+                START));
         em.clear();
 
         RolloutPolicy found =
@@ -101,8 +110,8 @@ class CampaignRolloutPersistenceTest {
     void storesCaseDistinctPriorityValues() {
         RolloutPolicy policy =
                 RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "Seoul", "seoul");
-        Long campaignId =
-                persist(new Campaign(new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, START));
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
         em.clear();
 
         RolloutPolicy found =
@@ -116,8 +125,8 @@ class CampaignRolloutPersistenceTest {
     @DisplayName("CAMPAIGN-REQ-001(#184): 끝 공백만 다른 우선 값은 서로 다른 값으로 저장한다")
     void storesTrailingSpaceDistinctPriorityValues() {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR", "KR ");
-        Long campaignId =
-                persist(new Campaign(new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, START));
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
         em.clear();
 
         RolloutPolicy found =
@@ -130,13 +139,94 @@ class CampaignRolloutPersistenceTest {
     @DisplayName("CAMPAIGN-REQ-001(#189): 필수 카나리 컬럼이 일부만 비면 DB 가 거부한다")
     void rejectsPartialRolloutColumns() {
         Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), RolloutPolicyFixture.ratio(), START));
+                new CampaignName("campaign"),
+                persistArtifact(),
+                conditionOf(),
+                RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
+                START));
 
         assertThatThrownBy(
                         () -> em.createNativeQuery("UPDATE campaign SET rollout_stage_started_at = NULL WHERE id = :id")
                                 .setParameter("id", campaignId)
                                 .executeUpdate())
                 .isInstanceOf(PersistenceException.class);
+    }
+
+    @Test
+    @DisplayName("#190: 첫 단계의 경계를 저장하고 다시 읽어 같은 판정을 한다")
+    void restoresFirstStageCutoffs() {
+        // 대상 1000대 중 KR 100대, 1단계 1% = 10대 = KR 의 10% (버킷 100,000 미만)
+        RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR");
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"),
+                persistArtifact(),
+                conditionOf(),
+                policy,
+                new StageAudience(1000, 100),
+                START));
+        em.clear();
+
+        CampaignRollout rollout =
+                em.find(Campaign.class, campaignId).getRollout().orElseThrow();
+
+        assertThat(rollout.includes(new RolloutBucket(99_999), "KR", "factory-1"))
+                .isTrue();
+        assertThat(rollout.includes(new RolloutBucket(100_000), "KR", "factory-1"))
+                .isFalse();
+        assertThat(rollout.includes(new RolloutBucket(0), "US", "factory-1")).isFalse();
+    }
+
+    @Test
+    @DisplayName("#190: 다음 단계를 시작하면 단계·시작 시각·경계를 함께 저장한다")
+    void persistsNextStage() {
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"),
+                persistArtifact(),
+                conditionOf(),
+                RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
+                START));
+        Instant promotedAt = START.plus(Duration.ofHours(1));
+
+        em.find(Campaign.class, campaignId).getRollout().orElseThrow().startNextStage(NO_VEHICLES, promotedAt);
+        em.flush();
+        em.clear();
+
+        CampaignRollout rollout =
+                em.find(Campaign.class, campaignId).getRollout().orElseThrow();
+        assertThat(rollout.getCurrentStage()).isEqualTo(2);
+        assertThat(rollout.getStageStartedAt()).isEqualTo(promotedAt);
+        // 2단계 10% = 버킷 100,000 미만
+        assertThat(rollout.includes(new RolloutBucket(99_999), "KR", "factory-1"))
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("#190: 경계 컬럼이 빈 정책 캠페인은 현재 단계 비율로 판정한다")
+    void fallsBackToStagePercentWithoutCutoffs() {
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"),
+                persistArtifact(),
+                conditionOf(),
+                RolloutPolicyFixture.ratio(),
+                NO_VEHICLES,
+                START));
+        // 경계 컬럼을 모르는 직전 버전 코드가 만든 캠페인
+        em.createNativeQuery(
+                        "UPDATE campaign SET rollout_priority_cutoff = NULL, rollout_general_cutoff = NULL WHERE id = :id")
+                .setParameter("id", campaignId)
+                .executeUpdate();
+        em.clear();
+
+        CampaignRollout rollout =
+                em.find(Campaign.class, campaignId).getRollout().orElseThrow();
+
+        // 1단계 1% = 버킷 10,000 미만
+        assertThat(rollout.includes(new RolloutBucket(9_999), "KR", "factory-1"))
+                .isTrue();
+        assertThat(rollout.includes(new RolloutBucket(10_000), "KR", "factory-1"))
+                .isFalse();
     }
 
     private Long persistArtifact() {

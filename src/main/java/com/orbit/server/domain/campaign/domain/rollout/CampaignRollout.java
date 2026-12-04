@@ -1,5 +1,8 @@
 package com.orbit.server.domain.campaign.domain.rollout;
 
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageCutoffs;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
@@ -32,16 +35,24 @@ public class CampaignRollout {
     @Column(name = "rollout_stage_started_at")
     private Instant stageStartedAt;
 
+    // 현재 단계에 포함되는 차량의 버킷 경계. 단계가 시작될 때 계산해 두고 체크인은 비교만 한다 (#190).
+    // 판정은 includes() 로만 하도록 getter 를 두지 않는다
+    @Getter(AccessLevel.NONE)
+    @Embedded
+    private StageCutoffs cutoffs;
+
     /**
      * 첫 단계부터 시작하는 카나리 진행을 만든다.
      *
      * @param policy 카나리 정책. null 불가
+     * @param firstStageAudience 첫 단계 시작 때 센 대상 수. null 불가
      * @param firstStageStartedAt 첫 단계 시작 시각. null 불가
      */
-    public CampaignRollout(RolloutPolicy policy, Instant firstStageStartedAt) {
+    public CampaignRollout(RolloutPolicy policy, StageAudience firstStageAudience, Instant firstStageStartedAt) {
         this.policy = Objects.requireNonNull(policy, "policy");
         this.stageStartedAt = Objects.requireNonNull(firstStageStartedAt, "firstStageStartedAt");
         this.currentStage = FIRST_STAGE;
+        this.cutoffs = cutoffsAt(FIRST_STAGE, Objects.requireNonNull(firstStageAudience, "firstStageAudience"));
     }
 
     /**
@@ -61,5 +72,59 @@ public class CampaignRollout {
      */
     public int getCurrentStage() {
         return currentStage;
+    }
+
+    /**
+     * @return 다음 단계가 있으면 true. 마지막 단계면 false
+     */
+    public boolean hasNextStage() {
+        return !policy.isLastStage(currentStage);
+    }
+
+    /**
+     * 다음 단계를 시작한다. 승격(#191)이 승격 조건을 확인한 뒤 부른다.
+     *
+     * <p>새 경계는 이전 단계보다 낮아지지 않는다. 단계 사이에 차량이 등록돼 대상 수가 바뀌어도 이미 포함된 차량은 그대로 포함된다.
+     *
+     * @param audience 이 단계 시작 때 센 대상 수. null 불가
+     * @param startedAt 단계 시작 시각. null 불가
+     * @throws IllegalStateException 마지막 단계인 경우. 호출하는 쪽이 {@link #hasNextStage} 로 먼저 확인한다
+     */
+    public void startNextStage(StageAudience audience, Instant startedAt) {
+        Objects.requireNonNull(audience, "audience");
+        Objects.requireNonNull(startedAt, "startedAt");
+        if (!hasNextStage()) {
+            throw new IllegalStateException("마지막 카나리 단계라 다음 단계가 없습니다: " + currentStage);
+        }
+        int nextStage = currentStage + 1;
+        this.cutoffs = cutoffsAt(nextStage, audience).atLeast(currentCutoffs());
+        this.currentStage = nextStage;
+        this.stageStartedAt = startedAt;
+    }
+
+    /**
+     * 차량이 현재 단계에 포함되는지 판정한다. 비율 방식이면 우선 값 컬렉션을 읽지 않는다.
+     *
+     * @param bucket 이 캠페인에서 차량의 버킷
+     * @param region 차량의 지역
+     * @param factory 차량의 생산 공장
+     * @return 현재 단계에 포함되면 true
+     */
+    public boolean includes(RolloutBucket bucket, String region, String factory) {
+        boolean prioritized = policy.selector().prioritizes(region, factory);
+        return currentCutoffs().includes(bucket, prioritized);
+    }
+
+    private StageCutoffs cutoffsAt(int stage, StageAudience audience) {
+        return policy.selector().cutoffsFor(policy.cumulativePercentAt(stage), audience);
+    }
+
+    // 경계 컬럼이 생기기 전 코드(#189)가 롤링 배포 중에 만든 캠페인은 경계가 없다. 체크인이 실패하지 않도록 현재 단계 비율로 판정한다.
+    // 그 전에 만든 캠페인은 마이그레이션이 같은 값으로 채운다
+    private StageCutoffs currentCutoffs() {
+        if (cutoffs != null) {
+            return cutoffs;
+        }
+        return StageCutoffs.uniform(policy.cumulativePercentAt(currentStage));
     }
 }

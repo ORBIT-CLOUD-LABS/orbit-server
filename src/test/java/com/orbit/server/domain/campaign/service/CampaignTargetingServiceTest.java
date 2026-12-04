@@ -17,6 +17,11 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
@@ -45,9 +50,15 @@ class CampaignTargetingServiceTest {
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final Instant NOW = START.plus(Duration.ofHours(1));
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
+    private static final String VEHICLE_ID = "vehicle-001";
     private static final TargetVehicleCriteria VEHICLE =
-            new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.0");
+            new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.0");
     private static final int ACTIVE_CAMPAIGNS = 5;
+    // RolloutPolicyFixture 의 단계 [1, 10, 100] 경계를 버킷으로 바꾼 값
+    private static final int ONE_PERCENT = RolloutBucket.SIZE / 100;
+    private static final int TEN_PERCENT = RolloutBucket.SIZE / 10;
+    // 비율 방식은 대상 수를 쓰지 않는다
+    private static final StageAudience NO_VEHICLES = new StageAudience(0, 0);
 
     @Autowired
     private CampaignTargetingService service;
@@ -80,7 +91,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenConditionMismatches() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0")))
                 .isEmpty();
     }
 
@@ -89,7 +100,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenFactoryMismatches() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-9", "1.0.0")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-9", "1.0.0")))
                 .isEmpty();
     }
 
@@ -98,7 +109,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenAlreadyOnTargetVersion() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.1.0")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.1.0")))
                 .isEmpty();
     }
 
@@ -107,7 +118,7 @@ class CampaignTargetingServiceTest {
     void findsNothingWhenAboveTargetVersion() {
         register("1.0.1", VersionRange.unbounded());
 
-        assertThat(findTarget(new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.2")))
+        assertThat(findTarget(new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.2")))
                 .isEmpty();
     }
 
@@ -221,7 +232,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
                 NOW,
                 CampaignErrorCode.CAMPAIGN_PAUSED);
     }
@@ -244,7 +255,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
                 NOW,
                 CampaignErrorCode.CAMPAIGN_INACTIVE);
     }
@@ -256,7 +267,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
                 NOW,
                 CampaignErrorCode.NOT_UPDATE_TARGET);
     }
@@ -268,7 +279,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.1"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.1"),
                 NOW,
                 CampaignErrorCode.NOT_UPDATE_TARGET);
     }
@@ -280,7 +291,7 @@ class CampaignTargetingServiceTest {
 
         assertRejected(
                 campaignId,
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.2"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.2"),
                 NOW,
                 CampaignErrorCode.NOT_UPDATE_TARGET);
     }
@@ -291,10 +302,10 @@ class CampaignTargetingServiceTest {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
         List<TargetVehicleCriteria> candidates = List.of(
                 VEHICLE,
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "0.9.0"),
-                new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0"),
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.1"),
-                new TargetVehicleCriteria("model-a", "hw-1", "KR", "factory-1", "1.0.2"));
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "0.9.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.1"),
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-1", "KR", "factory-1", "1.0.2"));
 
         assertThat(countPendingTargets(campaignId, candidates)).isEqualTo(2);
     }
@@ -333,7 +344,8 @@ class CampaignTargetingServiceTest {
     @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 나머지 대상 컬렉션과 Artifact 는 읽지 않는다")
     void doesNotQueryPerCampaignWhenNoneMatches() {
         registerActiveCampaigns();
-        TargetVehicleCriteria otherHw = new TargetVehicleCriteria("model-a", "hw-9", "KR", "factory-1", "1.0.0");
+        TargetVehicleCriteria otherHw =
+                new TargetVehicleCriteria(VEHICLE_ID, "model-a", "hw-9", "KR", "factory-1", "1.0.0");
 
         long queries = countQueries(
                 () -> assertThat(service.findTargetCampaignId(otherHw, NOW)).isEmpty());
@@ -370,6 +382,100 @@ class CampaignTargetingServiceTest {
 
         long queries = countQueries(() -> assertThat(service.countPendingTargets(campaignId, List.of(VEHICLE)))
                 .isEqualTo(1));
+
+        assertThat(queries).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("#190: 카나리 비율 방식은 버킷이 현재 단계(1%) 경계 안인 차량만 체크인 대상이다")
+    void targetsOnlyVehiclesWithinCurrentStage() {
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+
+        assertThat(findTarget(vehicleOf(vehicleIdInBucket(campaignId, 0, ONE_PERCENT), "KR")))
+                .contains(campaignId);
+        assertThat(findTarget(vehicleOf(vehicleIdInBucket(campaignId, ONE_PERCENT, RolloutBucket.SIZE), "KR")))
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("#190: 다음 단계가 시작되면 새 차량이 포함되고 이전 단계 차량도 그대로 포함된다")
+    void keepsIncludedVehiclesAfterNextStage() {
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+        TargetVehicleCriteria firstStage = vehicleOf(vehicleIdInBucket(campaignId, 0, ONE_PERCENT), "KR");
+        TargetVehicleCriteria secondStage = vehicleOf(vehicleIdInBucket(campaignId, ONE_PERCENT, TEN_PERCENT), "KR");
+        assertThat(findTarget(secondStage)).isEmpty();
+
+        em.find(Campaign.class, campaignId).getRollout().orElseThrow().startNextStage(NO_VEHICLES, NOW);
+
+        assertThat(findTarget(firstStage)).contains(campaignId);
+        assertThat(findTarget(secondStage)).contains(campaignId);
+    }
+
+    @Test
+    @DisplayName("#190: 우선 방식은 우선 그룹 차량부터 채우고, 우선 그룹을 다 채우기 전에는 나머지 차량을 내려주지 않는다")
+    void fillsPriorityGroupBeforeOthers() {
+        // 대상 1000대 중 KR 100대, 1단계 1% = 10대 = KR 의 10% (버킷 100,000 미만). 나머지 경계는 0
+        Long campaignId = registerCanary(
+                RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR"),
+                new StageAudience(1000, 100));
+
+        assertThat(findTarget(vehicleOf(vehicleIdInBucket(campaignId, ONE_PERCENT, TEN_PERCENT), "KR")))
+                .contains(campaignId);
+        assertThat(findTarget(vehicleOf(vehicleIdInBucket(campaignId, 0, ONE_PERCENT), "US")))
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("#190: 매니페스트는 카나리 현재 단계 밖 차량을 409 NOT_UPDATE_TARGET 으로 거부하고, 안이면 파일을 내준다")
+    void rejectsManifestOutsideCurrentStage() {
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+
+        assertRejected(
+                campaignId,
+                vehicleOf(vehicleIdInBucket(campaignId, ONE_PERCENT, RolloutBucket.SIZE), "KR"),
+                NOW,
+                CampaignErrorCode.NOT_UPDATE_TARGET);
+        assertThat(getTargetArtifact(campaignId, vehicleOf(vehicleIdInBucket(campaignId, 0, ONE_PERCENT), "KR"), NOW)
+                        .version())
+                .isEqualTo("1.0.1");
+    }
+
+    // 비율 방식은 경계를 캠페인 행에서 읽으므로 정책 없는 캠페인과 쿼리 수가 같다 (#155)
+    @Test
+    @DisplayName("#190: 체크인 대상 판정: 카나리 비율 방식은 쿼리를 더하지 않는다")
+    void addsNoQueryForRatioCanary() {
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+        TargetVehicleCriteria included = vehicleOf(vehicleIdInBucket(campaignId, 0, ONE_PERCENT), "KR");
+
+        long queries = countQueries(
+                () -> assertThat(service.findTargetCampaignId(included, NOW)).contains(campaignId));
+
+        // 캠페인 조회 1 + HW 버전·지역·생산 공장 일괄 조회 3 + Artifact 일괄 조회 1. 정책 없는 캠페인과 같다
+        assertThat(queries).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("#190: 체크인 대상 판정: 카나리 우선 방식은 우선 값 일괄 조회 하나만 더한다")
+    void addsOneQueryForPriorityCanary() {
+        Long campaignId = registerCanary(
+                RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR"),
+                new StageAudience(1000, 100));
+        TargetVehicleCriteria included = vehicleOf(vehicleIdInBucket(campaignId, 0, ONE_PERCENT), "KR");
+
+        long queries = countQueries(
+                () -> assertThat(service.findTargetCampaignId(included, NOW)).contains(campaignId));
+
+        // 비율 방식(5) + 우선 값 일괄 조회 1. 집계 쿼리는 없다
+        assertThat(queries).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("#190: 매니페스트 대상 확인: 카나리 비율 방식은 쿼리를 더하지 않는다")
+    void addsNoQueryForRatioCanaryManifest() {
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+        TargetVehicleCriteria included = vehicleOf(vehicleIdInBucket(campaignId, 0, ONE_PERCENT), "KR");
+
+        long queries = countQueries(() -> service.getTargetArtifact(campaignId, included, NOW));
 
         assertThat(queries).isEqualTo(2);
     }
@@ -428,6 +534,35 @@ class CampaignTargetingServiceTest {
         Campaign campaign =
                 new Campaign(new CampaignName("campaign"), artifactId, new CampaignCondition(target, range, PERIOD));
         return campaignRepository.save(campaign).getId();
+    }
+
+    // 지역·생산 공장은 전체라 우선 그룹 밖 차량(US)도 대상 조건을 통과한다
+    private Long registerCanary(RolloutPolicy policy, StageAudience firstStageAudience) {
+        CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of(), Set.of());
+        Campaign campaign = new Campaign(
+                new CampaignName("canary"),
+                saveArtifact("1.0.1"),
+                new CampaignCondition(target, VersionRange.unbounded(), PERIOD),
+                policy,
+                firstStageAudience,
+                START);
+        return campaignRepository.save(campaign).getId();
+    }
+
+    // 이 캠페인에서 버킷이 [from, to) 에 드는 차량 식별자를 찾는다. 해시라 구간 폭에 비례하는 횟수 안에 나온다
+    private static String vehicleIdInBucket(Long campaignId, int from, int to) {
+        return IntStream.iterate(0, i -> i + 1)
+                .mapToObj("vehicle-%d"::formatted)
+                .filter(externalId -> {
+                    int bucket = RolloutBucket.of(campaignId, externalId).value();
+                    return bucket >= from && bucket < to;
+                })
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static TargetVehicleCriteria vehicleOf(String externalId, String region) {
+        return new TargetVehicleCriteria(externalId, "model-a", "hw-1", region, "factory-1", "1.0.0");
     }
 
     private Long saveArtifact(String version) {

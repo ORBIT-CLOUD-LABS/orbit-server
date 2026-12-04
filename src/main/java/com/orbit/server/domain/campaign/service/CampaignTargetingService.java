@@ -38,15 +38,19 @@ public class CampaignTargetingService {
      * 차종으로 좁힌 활성 캠페인 중 조건을 모두 만족하고 차량의 현재 버전보다 높은 버전을 배포하는 캠페인을 고른다. 여러 개면 목표 버전이
      * 가장 높은 것, 같으면 나중에 등록한 것을 고른다.
      *
+     * <p>카나리 캠페인은 차량이 현재 단계에 포함될 때만 후보가 된다. 포함되지 않으면 같은 차량에 걸린 다른 캠페인이 대상이 될 수 있다.
+     *
      * @param criteria 판정할 차량
      * @param now 판정 시각
      * @return 대상 캠페인 ID. 대상이 아니면 빈 값
      */
-    // 대상 컬렉션을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다
+    // 대상 컬렉션을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다.
+    // 단계 판정은 저장해 둔 경계와 해시만 비교해 집계 쿼리를 더하지 않는다. 우선 선정 방식만 우선 값 컬렉션을 한 번에 읽는다 (#155, #190)
     public Optional<Long> findTargetCampaignId(TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         List<Campaign> matched = campaignRepository.findAllActiveByModel(vehicle.model()).stream()
                 .filter(campaign -> campaign.targets(vehicle, now))
+                .filter(campaign -> campaign.includesAtCurrentStage(criteria.externalId(), vehicle))
                 .toList();
         Map<Long, String> targetVersions = targetVersionsOf(matched);
         return matched.stream()
@@ -79,12 +83,14 @@ public class CampaignTargetingService {
      * @param now 판정 시각
      * @return 캠페인이 배포하는 파일
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 적용 기간
-     *     안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
+     *     안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 카나리 현재 단계에 포함되지 않거나 현재 버전이 목표 버전
+     *     이상이면 NOT_UPDATE_TARGET
      */
     public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
-        if (!campaign.targets(vehicle, now)) {
+        // 단계 밖 차량도 대상 조건이 안 맞는 차량과 같게 거부한다. 차량은 이 응답을 받으면 체크인으로 돌아간다
+        if (!campaign.targets(vehicle, now) || !campaign.includesAtCurrentStage(criteria.externalId(), vehicle)) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
         ArtifactSummary artifact = artifactQueryService.getById(campaign.getArtifactId());
@@ -99,7 +105,8 @@ public class CampaignTargetingService {
      * 결과를 아직 보고하지 않은 후보 차량 중 이 캠페인으로 업데이트할 차량 수를 센다. 진행 현황의 진행 중 차량 수다.
      *
      * <p>대상 조건(대상 차량·현재 버전 범위)에 맞고 현재 버전이 목표 버전보다 낮은 차량을 센다. 활성 여부·적용 기간은 보지 않아, 배포를
-     * 중지했거나 기간이 끝난 캠페인에서도 끝내지 못한 차량이 드러나게 한다.
+     * 중지했거나 기간이 끝난 캠페인에서도 끝내지 못한 차량이 드러나게 한다. 카나리 단계는 아직 보지 않는다. 단계별 현황은 #192 에서
+     * 더한다.
      *
      * @param campaignId 캠페인 ID
      * @param candidates 이 캠페인에 결과를 보고하지 않은 차량. 결과를 보고한 차량은 호출하는 쪽이 뺀다
