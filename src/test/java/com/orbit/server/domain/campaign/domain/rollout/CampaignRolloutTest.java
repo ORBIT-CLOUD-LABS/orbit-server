@@ -123,6 +123,46 @@ class CampaignRolloutTest {
                 .isEmpty();
     }
 
+    @Test
+    @DisplayName("#192: 수동 승격이면 자동 승격 충족 정도가 없다")
+    void hasNoAutoPromotionProgressWhenManual() {
+        CampaignRollout rollout = new CampaignRollout(RolloutPolicyFixture.ratio(), KR_100_OF_1000, START);
+
+        assertThat(rollout.autoPromotionProgress(new StageResults(1, 0), PROMOTED_AT))
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("#192: 자동 승격 충족 정도의 지난 시간은 현재 단계 시작 시각부터 잰다")
+    void measuresElapsedFromStageStart() {
+        CampaignRollout rollout = new CampaignRollout(autoPromotion(), KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, PROMOTED_AT);
+
+        AutoPromotionProgress progress = rollout.autoPromotionProgress(
+                        new StageResults(1, 0), PROMOTED_AT.plus(Duration.ofMinutes(30)))
+                .orElseThrow();
+
+        assertThat(progress.elapsed()).isEqualTo(Duration.ofMinutes(30));
+        assertThat(progress.results()).isEqualTo(new StageResults(1, 0));
+    }
+
+    @Test
+    @DisplayName("#192: 단계 시작 시각 전이면 지난 시간은 0 이다")
+    void countsNoElapsedBeforeStageStart() {
+        CampaignRollout rollout = new CampaignRollout(autoPromotion(), KR_100_OF_1000, START);
+
+        assertThat(rollout.autoPromotionProgress(new StageResults(0, 0), START.minusSeconds(1)))
+                .hasValueSatisfying(progress -> assertThat(progress.elapsed()).isZero());
+    }
+
+    private static RolloutPolicy autoPromotion() {
+        return new RolloutPolicy(
+                new RolloutSelection(RolloutSelectionMethod.RATIO, null),
+                new RolloutStages(List.of(1, 10, 100)),
+                new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(90, 10, 60)),
+                null);
+    }
+
     private static RolloutPolicy regionPriority(List<Integer> percents) {
         return new RolloutPolicy(
                 new RolloutSelection(RolloutSelectionMethod.REGION_PRIORITY, Set.of("KR")),

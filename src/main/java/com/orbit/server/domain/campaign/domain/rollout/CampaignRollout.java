@@ -7,8 +7,10 @@ import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -157,6 +159,22 @@ public class CampaignRollout {
             stage--;
         }
         return OptionalInt.of(stage);
+    }
+
+    /**
+     * 현재 단계의 자동 승격 조건 충족 정도를 계산한다. 진행 현황과 자동 승격(#193)이 같은 기준을 쓰도록 둔다. (#192)
+     *
+     * @param currentStageResults 현재 단계에 새로 포함된 차량의 결과 수. null 불가
+     * @param now 판정 시각. null 불가
+     * @return 충족 정도. 수동 승격이면 빈 값. 적용 기간 시작 전이라 단계가 아직 시작되지 않았으면 지난 시간은 0 이다
+     */
+    public Optional<AutoPromotionProgress> autoPromotionProgress(StageResults currentStageResults, Instant now) {
+        Objects.requireNonNull(currentStageResults, "currentStageResults");
+        Objects.requireNonNull(now, "now");
+        Duration elapsed = now.isAfter(stageStartedAt) ? Duration.between(stageStartedAt, now) : Duration.ZERO;
+        return policy.getPromotion()
+                .getAutoCondition()
+                .map(condition -> new AutoPromotionProgress(condition, currentStageResults, elapsed));
     }
 
     private StageCutoffs cutoffsAt(int stage, StageAudience audience) {
