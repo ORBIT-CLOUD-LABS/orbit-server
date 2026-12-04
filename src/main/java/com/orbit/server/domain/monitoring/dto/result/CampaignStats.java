@@ -1,5 +1,6 @@
 package com.orbit.server.domain.monitoring.dto.result;
 
+import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.shared.FailureReason;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -16,10 +17,17 @@ import java.util.Objects;
  * @param succeeded 업데이트에 성공한 차량 수
  * @param failed 업데이트에 실패한 차량 수
  * @param failureReasons 실패 사유별 차량 수. 모든 사유를 담는다. null 불가
- * @param inProgress 결과를 보고하지 않았고 대상 조건에 맞으며 아직 목표 버전이 아닌 차량 수
+ * @param inProgress 결과를 보고하지 않았고 대상 조건에 맞으며 아직 목표 버전이 아닌 차량 수. 카나리 단계에 아직 포함되지 않은 차량도
+ *     센다
+ * @param rollout 카나리 단계별 진행 현황. 카나리 정책이 없는 캠페인이면 null (#192)
  */
 public record CampaignStats(
-        Long campaignId, long succeeded, long failed, Map<FailureReason, Long> failureReasons, long inProgress) {
+        Long campaignId,
+        long succeeded,
+        long failed,
+        Map<FailureReason, Long> failureReasons,
+        long inProgress,
+        CampaignRolloutProgress rollout) {
 
     public CampaignStats {
         Objects.requireNonNull(campaignId, "campaignId");
@@ -32,11 +40,13 @@ public record CampaignStats(
      * @param campaignId 캠페인 ID
      * @param results 결과·실패 사유별 차량 수
      * @param inProgress 진행 중 차량 수
+     * @param rollout 카나리 단계별 진행 현황. 카나리 정책이 없는 캠페인이면 null
      * @return 진행 현황
      */
-    public static CampaignStats of(Long campaignId, CampaignResultCounts results, long inProgress) {
+    public static CampaignStats of(
+            Long campaignId, CampaignResultCounts results, long inProgress, CampaignRolloutProgress rollout) {
         return new CampaignStats(
-                campaignId, results.succeeded(), results.failed(), results.failureReasons(), inProgress);
+                campaignId, results.succeeded(), results.failed(), results.failureReasons(), inProgress, rollout);
     }
 
     /**
