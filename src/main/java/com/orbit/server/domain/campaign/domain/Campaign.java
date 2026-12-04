@@ -22,6 +22,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -149,6 +150,21 @@ public class Campaign {
         return getRollout()
                 .map(rollout -> rollout.includes(RolloutBucket.of(id, externalId), vehicle.region(), vehicle.factory()))
                 .orElse(true);
+    }
+
+    /**
+     * 차량이 카나리 몇 단계에서 처음 포함됐는지 판정한다. 규칙은 {@link CampaignRollout#stageOf} 를 따른다. (#192)
+     *
+     * @param externalId 저장된 차량 식별자. 체크인 판정과 같은 버킷이 나오도록 DB 값을 넘긴다
+     * @param region 차량의 지역
+     * @param factory 차량의 생산 공장
+     * @param audience 지금 센 대상 수
+     * @return 처음 포함된 단계. 현재 단계에도 포함되지 않거나 카나리 정책이 없는 캠페인이면 빈 값
+     */
+    public OptionalInt stageOf(String externalId, String region, String factory, StageAudience audience) {
+        return getRollout()
+                .map(rollout -> rollout.stageOf(RolloutBucket.of(id, externalId), region, factory, audience))
+                .orElseGet(OptionalInt::empty);
     }
 
     /**

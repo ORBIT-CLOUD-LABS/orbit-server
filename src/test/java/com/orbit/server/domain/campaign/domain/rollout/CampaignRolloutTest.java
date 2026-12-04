@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CampaignRolloutTest {
 
@@ -67,6 +69,58 @@ class CampaignRolloutTest {
         assertThat(rollout.hasNextStage()).isFalse();
         assertThatThrownBy(() -> rollout.startNextStage(KR_100_OF_1000, PROMOTED_AT))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 1", "9999, 1", "10000, 2", "99999, 2", "100000, 3", "999999, 3"})
+    @DisplayName("#192: 비율 방식은 차량을 처음 포함한 가장 낮은 단계로 가른다")
+    void findsFirstIncludingStageByRatio(int bucket, int stage) {
+        // 비율 [1, 10, 100]: 1단계 버킷 10,000 미만, 2단계 100,000 미만, 3단계 전체
+        CampaignRollout rollout = new CampaignRollout(RolloutPolicyFixture.ratio(), KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, PROMOTED_AT);
+        rollout.startNextStage(KR_100_OF_1000, PROMOTED_AT);
+
+        assertThat(rollout.stageOf(new RolloutBucket(bucket), "KR", "factory-1", KR_100_OF_1000))
+                .hasValue(stage);
+    }
+
+    @Test
+    @DisplayName("#192: 현재 단계에 포함되지 않은 차량은 단계가 없다")
+    void hasNoStageOutsideCurrentStage() {
+        CampaignRollout rollout = new CampaignRollout(RolloutPolicyFixture.ratio(), KR_100_OF_1000, START);
+
+        assertThat(rollout.stageOf(new RolloutBucket(10_000), "KR", "factory-1", KR_100_OF_1000))
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("#192: 우선 방식은 우선 그룹 차량을 먼저 채운 단계로 가른다")
+    void findsFirstIncludingStageByPriority() {
+        // [5, 30, 100], 1000대 중 KR 100대: 1단계는 KR 의 절반, 2단계는 KR 전체와 나머지 900대 중 200대
+        CampaignRollout rollout = new CampaignRollout(regionPriority(List.of(5, 30, 100)), KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, PROMOTED_AT);
+
+        assertThat(rollout.stageOf(new RolloutBucket(400_000), "KR", "factory-1", KR_100_OF_1000))
+                .hasValue(1);
+        assertThat(rollout.stageOf(new RolloutBucket(600_000), "KR", "factory-1", KR_100_OF_1000))
+                .hasValue(2);
+        assertThat(rollout.stageOf(new RolloutBucket(200_000), "US", "factory-1", KR_100_OF_1000))
+                .hasValue(2);
+        assertThat(rollout.stageOf(new RolloutBucket(300_000), "US", "factory-1", KR_100_OF_1000))
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("#192: 현재 단계는 저장한 경계로 판정해, 지금 대상 수로는 포함될 차량도 단계에 세지 않는다")
+    void judgesCurrentStageWithStoredCutoffs() {
+        // 2단계 시작 때 KR 이 1000대 전부라 2% 단계의 나머지 경계는 0 이다
+        CampaignRollout rollout =
+                new CampaignRollout(regionPriority(List.of(1, 2, 100)), new StageAudience(1000, 1000), START);
+        rollout.startNextStage(new StageAudience(1000, 1000), PROMOTED_AT);
+
+        // 지금 대상 수(KR 10대)로 다시 계산하면 2단계 나머지 경계가 0 보다 크다
+        assertThat(rollout.stageOf(new RolloutBucket(0), "US", "factory-1", new StageAudience(1000, 10)))
+                .isEmpty();
     }
 
     private static RolloutPolicy regionPriority(List<Integer> percents) {

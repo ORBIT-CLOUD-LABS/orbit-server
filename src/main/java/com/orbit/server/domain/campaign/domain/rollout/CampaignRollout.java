@@ -9,6 +9,7 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.OptionalInt;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -129,6 +130,33 @@ public class CampaignRollout {
     public boolean includes(RolloutBucket bucket, String region, String factory) {
         boolean prioritized = policy.selector().prioritizes(region, factory);
         return currentCutoffs().includes(bucket, prioritized);
+    }
+
+    /**
+     * 차량이 처음 포함된 단계를 판정한다. 현재 단계까지 중 차량을 포함하는 가장 낮은 단계다. 단계별 진행 현황과 자동 승격 판정(#193)이 "단계에
+     * 새로 포함된 차량"을 가르는 데 쓴다. (#192)
+     *
+     * <p>현재 단계는 저장한 경계로 판정한다. 지난 단계의 경계는 저장하지 않으므로 지금 센 대상 수로 다시 계산한다. 비율 방식은 경계가 대상
+     * 수와 무관해 정확하다. 우선 방식은 단계 사이에 대상 수가 바뀐 만큼 경계 근처 차량이 이웃 단계로 셀 수 있는 근삿값이다. (#161 은 단계
+     * 이력을 두지 않기로 했다)
+     *
+     * @param bucket 이 캠페인에서 차량의 버킷
+     * @param region 차량의 지역
+     * @param factory 차량의 생산 공장
+     * @param audience 지금 센 대상 수. 지난 단계의 경계를 다시 계산하는 데 쓴다
+     * @return 처음 포함된 단계. 1 부터 센다. 현재 단계에도 포함되지 않으면 빈 값
+     */
+    public OptionalInt stageOf(RolloutBucket bucket, String region, String factory, StageAudience audience) {
+        boolean prioritized = policy.selector().prioritizes(region, factory);
+        if (!currentCutoffs().includes(bucket, prioritized)) {
+            return OptionalInt.empty();
+        }
+        // 대상 수가 같으면 경계는 비율이 높을수록 넓으므로, 포함하지 않는 단계를 만나면 그보다 낮은 단계도 포함하지 않는다
+        int stage = currentStage;
+        while (stage > FIRST_STAGE && cutoffsAt(stage - 1, audience).includes(bucket, prioritized)) {
+            stage--;
+        }
+        return OptionalInt.of(stage);
     }
 
     private StageCutoffs cutoffsAt(int stage, StageAudience audience) {
