@@ -2,6 +2,7 @@ package com.orbit.server.domain.campaign.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -35,6 +36,7 @@ import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
 import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
+import com.orbit.server.domain.campaign.service.RolloutPromotionService;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.CommonErrorCode;
 import com.orbit.server.global.error.GlobalExceptionHandler;
@@ -70,6 +72,7 @@ class CampaignAdminControllerTest {
     private CampaignListService campaignListService;
     private CampaignDetailService campaignDetailService;
     private CampaignStatusChangeService campaignStatusChangeService;
+    private RolloutPromotionService rolloutPromotionService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -78,11 +81,13 @@ class CampaignAdminControllerTest {
         campaignListService = mock(CampaignListService.class);
         campaignDetailService = mock(CampaignDetailService.class);
         campaignStatusChangeService = mock(CampaignStatusChangeService.class);
+        rolloutPromotionService = mock(RolloutPromotionService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new CampaignAdminController(
                         campaignRegistrationService,
                         campaignListService,
                         campaignDetailService,
-                        campaignStatusChangeService))
+                        campaignStatusChangeService,
+                        rolloutPromotionService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -498,6 +503,71 @@ class CampaignAdminControllerTest {
         perform(body(START_AT, END_AT))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(CampaignErrorCode.ACTIVE_CAMPAIGN_EXISTS.getCode()));
+    }
+
+    @Test
+    @DisplayName("#191: 카나리 승격: 승격한 캠페인 상세를 200 으로 응답한다")
+    void promotesRollout() throws Exception {
+        CampaignRolloutDetail rollout = new CampaignRolloutDetail(
+                RolloutSelectionMethod.RATIO,
+                List.of(),
+                List.of(1, 10, 100),
+                RolloutPromotionMode.MANUAL,
+                null,
+                null,
+                2,
+                Instant.parse(START_AT));
+        given(rolloutPromotionService.promote(1L, 1))
+                .willReturn(new CampaignDetail(
+                        1L,
+                        "campaign",
+                        10L,
+                        "1.1.0",
+                        new CampaignTargetDetail("model-a", List.of(), List.of(), List.of(), null, null),
+                        CampaignStatus.ACTIVE,
+                        Instant.parse(START_AT),
+                        Instant.parse(END_AT),
+                        Instant.parse(CREATED_AT),
+                        rollout));
+
+        performPromote("""
+                        {"fromStage": 1}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
+                .andExpect(jsonPath("$.data.campaignId").value(1))
+                .andExpect(jsonPath("$.data.rollout.currentStage").value(2));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = CampaignErrorCode.class,
+            names = {"ROLLOUT_NOT_CONFIGURED", "CAMPAIGN_NOT_PROMOTABLE", "ROLLOUT_STAGE_CHANGED", "ROLLOUT_LAST_STAGE"
+            })
+    @DisplayName("#191: 카나리 승격: 지금 캠페인 상태로 승격할 수 없으면 409 와 그 이유의 코드로 응답한다")
+    void respondsNotPromotable(CampaignErrorCode errorCode) throws Exception {
+        given(rolloutPromotionService.promote(1L, 1)).willThrow(new BusinessException(errorCode));
+
+        performPromote("""
+                        {"fromStage": 1}""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"fromStage\": null}", "{\"fromStage\": 0}"})
+    @DisplayName("#191: 카나리 승격: 현재 단계가 없거나 1 보다 작으면 400 INVALID_INPUT 이고 승격하지 않는다")
+    void rejectsMissingFromStage(String body) throws Exception {
+        performPromote(body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+
+        verify(rolloutPromotionService, never()).promote(any(), anyInt());
+    }
+
+    private ResultActions performPromote(String body) throws Exception {
+        return mockMvc.perform(post(URL + "/1/rollout/promote")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private ResultActions perform(String body) throws Exception {
