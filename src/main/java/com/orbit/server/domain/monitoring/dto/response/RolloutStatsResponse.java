@@ -1,6 +1,7 @@
 package com.orbit.server.domain.monitoring.dto.response;
 
 import com.orbit.server.domain.campaign.dto.result.AutoPromotionProgressDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignChangeDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import java.time.Instant;
@@ -9,8 +10,8 @@ import java.util.List;
 /**
  * 카나리 캠페인의 단계별 진행 현황. 차량은 처음 포함된 단계에만 센다. (#192)
  *
- * <p>우선 선정 방식에서 지난 단계의 수는 지금 대상 수로 다시 계산한 경계로 가른 근삿값이다. 단계별 {@code inProgress} 와
- * {@code waiting} 을 더하면 진행 현황의 {@code inProgress} 다.
+ * <p>현재 단계의 수는 정확하다. 우선 선정 방식에서 직전 단계보다 앞 단계의 수는 지금 대상 수로 다시 계산한 경계로 가른 근삿값이다.
+ * 단계별 {@code inProgress} 와 {@code waiting} 을 더하면 진행 현황의 {@code inProgress} 다.
  *
  * @param status 캠페인 상태(ACTIVE, PAUSED, INACTIVE)
  * @param currentStage 현재 단계. 1 부터 센다
@@ -18,6 +19,7 @@ import java.util.List;
  * @param stages 1 단계부터 현재 단계까지의 진행 현황. 단계 순서
  * @param waiting 결과를 보고하지 않았고 대상 조건에 맞으며 아직 목표 버전이 아니지만, 현재 단계에 포함되지 않은 차량 수
  * @param autoPromotion 현재 단계의 자동 승격 조건 충족 정도. 수동 승격이면 없다
+ * @param lastChange 마지막 상태 변경 사유. 아직 상태를 바꾼 적 없으면 없다
  */
 public record RolloutStatsResponse(
         String status,
@@ -25,7 +27,33 @@ public record RolloutStatsResponse(
         Instant stageStartedAt,
         List<StageStats> stages,
         long waiting,
-        AutoPromotion autoPromotion) {
+        AutoPromotion autoPromotion,
+        LastChange lastChange) {
+
+    /**
+     * 캠페인의 마지막 상태 변경. 이력은 두지 않고 마지막 한 건만 보여 준다. (#161)
+     *
+     * @param action 바꾼 동작(PROMOTED, PAUSED, RESUMED, DEACTIVATED)
+     * @param trigger 바꾼 쪽. 관리자면 MANUAL, 자동 승격·자동 중단(#193)이면 AUTO
+     * @param changedAt 바꾼 시각
+     * @param successCount 자동 판정이 근거로 쓴 현재 단계의 성공 보고 수. 수동이면 없다
+     * @param failureCount 자동 판정이 근거로 쓴 현재 단계의 실패 보고 수. 수동이면 없다
+     */
+    public record LastChange(
+            String action, String trigger, Instant changedAt, Integer successCount, Integer failureCount) {
+
+        static LastChange from(CampaignChangeDetail change) {
+            if (change == null) {
+                return null;
+            }
+            return new LastChange(
+                    change.action(),
+                    change.trigger(),
+                    change.changedAt(),
+                    change.successCount(),
+                    change.failureCount());
+        }
+    }
 
     /**
      * 한 단계에 새로 포함된 차량의 진행 현황. {@code targetVehicles = succeeded + failed + inProgress} 다.
@@ -106,6 +134,7 @@ public record RolloutStatsResponse(
                 rollout.stageStartedAt(),
                 rollout.stages().stream().map(StageStats::from).toList(),
                 rollout.waiting(),
-                AutoPromotion.from(rollout.autoPromotion()));
+                AutoPromotion.from(rollout.autoPromotion()),
+                LastChange.from(rollout.lastChange()));
     }
 }

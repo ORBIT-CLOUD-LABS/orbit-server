@@ -25,6 +25,7 @@ import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleResult;
 import com.orbit.server.domain.campaign.dto.result.AutoPromotionProgressDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignChangeDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -495,11 +496,11 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
-    @DisplayName("#192: 차량을 처음 포함된 단계에 세고, 현재 단계 밖 진행 전 차량은 대기로 센다")
+    @DisplayName("#192: 차량을 처음 포함된 단계에 세고, 현재 단계 밖 진행 전 차량은 대기로 센다. 수동 승격은 마지막 변경 사유로 보인다")
     void countsVehiclesByFirstIncludingStage() {
         // 비율 [1, 10, 100] 의 2단계: 1단계 버킷 1% 미만, 2단계 10% 미만
         Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
-        em.find(Campaign.class, campaignId).getRollout().orElseThrow().startNextStage(NO_VEHICLES, NOW);
+        em.find(Campaign.class, campaignId).promote(NO_VEHICLES, NOW);
         List<String> firstStage = vehicleIdsInBucket(campaignId, 0, ONE_PERCENT, 2);
         List<String> secondStage = vehicleIdsInBucket(campaignId, ONE_PERCENT, TEN_PERCENT, 3);
         List<String> outside = vehicleIdsInBucket(campaignId, TEN_PERCENT, RolloutBucket.SIZE, 2);
@@ -524,6 +525,18 @@ class CampaignTargetingServiceTest {
                 .containsExactly(new StageProgress(1, 1, 1, 0, 1), new StageProgress(2, 10, 0, 1, 1));
         assertThat(progress.waiting()).isEqualTo(1);
         assertThat(progress.autoPromotion()).isNull();
+        assertThat(progress.lastChange()).isEqualTo(new CampaignChangeDetail("PROMOTED", "MANUAL", NOW, null, null));
+    }
+
+    @Test
+    @DisplayName("#192: 상태를 바꾼 적 없는 카나리 캠페인은 마지막 변경 사유가 없다")
+    void hasNoLastChangeBeforeAnyChange() {
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+
+        assertThat(getRolloutProgress(campaignId, List.of(), List.of())
+                        .orElseThrow()
+                        .lastChange())
+                .isNull();
     }
 
     @Test

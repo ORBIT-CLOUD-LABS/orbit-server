@@ -18,6 +18,7 @@ import java.util.Objects;
  * @param stages 1 단계부터 현재 단계까지의 진행 현황. 단계 순서
  * @param waiting 결과를 보고하지 않았고 대상 조건에 맞으며 아직 목표 버전이 아니지만, 현재 단계에 포함되지 않은 차량 수
  * @param autoPromotion 현재 단계의 자동 승격 조건 충족 정도. 수동 승격이면 null
+ * @param lastChange 마지막 상태 변경 사유(#191). 아직 상태를 바꾼 적 없으면 null
  */
 public record CampaignRolloutProgress(
         String status,
@@ -25,7 +26,8 @@ public record CampaignRolloutProgress(
         Instant stageStartedAt,
         List<StageProgress> stages,
         long waiting,
-        AutoPromotionProgressDetail autoPromotion) {
+        AutoPromotionProgressDetail autoPromotion,
+        CampaignChangeDetail lastChange) {
 
     public CampaignRolloutProgress {
         Objects.requireNonNull(status, "status");
@@ -60,6 +62,7 @@ public record CampaignRolloutProgress(
                 rollout.getStageStartedAt(),
                 stages,
                 waiting,
-                autoPromotion == null ? null : AutoPromotionProgressDetail.of(autoPromotion));
+                autoPromotion == null ? null : AutoPromotionProgressDetail.of(autoPromotion),
+                campaign.getLastChange().map(CampaignChangeDetail::of).orElse(null));
     }
 }

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.orbit.server.domain.campaign.dto.result.AutoPromotionProgressDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignChangeDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -70,7 +71,7 @@ class CampaignStatsControllerTest {
     }
 
     @Test
-    @DisplayName("#192: 카나리 캠페인은 단계별 진행 현황과 자동 승격 충족 정도를 함께 응답한다")
+    @DisplayName("#192: 카나리 캠페인은 단계별 진행 현황, 자동 승격 충족 정도, 마지막 변경 사유를 함께 응답한다")
     void respondsRolloutStats() throws Exception {
         CampaignRolloutProgress rollout = new CampaignRolloutProgress(
                 "PAUSED",
@@ -78,7 +79,8 @@ class CampaignStatsControllerTest {
                 Instant.parse("2026-10-01T01:00:00Z"),
                 List.of(new StageProgress(1, 5, 48, 1, 1), new StageProgress(2, 30, 10, 2, 238)),
                 700,
-                new AutoPromotionProgressDetail(83.3, 95, false, 12, 100, false, 30, 60, false, false));
+                new AutoPromotionProgressDetail(83.3, 95, false, 12, 100, false, 30, 60, false, false),
+                new CampaignChangeDetail("PAUSED", "AUTO", Instant.parse("2026-10-01T01:30:00Z"), 10, 2));
         given(campaignStatsService.getStats(7L))
                 .willReturn(CampaignStats.of(7L, new CampaignResultCounts(List.of()), 939, rollout));
 
@@ -106,7 +108,12 @@ class CampaignStatsControllerTest {
                         jsonPath("$.data.rollout.autoPromotion.elapsedMinutes").value(30))
                 .andExpect(
                         jsonPath("$.data.rollout.autoPromotion.minWaitMinutes").value(60))
-                .andExpect(jsonPath("$.data.rollout.autoPromotion.satisfied").value(false));
+                .andExpect(jsonPath("$.data.rollout.autoPromotion.satisfied").value(false))
+                .andExpect(jsonPath("$.data.rollout.lastChange.action").value("PAUSED"))
+                .andExpect(jsonPath("$.data.rollout.lastChange.trigger").value("AUTO"))
+                .andExpect(jsonPath("$.data.rollout.lastChange.changedAt").value("2026-10-01T01:30:00Z"))
+                .andExpect(jsonPath("$.data.rollout.lastChange.successCount").value(10))
+                .andExpect(jsonPath("$.data.rollout.lastChange.failureCount").value(2));
     }
 
     @Test
