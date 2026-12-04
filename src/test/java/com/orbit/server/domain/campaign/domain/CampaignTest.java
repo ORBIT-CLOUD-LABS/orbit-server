@@ -3,6 +3,8 @@ package com.orbit.server.domain.campaign.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.orbit.server.domain.campaign.domain.change.CampaignChange;
+import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
@@ -210,7 +212,7 @@ class CampaignTest {
     @Test
     @DisplayName("캠페인 진행 현황: 비활성이어도 대상 조건을 만족하면 조건 대상이다")
     void includesVehicleRegardlessOfStatus() {
-        campaign.changeStatus(CampaignStatus.INACTIVE);
+        campaign.changeStatus(CampaignStatus.INACTIVE, START);
 
         assertThat(campaign.includes(vehicleOf("hw-1", "1.0.5"))).isTrue();
     }
@@ -231,7 +233,7 @@ class CampaignTest {
     @EnumSource(value = CampaignStatus.class, names = "ACTIVE", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("MANIFEST-POL-001: 일시 중지·비활성이면 적용 기간 안이어도 배포 중이 아니다")
     void notActiveWhenNotActiveStatus(CampaignStatus status) {
-        campaign.changeStatus(status);
+        campaign.changeStatus(status, START);
 
         assertThat(campaign.isActiveAt(START)).isFalse();
     }
@@ -239,7 +241,7 @@ class CampaignTest {
     @Test
     @DisplayName("MANIFEST-POL-001: 일시 중지했고 적용 기간 안이면 일시 중지 중이다")
     void pausedWhenPausedStatusAndInPeriod() {
-        campaign.changeStatus(CampaignStatus.PAUSED);
+        campaign.changeStatus(CampaignStatus.PAUSED, START);
 
         assertThat(campaign.isPausedAt(START)).isTrue();
     }
@@ -247,7 +249,7 @@ class CampaignTest {
     @Test
     @DisplayName("MANIFEST-POL-001: 일시 중지했어도 적용 기간이 끝났으면 일시 중지 중이 아니다")
     void notPausedAfterEnd() {
-        campaign.changeStatus(CampaignStatus.PAUSED);
+        campaign.changeStatus(CampaignStatus.PAUSED, START);
 
         assertThat(campaign.isPausedAt(PERIOD.endAt())).isFalse();
     }
@@ -256,7 +258,7 @@ class CampaignTest {
     @EnumSource(value = CampaignStatus.class, names = "PAUSED", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("MANIFEST-POL-001: 활성·비활성이면 일시 중지 중이 아니다")
     void notPausedWhenNotPausedStatus(CampaignStatus status) {
-        campaign.changeStatus(status);
+        campaign.changeStatus(status, START);
 
         assertThat(campaign.isPausedAt(START)).isFalse();
     }
@@ -273,9 +275,9 @@ class CampaignTest {
     })
     @DisplayName("캠페인 상태 변경: 활성·일시 중지는 서로 오가고 비활성으로 끝낼 수 있으며, 같은 상태로 바꾸면 그대로 둔다")
     void changesStatus(CampaignStatus from, CampaignStatus to) {
-        campaign.changeStatus(from);
+        campaign.changeStatus(from, START);
 
-        campaign.changeStatus(to);
+        campaign.changeStatus(to, START);
 
         assertThat(campaign.getStatus()).isEqualTo(to);
     }
@@ -284,11 +286,39 @@ class CampaignTest {
     @EnumSource(value = CampaignStatus.class, names = "INACTIVE", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("캠페인 상태 변경: 비활성 캠페인은 다시 활성·일시 중지로 바꿀 수 없다")
     void rejectsChangeFromInactive(CampaignStatus to) {
-        campaign.changeStatus(CampaignStatus.INACTIVE);
+        campaign.changeStatus(CampaignStatus.INACTIVE, START);
 
         assertThat(campaign.canChangeStatusTo(to)).isFalse();
-        assertThatThrownBy(() -> campaign.changeStatus(to)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> campaign.changeStatus(to, START)).isInstanceOf(IllegalStateException.class);
         assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.INACTIVE);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ACTIVE, PAUSED, PAUSED", "PAUSED, ACTIVE, RESUMED", "PAUSED, INACTIVE, DEACTIVATED"})
+    @DisplayName("#191: 관리자가 상태를 바꾸면 마지막 변경 사유를 수동 변경으로 남긴다")
+    void recordsManualStatusChange(CampaignStatus from, CampaignStatus to, CampaignChangeAction action) {
+        campaign.changeStatus(from, START);
+        Instant changedAt = START.plus(Duration.ofMinutes(1));
+
+        campaign.changeStatus(to, changedAt);
+
+        assertThat(campaign.getLastChange()).contains(CampaignChange.manual(action, changedAt));
+    }
+
+    @Test
+    @DisplayName("#191: 등록한 뒤 상태를 바꾼 적 없으면 마지막 변경 사유가 없다")
+    void hasNoLastChangeWhenNeverChanged() {
+        assertThat(campaign.getLastChange()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("#191: 같은 상태로 바꾸면 마지막 변경 사유를 덮어쓰지 않는다")
+    void keepsLastChangeWhenSameStatus() {
+        campaign.changeStatus(CampaignStatus.PAUSED, START);
+
+        campaign.changeStatus(CampaignStatus.PAUSED, START.plus(Duration.ofMinutes(1)));
+
+        assertThat(campaign.getLastChange()).contains(CampaignChange.manual(CampaignChangeAction.PAUSED, START));
     }
 
     @Test

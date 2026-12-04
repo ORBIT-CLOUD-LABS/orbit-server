@@ -521,7 +521,7 @@ class CampaignTargetingServiceTest {
     }
 
     private void updateStatus(Long campaignId, CampaignStatus status) {
-        em.find(Campaign.class, campaignId).changeStatus(status);
+        em.find(Campaign.class, campaignId).changeStatus(status, NOW);
         em.flush();
     }
 

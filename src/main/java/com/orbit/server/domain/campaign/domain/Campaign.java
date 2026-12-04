@@ -1,6 +1,7 @@
 package com.orbit.server.domain.campaign.domain;
 
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
+import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
@@ -192,17 +193,24 @@ public class Campaign {
     }
 
     /**
-     * 상태를 바꾼다. 일시 중지·비활성이 되면 체크인 대상 판정과 매니페스트 발급에서 빠지고, 재개하면 다시 대상이 된다.
+     * 관리자가 상태를 바꾼다. 일시 중지·비활성이 되면 체크인 대상 판정과 매니페스트 발급에서 빠지고, 재개하면 다시 대상이 된다. 바꾸면
+     * 마지막 변경 사유를 수동 변경으로 남기고, 지금과 같은 상태면 아무것도 바꾸지 않는다.
      *
      * @param target 바꿀 상태. null 불가
+     * @param changedAt 바꾼 시각. null 불가
      * @throws IllegalStateException 바꿀 수 없는 상태인 경우. 호출하는 쪽이 {@link #canChangeStatusTo} 로 먼저 확인한다
      */
-    public void changeStatus(CampaignStatus target) {
+    public void changeStatus(CampaignStatus target, Instant changedAt) {
         Objects.requireNonNull(target, "target");
+        Objects.requireNonNull(changedAt, "changedAt");
         if (!canChangeStatusTo(target)) {
             throw new IllegalStateException("캠페인 상태를 " + status + " 에서 " + target + " 로 바꿀 수 없습니다.");
         }
+        if (status == target) {
+            return;
+        }
         this.status = target;
+        this.lastChange = CampaignChange.manual(actionOfStatusChangeTo(target), changedAt);
     }
 
     /**
@@ -230,5 +238,14 @@ public class Campaign {
      */
     public Optional<CampaignChange> getLastChange() {
         return Optional.ofNullable(lastChange);
+    }
+
+    // 활성으로 바꾸는 것은 일시 중지에서 돌아오는 것뿐이다. 비활성은 되돌릴 수 없고, 같은 상태면 바꾸지 않는다
+    private static CampaignChangeAction actionOfStatusChangeTo(CampaignStatus target) {
+        return switch (target) {
+            case ACTIVE -> CampaignChangeAction.RESUMED;
+            case PAUSED -> CampaignChangeAction.PAUSED;
+            case INACTIVE -> CampaignChangeAction.DEACTIVATED;
+        };
     }
 }

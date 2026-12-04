@@ -2,10 +2,12 @@ package com.orbit.server.domain.campaign.service;
 
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
+import com.orbit.server.domain.campaign.domain.change.CampaignChangeTrigger;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
+import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ public class CampaignStatusChangeService {
 
     private final CampaignRepository campaignRepository;
     private final CampaignDetailService campaignDetailService;
+    private final Clock clock;
 
     /**
      * 캠페인 상태를 바꾼다. 지금과 같은 상태면 그대로 둔다.
@@ -44,10 +47,15 @@ public class CampaignStatusChangeService {
             throw new BusinessException(CampaignErrorCode.CAMPAIGN_STATUS_NOT_CHANGEABLE);
         }
         CampaignStatus previous = campaign.getStatus();
-        campaign.changeStatus(target);
-        // 상태 변경 이력은 테이블 대신 로그로 남긴다 (#161)
+        campaign.changeStatus(target, clock.instant());
+        // 캠페인에는 마지막 변경만 남으므로 상태 변경 이력은 로그로 남긴다 (#161)
         if (previous != target) {
-            log.info("캠페인 상태를 바꿨습니다: campaignId={}, from={}, to={}", campaignId, previous, target);
+            log.info(
+                    "캠페인 상태를 바꿨습니다: campaignId={}, from={}, to={}, trigger={}",
+                    campaignId,
+                    previous,
+                    target,
+                    CampaignChangeTrigger.MANUAL);
         }
         return campaignDetailService.getById(campaignId);
     }

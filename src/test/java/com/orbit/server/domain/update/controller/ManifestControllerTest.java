@@ -300,7 +300,7 @@ class ManifestControllerTest {
     }
 
     private void updateStatus(Long campaignId, CampaignStatus status) {
-        em.find(Campaign.class, campaignId).changeStatus(status);
+        em.find(Campaign.class, campaignId).changeStatus(status, Instant.now());
         em.flush();
     }
 
