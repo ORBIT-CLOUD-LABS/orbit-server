@@ -9,6 +9,7 @@ import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
+import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +26,12 @@ public class CampaignRegistrationService {
 
     private final ArtifactQueryService artifactQueryService;
     private final CampaignRepository campaignRepository;
+    private final RolloutAudienceCounter rolloutAudienceCounter;
+    private final Clock clock;
 
     /**
-     * 파일 잠금·확인 → 차종·목표 버전 검증 → 중복 진행 중(활성·일시 중지) 캠페인 확인 → 저장 순서로 등록한다.
+     * 파일 잠금·확인 → 차종·목표 버전 검증 → (카나리면) 첫 단계 대상 수 집계 → 중복 진행 중(활성·일시 중지) 캠페인 확인 → 저장 순서로
+     * 등록한다.
      *
      * <p>중복 확인은 대상 컬렉션이 여러 테이블에 걸쳐 DB 제약으로 막을 수 없어 앱에서 한다. 같은 요청이 동시에 이 확인을 통과하지
      * 않도록, 고른 파일 행을 커밋할 때까지 잠가 같은 파일의 등록 요청을 순서대로 처리한다.
@@ -35,7 +39,7 @@ public class CampaignRegistrationService {
      * @param command 등록 요청
      * @return 등록한 캠페인 ID
      * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND, 중복 진행 중 캠페인이 있으면 ACTIVE_CAMPAIGN_EXISTS
-     * @throws InvalidValueException 대상 차종이나 목표 버전이 파일과 다른 경우
+     * @throws InvalidValueException 대상 차종이나 목표 버전이 파일과 다르거나, 카나리 우선 지역·공장이 대상 밖에 있는 경우
      */
     // 파일 잠금을 저장·커밋까지 유지하고 대상 컬렉션을 지연 로딩해 비교하므로 조회부터 저장까지 한 트랜잭션으로 묶는다
     @Transactional
@@ -44,7 +48,8 @@ public class CampaignRegistrationService {
         ArtifactSummary artifact = artifactQueryService.lockAndGetById(command.artifactId());
         TargetRelease release = command.release();
         release.requireSameAs(new TargetRelease(artifact.model(), artifact.version()));
-        Campaign campaign = command.toCampaign();
+        // 카나리 캠페인은 등록이 곧 첫 단계 시작이라, 첫 단계의 경계를 계산할 대상 수를 지금 센다 (#190)
+        Campaign campaign = command.toCampaign(rolloutAudienceCounter::count, clock.instant());
         requireNoDuplicate(campaign, release.model());
         return campaignRepository.save(campaign).getId();
     }

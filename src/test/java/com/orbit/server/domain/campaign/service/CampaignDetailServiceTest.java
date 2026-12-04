@@ -15,7 +15,16 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignRolloutDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -76,8 +85,41 @@ class CampaignDetailServiceTest {
                         CampaignStatus.ACTIVE,
                         START,
                         END,
+                        null,
                         null));
         assertThat(detail.createdAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책과 현재 단계를 함께 조회하고 우선 값은 이름 순서로 담는다")
+    void getsRollout() {
+        Long artifactId = saveArtifact("1.1.0");
+        RolloutPolicy policy = new RolloutPolicy(
+                new RolloutSelection(RolloutSelectionMethod.REGION_PRIORITY, Set.of("US", "KR")),
+                new RolloutStages(List.of(5, 30, 100)),
+                new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
+                null);
+        CampaignCondition condition = new CampaignCondition(
+                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()),
+                VersionRange.unbounded(),
+                new CampaignPeriod(START, END));
+        Campaign campaign = campaignRepository.save(new Campaign(
+                new CampaignName("campaign"), artifactId, condition, policy, new StageAudience(0, 0), START));
+        em.flush();
+        em.clear();
+
+        CampaignRolloutDetail rollout = service.getById(campaign.getId()).rollout();
+
+        assertThat(rollout)
+                .isEqualTo(new CampaignRolloutDetail(
+                        RolloutSelectionMethod.REGION_PRIORITY,
+                        List.of("KR", "US"),
+                        List.of(5, 30, 100),
+                        RolloutPromotionMode.AUTO,
+                        new AutoPromotionCondition(95, 10, 60),
+                        null,
+                        1,
+                        START));
     }
 
     @Test

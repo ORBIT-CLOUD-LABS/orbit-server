@@ -46,7 +46,7 @@ public interface CampaignProgressRepository extends Repository<CampaignResultRec
      */
     // NOT EXISTS 는 uk_update_result_vehicle_campaign(vehicle_id, campaign_id) 로 차량마다 한 번에 확인한다
     @Query(value = """
-                    SELECT v.model, v.hw_version AS hwVersion, v.region, v.factory,
+                    SELECT v.external_id AS externalId, v.model, v.hw_version AS hwVersion, v.region, v.factory,
                            s.current_version AS currentVersion
                     FROM vehicle v
                         JOIN vehicle_state s ON s.vehicle_id = v.id

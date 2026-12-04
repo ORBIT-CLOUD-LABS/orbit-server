@@ -76,8 +76,8 @@ class CampaignProgressRepositoryTest {
 
         assertThat(campaignProgressRepository.findUnreportedVehicles(campaignId, "model-a"))
                 .containsExactlyInAnyOrder(
-                        new UnreportedVehicle("model-a", "hw-1", "KR", "factory-1", "1.0.0"),
-                        new UnreportedVehicle("model-a", "hw-1", "KR", "factory-1", "1.0.0"));
+                        new UnreportedVehicle("vehicle-002", "model-a", "hw-1", "KR", "factory-1", "1.0.0"),
+                        new UnreportedVehicle("vehicle-003", "model-a", "hw-1", "KR", "factory-1", "1.0.0"));
     }
 
     @Test

@@ -66,8 +66,8 @@ class CampaignRepositoryTest {
         Campaign paused = campaignRepository.save(campaignOf("model-a"));
         Campaign inactive = campaignRepository.save(campaignOf("model-a"));
         campaignRepository.save(campaignOf("model-b"));
-        paused.changeStatus(CampaignStatus.PAUSED);
-        inactive.changeStatus(CampaignStatus.INACTIVE);
+        paused.changeStatus(CampaignStatus.PAUSED, START);
+        inactive.changeStatus(CampaignStatus.INACTIVE, START);
         // 상태 CHECK 제약이 PAUSED 를 받는지도 확인하도록 DB 에 쓰고 다시 읽는다
         em.flush();
         em.clear();
@@ -84,8 +84,8 @@ class CampaignRepositoryTest {
         Campaign paused = campaignRepository.save(campaignOf("model-a"));
         Campaign inactive = campaignRepository.save(campaignOf("model-a"));
         campaignRepository.save(campaignOf("model-b"));
-        paused.changeStatus(CampaignStatus.PAUSED);
-        inactive.changeStatus(CampaignStatus.INACTIVE);
+        paused.changeStatus(CampaignStatus.PAUSED, START);
+        inactive.changeStatus(CampaignStatus.INACTIVE, START);
         em.flush();
         em.clear();
 

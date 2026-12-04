@@ -64,8 +64,8 @@ class CampaignRepositorySummaryTest {
         inactiveA = campaignRepository.save(campaignOf("model-a"));
         activeB = campaignRepository.save(campaignOf("model-b"));
         inactiveB = campaignRepository.save(campaignOf("model-b"));
-        inactiveA.changeStatus(CampaignStatus.INACTIVE);
-        inactiveB.changeStatus(CampaignStatus.INACTIVE);
+        inactiveA.changeStatus(CampaignStatus.INACTIVE, START);
+        inactiveB.changeStatus(CampaignStatus.INACTIVE, START);
         em.flush();
         em.clear();
     }
@@ -96,7 +96,7 @@ class CampaignRepositorySummaryTest {
     @DisplayName("캠페인 목록: 일시 중지 상태로 필터링하면 일시 중지한 캠페인만 조회한다")
     void findAllByPausedStatus() {
         Campaign paused = campaignRepository.save(campaignOf("model-a"));
-        paused.changeStatus(CampaignStatus.PAUSED);
+        paused.changeStatus(CampaignStatus.PAUSED, START);
         em.flush();
         em.clear();
 

@@ -5,7 +5,7 @@ import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import java.time.Instant;
 
 /**
- * 캠페인 상세 응답. 등록 요청과 같은 모양에 캠페인 ID·목표 버전·상태·등록 시각을 더한다.
+ * 캠페인 상세 응답. 등록 요청과 같은 모양에 캠페인 ID·목표 버전·상태·등록 시각과 카나리 진행 상태를 더한다.
  *
  * @param campaignId 캠페인 ID
  * @param name 캠페인 이름
@@ -16,6 +16,7 @@ import java.time.Instant;
  * @param startAt 적용 시작 시각
  * @param endAt 적용 종료 시각
  * @param createdAt 등록 시각
+ * @param rollout 카나리 정책과 진행 상태. 정책 없이 전체에 배포하는 캠페인이면 없다
  */
 public record CampaignDetailResponse(
         Long campaignId,
@@ -26,7 +27,8 @@ public record CampaignDetailResponse(
         CampaignStatus status,
         Instant startAt,
         Instant endAt,
-        Instant createdAt) {
+        Instant createdAt,
+        CampaignRolloutResponse rollout) {
 
     public static CampaignDetailResponse from(CampaignDetail detail) {
         return new CampaignDetailResponse(
@@ -38,6 +40,7 @@ public record CampaignDetailResponse(
                 detail.status(),
                 detail.startAt(),
                 detail.endAt(),
-                detail.createdAt());
+                detail.createdAt(),
+                CampaignRolloutResponse.from(detail.rollout()));
     }
 }
