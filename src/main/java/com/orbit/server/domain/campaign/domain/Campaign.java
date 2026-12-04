@@ -2,8 +2,11 @@ package com.orbit.server.domain.campaign.domain;
 
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
+import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
@@ -232,6 +235,26 @@ public class Campaign {
         }
         found.startNextStage(audience, promotedAt);
         this.lastChange = CampaignChange.manual(CampaignChangeAction.PROMOTED, promotedAt);
+    }
+
+    /**
+     * 진행 중인 카나리 정책의 아직 시작하지 않은 단계 비율과 승격 방식·자동 중단 기준을 바꾼다. 일시 중지 중에도 바꿀 수 있어, 실패로 멈춘
+     * 캠페인의 기준을 고친 뒤 재개할 수 있다. 상태 변경이 아니므로 마지막 변경 사유는 남기지 않는다. (#161)
+     *
+     * @param changedStages 바꾼 단계 비율. null 불가
+     * @param changedPromotion 바꾼 승격 방식. null 불가
+     * @param changedAutoHalt 바꾼 자동 중단 기준. null 이면 자동 중단을 쓰지 않는다
+     * @throws IllegalStateException 카나리 정책이 없거나 비활성으로 끝난 캠페인인 경우. 호출하는 쪽이 먼저 확인한다
+     * @throws InvalidValueException 단계 수가 다르거나 이미 시작한 단계의 비율이 다른 경우
+     */
+    public void changeRolloutPolicy(
+            RolloutStages changedStages, RolloutPromotion changedPromotion, AutoHaltCondition changedAutoHalt) {
+        CampaignRollout found =
+                getRollout().orElseThrow(() -> new IllegalStateException("카나리 정책이 없는 캠페인은 정책을 바꿀 수 없습니다: " + id));
+        if (status == CampaignStatus.INACTIVE) {
+            throw new IllegalStateException("비활성 캠페인은 카나리 정책을 바꿀 수 없습니다: " + id);
+        }
+        found.changePolicy(changedStages, changedPromotion, changedAutoHalt);
     }
 
     /**

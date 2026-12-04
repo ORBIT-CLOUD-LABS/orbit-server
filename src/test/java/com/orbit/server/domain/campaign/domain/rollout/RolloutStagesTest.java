@@ -1,6 +1,7 @@
 package com.orbit.server.domain.campaign.domain.rollout;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.global.error.InvalidValueException;
@@ -10,6 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class RolloutStagesTest {
@@ -96,6 +98,30 @@ class RolloutStagesTest {
 
         assertThatThrownBy(() -> stages.cumulativePercentAt(stage)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> stages.isLast(stage)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {"1 | 5,50,100", "1 | 5,6,100", "2 | 5,30,100", "3 | 5,30,100"})
+    @DisplayName("#191: 이미 시작한 단계의 비율이 그대로면 남은 단계 비율을 바꿀 수 있다")
+    void allowsChangingUnstartedStages(int currentStage, String changed) {
+        RolloutStages stages = new RolloutStages(List.of(5, 30, 100));
+
+        assertThatCode(() -> stages.requireChangeableTo(new RolloutStages(parse(changed)), currentStage))
+                .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {"1 | 6,30,100", "2 | 5,31,100", "2 | 5,29,100", "3 | 5,30,99,100"})
+    @DisplayName("#191: 이미 시작한 단계의 비율을 바꾸거나 단계 수를 바꾸면 거부한다")
+    void rejectsChangingStartedStagesOrCount(int currentStage, String changed) {
+        RolloutStages stages = new RolloutStages(List.of(5, 30, 100));
+
+        assertThatThrownBy(() -> stages.requireChangeableTo(new RolloutStages(parse(changed)), currentStage))
+                .isInstanceOf(InvalidValueException.class);
     }
 
     private static List<Integer> parse(String percents) {

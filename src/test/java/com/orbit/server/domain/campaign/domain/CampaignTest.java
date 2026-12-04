@@ -5,14 +5,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
+import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
+import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -389,6 +398,107 @@ class CampaignTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThat(rolling.getLastChange())
                 .contains(CampaignChange.manual(CampaignChangeAction.PROMOTED, lastPromotedAt));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CampaignStatus.class, names = "INACTIVE", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("#191: 활성·일시 중지 캠페인은 남은 단계 비율과 승격·중단 기준을 바꿀 수 있고, 사유는 남기지 않는다")
+    void changesRolloutPolicy(CampaignStatus status) {
+        Campaign rolling = rolloutCampaign();
+        rolling.changeStatus(status, START);
+        CampaignChange lastChange = rolling.getLastChange().orElse(null);
+        AutoPromotionCondition autoCondition = new AutoPromotionCondition(95, 10, 60);
+        AutoHaltCondition autoHalt = new AutoHaltCondition(5, 20);
+
+        rolling.changeRolloutPolicy(
+                new RolloutStages(List.of(1, 50, 100)),
+                new RolloutPromotion(RolloutPromotionMode.AUTO, autoCondition),
+                autoHalt);
+
+        RolloutPolicy policy = rolling.getRollout().orElseThrow().getPolicy();
+        assertThat(policy.getStages().getCumulativePercents()).containsExactly(1, 50, 100);
+        assertThat(policy.getPromotion().getMode()).isEqualTo(RolloutPromotionMode.AUTO);
+        assertThat(policy.getPromotion().getAutoCondition()).contains(autoCondition);
+        assertThat(policy.getAutoHalt()).contains(autoHalt);
+        assertThat(policy.getSelection().getMethod()).isEqualTo(RolloutSelectionMethod.RATIO);
+        assertThat(rolling.getLastChange()).isEqualTo(Optional.ofNullable(lastChange));
+    }
+
+    @Test
+    @DisplayName("#191: 정책을 바꿔도 현재 단계의 경계는 그대로라 이미 포함된 차량은 그대로 포함된다")
+    void keepsIncludedVehiclesWhenPolicyChanged() {
+        Campaign rolling = rolloutCampaign();
+        rolling.promote(NO_VEHICLES, START);
+
+        rolling.changeRolloutPolicy(
+                new RolloutStages(List.of(1, 10, 100)),
+                new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
+                null);
+
+        // 2단계 10% = 버킷 100,000 미만
+        CampaignRollout rollout = rolling.getRollout().orElseThrow();
+        assertThat(rollout.getCurrentStage()).isEqualTo(2);
+        assertThat(rollout.includes(new RolloutBucket(99_999), "KR", "factory-1"))
+                .isTrue();
+        assertThat(rollout.includes(new RolloutBucket(100_000), "KR", "factory-1"))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("#191: 바꾼 단계 비율은 다음 승격의 경계에 쓴다")
+    void usesChangedStagesOnNextPromotion() {
+        Campaign rolling = new Campaign(
+                new CampaignName("campaign"),
+                ARTIFACT_ID,
+                conditionOf(TARGET, RANGE),
+                new RolloutPolicy(
+                        new RolloutSelection(RolloutSelectionMethod.RATIO, null),
+                        new RolloutStages(List.of(1, 10, 50, 100)),
+                        new RolloutPromotion(RolloutPromotionMode.MANUAL, null),
+                        null),
+                NO_VEHICLES,
+                START);
+
+        rolling.changeRolloutPolicy(
+                new RolloutStages(List.of(1, 20, 50, 100)),
+                new RolloutPromotion(RolloutPromotionMode.MANUAL, null),
+                null);
+        rolling.promote(NO_VEHICLES, START);
+
+        // 2단계 20% = 버킷 200,000 미만
+        CampaignRollout rollout = rolling.getRollout().orElseThrow();
+        assertThat(rollout.includes(new RolloutBucket(199_999), "KR", "factory-1"))
+                .isTrue();
+        assertThat(rollout.includes(new RolloutBucket(200_000), "KR", "factory-1"))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("#191: 이미 시작한 단계의 비율을 바꾸면 거부하고 정책을 그대로 둔다")
+    void rejectsChangingStartedStage() {
+        Campaign rolling = rolloutCampaign();
+
+        assertThatThrownBy(() -> rolling.changeRolloutPolicy(
+                        new RolloutStages(List.of(2, 10, 100)),
+                        new RolloutPromotion(RolloutPromotionMode.MANUAL, null),
+                        null))
+                .isInstanceOf(InvalidValueException.class);
+        assertThat(rolling.getRollout().orElseThrow().getPolicy().getStages().getCumulativePercents())
+                .containsExactly(1, 10, 100);
+    }
+
+    @Test
+    @DisplayName("#191: 카나리 정책이 없거나 비활성 캠페인은 정책을 바꿀 수 없다")
+    void rejectsPolicyChangeWithoutRolloutOrWhenInactive() {
+        Campaign rolling = rolloutCampaign();
+        rolling.changeStatus(CampaignStatus.INACTIVE, START);
+        RolloutStages stages = new RolloutStages(List.of(1, 10, 100));
+        RolloutPromotion promotion = new RolloutPromotion(RolloutPromotionMode.MANUAL, null);
+
+        assertThatThrownBy(() -> campaign.changeRolloutPolicy(stages, promotion, null))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> rolling.changeRolloutPolicy(stages, promotion, null))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     // 단계 [1, 10, 100]·수동 승격
