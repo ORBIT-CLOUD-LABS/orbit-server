@@ -3,6 +3,7 @@ package com.orbit.server.domain.campaign.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -24,6 +25,7 @@ import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
+import com.orbit.server.domain.campaign.dto.command.ChangeRolloutPolicyCommand;
 import com.orbit.server.domain.campaign.dto.command.RegisterCampaignCommand;
 import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
 import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
@@ -36,6 +38,7 @@ import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
 import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
+import com.orbit.server.domain.campaign.service.RolloutPolicyChangeService;
 import com.orbit.server.domain.campaign.service.RolloutPromotionService;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.CommonErrorCode;
@@ -73,6 +76,7 @@ class CampaignAdminControllerTest {
     private CampaignDetailService campaignDetailService;
     private CampaignStatusChangeService campaignStatusChangeService;
     private RolloutPromotionService rolloutPromotionService;
+    private RolloutPolicyChangeService rolloutPolicyChangeService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -82,12 +86,14 @@ class CampaignAdminControllerTest {
         campaignDetailService = mock(CampaignDetailService.class);
         campaignStatusChangeService = mock(CampaignStatusChangeService.class);
         rolloutPromotionService = mock(RolloutPromotionService.class);
+        rolloutPolicyChangeService = mock(RolloutPolicyChangeService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new CampaignAdminController(
                         campaignRegistrationService,
                         campaignListService,
                         campaignDetailService,
                         campaignStatusChangeService,
-                        rolloutPromotionService))
+                        rolloutPromotionService,
+                        rolloutPolicyChangeService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -562,6 +568,91 @@ class CampaignAdminControllerTest {
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
 
         verify(rolloutPromotionService, never()).promote(any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("#191: 카나리 정책 변경: 바뀐 뒤 값을 커맨드로 넘기고 캠페인 상세를 200 으로 응답한다")
+    void changesRolloutPolicy() throws Exception {
+        given(rolloutPolicyChangeService.changePolicy(any(), any())).willReturn(detailWithoutRollout());
+
+        performChangeRolloutPolicy("""
+                        {"stages": [1, 50, 100], "promotion": "AUTO",
+                         "autoPromotion": {"minSuccessRate": 95, "minReportCount": 10, "minWaitMinutes": 60},
+                         "autoHalt": {"maxFailureRate": 5, "minReportCount": 20}}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
+                .andExpect(jsonPath("$.data.campaignId").value(1));
+
+        ArgumentCaptor<ChangeRolloutPolicyCommand> command = ArgumentCaptor.forClass(ChangeRolloutPolicyCommand.class);
+        verify(rolloutPolicyChangeService).changePolicy(eq(1L), command.capture());
+        assertThat(command.getValue().stages().getCumulativePercents()).containsExactly(1, 50, 100);
+        assertThat(command.getValue().promotion().getAutoCondition()).contains(new AutoPromotionCondition(95, 10, 60));
+        assertThat(command.getValue().autoHalt()).isEqualTo(new AutoHaltCondition(5, 20));
+    }
+
+    @Test
+    @DisplayName("#191: 카나리 정책 변경: 자동 중단 기준을 생략하면 자동 중단을 끄는 커맨드를 넘긴다")
+    void turnsOffAutoHaltWhenOmitted() throws Exception {
+        given(rolloutPolicyChangeService.changePolicy(any(), any())).willReturn(detailWithoutRollout());
+
+        performChangeRolloutPolicy("""
+                        {"stages": [1, 10, 100], "promotion": "MANUAL"}""").andExpect(status().isOk());
+
+        ArgumentCaptor<ChangeRolloutPolicyCommand> command = ArgumentCaptor.forClass(ChangeRolloutPolicyCommand.class);
+        verify(rolloutPolicyChangeService).changePolicy(any(), command.capture());
+        assertThat(command.getValue().autoHalt()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"promotion\": \"MANUAL\"}",
+                "{\"stages\": [1, 10, 100]}",
+                "{\"stages\": [1, 10, 90], \"promotion\": \"MANUAL\"}",
+                "{\"stages\": [1, 10, 100], \"promotion\": \"AUTO\"}",
+                "{\"stages\": [1, 10, 100], \"promotion\": \"MANUAL\", \"autoHalt\": {\"maxFailureRate\": 5}}"
+            })
+    @DisplayName("#191: 카나리 정책 변경: 값이 없거나 정책 규칙을 어기면 400 INVALID_INPUT 이고 바꾸지 않는다")
+    void rejectsInvalidRolloutPolicy(String body) throws Exception {
+        performChangeRolloutPolicy(body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+
+        verify(rolloutPolicyChangeService, never()).changePolicy(any(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = CampaignErrorCode.class,
+            names = {"ROLLOUT_NOT_CONFIGURED", "ROLLOUT_POLICY_NOT_CHANGEABLE"})
+    @DisplayName("#191: 카나리 정책 변경: 지금 캠페인 상태로 바꿀 수 없으면 409 와 그 이유의 코드로 응답한다")
+    void respondsRolloutPolicyNotChangeable(CampaignErrorCode errorCode) throws Exception {
+        given(rolloutPolicyChangeService.changePolicy(any(), any())).willThrow(new BusinessException(errorCode));
+
+        performChangeRolloutPolicy("""
+                        {"stages": [1, 10, 100], "promotion": "MANUAL"}""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()));
+    }
+
+    private CampaignDetail detailWithoutRollout() {
+        return new CampaignDetail(
+                1L,
+                "campaign",
+                10L,
+                "1.1.0",
+                new CampaignTargetDetail("model-a", List.of(), List.of(), List.of(), null, null),
+                CampaignStatus.ACTIVE,
+                Instant.parse(START_AT),
+                Instant.parse(END_AT),
+                Instant.parse(CREATED_AT),
+                null);
+    }
+
+    private ResultActions performChangeRolloutPolicy(String body) throws Exception {
+        return mockMvc.perform(patch(URL + "/1/rollout")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private ResultActions performPromote(String body) throws Exception {

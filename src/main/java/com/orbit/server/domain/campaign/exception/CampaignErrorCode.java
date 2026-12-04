@@ -27,7 +27,8 @@ public enum CampaignErrorCode implements ErrorCode {
     CAMPAIGN_NOT_PROMOTABLE(HttpStatus.CONFLICT, "활성이고 적용 기간 안인 캠페인만 승격할 수 있습니다."),
     // 관리자가 본 단계와 지금 단계가 다르다. 그 사이 다른 승격이 반영됐으므로 한 단계 더 올리지 않는다
     ROLLOUT_STAGE_CHANGED(HttpStatus.CONFLICT, "카나리 단계가 이미 바뀌었습니다. 현재 단계를 다시 확인하세요."),
-    ROLLOUT_LAST_STAGE(HttpStatus.CONFLICT, "카나리 마지막 단계라 승격할 수 없습니다.");
+    ROLLOUT_LAST_STAGE(HttpStatus.CONFLICT, "카나리 마지막 단계라 승격할 수 없습니다."),
+    ROLLOUT_POLICY_NOT_CHANGEABLE(HttpStatus.CONFLICT, "비활성 캠페인의 카나리 정책은 바꿀 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;
