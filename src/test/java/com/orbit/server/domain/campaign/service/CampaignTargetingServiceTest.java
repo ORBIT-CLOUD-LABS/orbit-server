@@ -23,7 +23,7 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
-import com.orbit.server.domain.campaign.dto.command.ReportedVehicleResult;
+import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.AutoPromotionProgressDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignChangeDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
@@ -504,10 +504,10 @@ class CampaignTargetingServiceTest {
         List<String> firstStage = vehicleIdsInBucket(campaignId, 0, ONE_PERCENT, 2);
         List<String> secondStage = vehicleIdsInBucket(campaignId, ONE_PERCENT, TEN_PERCENT, 3);
         List<String> outside = vehicleIdsInBucket(campaignId, TEN_PERCENT, RolloutBucket.SIZE, 2);
-        List<ReportedVehicleResult> reported = List.of(
-                new ReportedVehicleResult(firstStage.get(0), "KR", "factory-1", true),
-                new ReportedVehicleResult(secondStage.get(0), "KR", "factory-1", false),
-                new ReportedVehicleResult(outside.get(0), "KR", "factory-1", true));
+        List<ReportedVehicleCommand> reported = List.of(
+                new ReportedVehicleCommand(firstStage.get(0), "KR", "factory-1", true),
+                new ReportedVehicleCommand(secondStage.get(0), "KR", "factory-1", false),
+                new ReportedVehicleCommand(outside.get(0), "KR", "factory-1", true));
         List<TargetVehicleCriteria> unreported = List.of(
                 vehicleOf(firstStage.get(1), "KR"),
                 vehicleOf(secondStage.get(1), "KR"),
@@ -554,7 +554,7 @@ class CampaignTargetingServiceTest {
         String firstStage = vehicleIdInBucket(campaignId, ONE_PERCENT, TEN_PERCENT);
 
         CampaignRolloutProgress progress = getRolloutProgress(
-                        campaignId, List.of(new ReportedVehicleResult(firstStage, "KR", "factory-1", true)), List.of())
+                        campaignId, List.of(new ReportedVehicleCommand(firstStage, "KR", "factory-1", true)), List.of())
                 .orElseThrow();
 
         assertThat(progress.stages())
@@ -570,7 +570,7 @@ class CampaignTargetingServiceTest {
         String firstStage = vehicleIdInBucket(campaignId, 0, ONE_PERCENT);
 
         CampaignRolloutProgress progress = getRolloutProgress(
-                        campaignId, List.of(new ReportedVehicleResult(firstStage, "KR", "factory-1", true)), List.of())
+                        campaignId, List.of(new ReportedVehicleCommand(firstStage, "KR", "factory-1", true)), List.of())
                 .orElseThrow();
 
         assertThat(progress.autoPromotion())
@@ -586,7 +586,7 @@ class CampaignTargetingServiceTest {
     }
 
     private Optional<CampaignRolloutProgress> getRolloutProgress(
-            Long campaignId, List<ReportedVehicleResult> reported, List<TargetVehicleCriteria> unreported) {
+            Long campaignId, List<ReportedVehicleCommand> reported, List<TargetVehicleCriteria> unreported) {
         em.flush();
         em.clear();
         return service.getRolloutProgress(campaignId, reported, unreported, NOW);

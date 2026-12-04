@@ -9,7 +9,7 @@ import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionProgress;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStageTally;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
-import com.orbit.server.domain.campaign.dto.command.ReportedVehicleResult;
+import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -144,7 +144,7 @@ public class CampaignTargetingService {
     // 경계를 저장하지 않은 앞 단계는 지금 센 대상 수로 다시 계산한다(CampaignRollout.tally). 체크인 경로가 아니라 집계 쿼리를 더해도 된다
     public Optional<CampaignRolloutProgress> getRolloutProgress(
             Long campaignId,
-            List<ReportedVehicleResult> reported,
+            List<ReportedVehicleCommand> reported,
             List<TargetVehicleCriteria> unreported,
             Instant now) {
         Campaign campaign = getCampaign(campaignId);
@@ -154,7 +154,7 @@ public class CampaignTargetingService {
     private CampaignRolloutProgress rolloutProgressOf(
             Campaign campaign,
             CampaignRollout rollout,
-            List<ReportedVehicleResult> reported,
+            List<ReportedVehicleCommand> reported,
             List<TargetVehicleCriteria> unreported,
             Instant now) {
         StageAudience audience = rolloutAudienceCounter.count(

@@ -1,6 +1,6 @@
 package com.orbit.server.domain.monitoring.service;
 
-import com.orbit.server.domain.campaign.dto.command.ReportedVehicleResult;
+import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
@@ -66,17 +66,17 @@ public class CampaignStatsService {
         if (campaign.rollout() == null) {
             return null;
         }
-        List<ReportedVehicleResult> reported =
+        List<ReportedVehicleCommand> reported =
                 campaignProgressRepository.findReportedVehicles(campaign.campaignId()).stream()
-                        .map(CampaignStatsService::toResult)
+                        .map(CampaignStatsService::toCommand)
                         .toList();
         return campaignTargetingService
                 .getRolloutProgress(campaign.campaignId(), reported, unreported, clock.instant())
                 .orElse(null);
     }
 
-    private static ReportedVehicleResult toResult(ReportedVehicle vehicle) {
-        return new ReportedVehicleResult(
+    private static ReportedVehicleCommand toCommand(ReportedVehicle vehicle) {
+        return new ReportedVehicleCommand(
                 vehicle.externalId(), vehicle.region(), vehicle.factory(), vehicle.succeeded());
     }
 
