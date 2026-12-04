@@ -34,6 +34,13 @@ public record CampaignRolloutProgress(
     }
 
     /**
+     * @return 캠페인 전체의 진행 중 차량 수. 단계별 진행 중 수와 대기를 더한다. {@code countPendingTargets} 와 같은 값이다
+     */
+    public long inProgress() {
+        return stages.stream().mapToLong(StageProgress::inProgress).sum() + waiting;
+    }
+
+    /**
      * @param campaign 카나리 정책이 있는 캠페인
      * @param rollout 캠페인의 카나리 정책과 진행 상태
      * @param stages 1 단계부터 현재 단계까지의 진행 현황

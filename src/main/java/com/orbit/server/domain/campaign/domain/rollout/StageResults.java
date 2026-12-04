@@ -10,8 +10,6 @@ import java.util.OptionalDouble;
  */
 public record StageResults(long succeeded, long failed) {
 
-    private static final int FULL_PERCENT = 100;
-
     public StageResults {
         if (succeeded < 0 || failed < 0) {
             throw new IllegalArgumentException("결과 수는 0 이상이어야 합니다: " + succeeded + "/" + failed);
@@ -32,7 +30,7 @@ public record StageResults(long succeeded, long failed) {
         if (reportCount() == 0) {
             return OptionalDouble.empty();
         }
-        return OptionalDouble.of((double) succeeded * FULL_PERCENT / reportCount());
+        return OptionalDouble.of((double) succeeded * RolloutStages.FULL_PERCENT / reportCount());
     }
 
     /**
@@ -42,6 +40,6 @@ public record StageResults(long succeeded, long failed) {
      * @return 보고가 있고 성공률이 기준 이상이면 true
      */
     public boolean successRateAtLeast(int percent) {
-        return reportCount() > 0 && succeeded * FULL_PERCENT >= (long) percent * reportCount();
+        return reportCount() > 0 && succeeded * RolloutStages.FULL_PERCENT >= (long) percent * reportCount();
     }
 }

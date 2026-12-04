@@ -53,8 +53,12 @@ public class CampaignStatsService {
                         .stream()
                         .map(CampaignStatsService::toCriteria)
                         .toList();
-        long inProgress = campaignTargetingService.countPendingTargets(campaignId, unreported);
-        return CampaignStats.of(campaignId, results, inProgress, rolloutProgressOf(campaign, unreported));
+        CampaignRolloutProgress rollout = rolloutProgressOf(campaign, unreported);
+        // 카나리 캠페인은 단계별 집계가 같은 기준으로 진행 중 차량을 이미 걸렀으므로 다시 거르지 않는다
+        long inProgress = rollout != null
+                ? rollout.inProgress()
+                : campaignTargetingService.countPendingTargets(campaignId, unreported);
+        return CampaignStats.of(campaignId, results, inProgress, rollout);
     }
 
     // 카나리 정책이 없는 캠페인은 단계별 집계에 쓸 조회를 하지 않아 지금과 같은 쿼리로 끝낸다 (#192)
