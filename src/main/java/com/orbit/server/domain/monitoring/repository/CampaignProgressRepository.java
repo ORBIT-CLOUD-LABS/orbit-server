@@ -2,6 +2,7 @@ package com.orbit.server.domain.monitoring.repository;
 
 import com.orbit.server.domain.monitoring.domain.CampaignResultRecord;
 import com.orbit.server.domain.monitoring.dto.projection.CampaignResultCount;
+import com.orbit.server.domain.monitoring.dto.projection.ReportedVehicle;
 import com.orbit.server.domain.monitoring.dto.projection.UnreportedVehicle;
 import java.util.List;
 import org.springframework.data.jpa.repository.Query;
@@ -59,4 +60,21 @@ public interface CampaignProgressRepository extends Repository<CampaignResultRec
                       )
                     """, nativeQuery = true)
     List<UnreportedVehicle> findUnreportedVehicles(@Param("campaignId") Long campaignId, @Param("model") String model);
+
+    /**
+     * 캠페인에 업데이트 결과를 보고한 차량과 그 결과를 조회한다. 카나리 단계별 집계의 입력이다. (#192)
+     *
+     * <p>단계는 지금 차량의 지역·생산 공장으로 판정하므로 결과를 보고한 때가 아니라 지금 차량 값을 읽는다. 체크인 판정과 같다.
+     *
+     * @param campaignId 캠페인 ID
+     * @return 결과마다 한 행. 결과는 차량·캠페인당 하나다. 없으면 빈 목록
+     */
+    // idx_update_result_campaign_result(campaign_id, result) 로 캠페인의 결과를 좁히고 차량은 PK 로 붙인다
+    @Query(value = """
+                    SELECT v.external_id AS externalId, v.region, v.factory, r.result
+                    FROM update_result r
+                        JOIN vehicle v ON v.id = r.vehicle_id
+                    WHERE r.campaign_id = :campaignId
+                    """, nativeQuery = true)
+    List<ReportedVehicle> findReportedVehicles(@Param("campaignId") Long campaignId);
 }
