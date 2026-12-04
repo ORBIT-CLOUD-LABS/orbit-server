@@ -135,7 +135,7 @@ public class CampaignAdminController {
      * 카나리 캠페인을 다음 단계로 승격한다. 승격 방식이 자동이어도 수동으로 승격할 수 있다. (#161)
      *
      * @param campaignId 캠페인 ID
-     * @param request 관리자가 보고 승격하려는 현재 단계. 없거나 1 보다 작으면 400 INVALID_INPUT
+     * @param request 관리자가 보고 승격하려는 현재 단계. 없거나 1 보다 작거나 단계 수보다 크면 400 INVALID_INPUT
      * @return 200 과 승격한 캠페인 상세
      */
     @PostMapping("/{campaignId}/rollout/promote")

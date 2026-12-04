@@ -36,6 +36,7 @@ import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
 import com.orbit.server.domain.vehicle.repository.VehicleRepository;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
@@ -178,6 +179,16 @@ class RolloutPromotionServiceTest {
         assertRejected(campaignId, 1, CampaignErrorCode.ROLLOUT_STAGE_CHANGED);
         assertThat(reload(campaignId).getRollout().orElseThrow().getCurrentStage())
                 .isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("#191: 정책에 없는 단계를 요청하면 단계가 바뀐 것이 아니라 InvalidValueException 이다")
+    void rejectsStageBeyondStageCount() {
+        Long campaignId = saveAndClear(RolloutPolicyFixture.ratio(), currentPeriod());
+
+        assertThatThrownBy(() -> service.promote(campaignId, 4)).isInstanceOf(InvalidValueException.class);
+        assertThat(reload(campaignId).getRollout().orElseThrow().getCurrentStage())
+                .isEqualTo(1);
     }
 
     @Test

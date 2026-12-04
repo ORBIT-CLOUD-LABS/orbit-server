@@ -124,6 +124,17 @@ class RolloutStagesTest {
                 .isInstanceOf(InvalidValueException.class);
     }
 
+    @Test
+    @DisplayName("#191: 1 부터 단계 수까지만 정책에 있는 단계다")
+    void containsOnlyStagesWithinCount() {
+        RolloutStages stages = new RolloutStages(List.of(5, 30, 100));
+
+        assertThat(stages.contains(1)).isTrue();
+        assertThat(stages.contains(3)).isTrue();
+        assertThat(stages.contains(0)).isFalse();
+        assertThat(stages.contains(4)).isFalse();
+    }
+
     private static List<Integer> parse(String percents) {
         return Arrays.stream(percents.split(",")).map(Integer::valueOf).toList();
     }

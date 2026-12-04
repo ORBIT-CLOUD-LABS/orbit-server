@@ -8,6 +8,7 @@ import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.error.InvalidValueException;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class RolloutPromotionService {
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 카나리 정책이 없으면 ROLLOUT_NOT_CONFIGURED, 활성이고 적용 기간
      *     안이 아니면 CAMPAIGN_NOT_PROMOTABLE, 지금 단계가 요청한 단계가 아니면 ROLLOUT_STAGE_CHANGED, 마지막 단계면
      *     ROLLOUT_LAST_STAGE
+     * @throws InvalidValueException 요청한 단계가 정책의 단계 수보다 큰 경우
      */
     // 잠금을 커밋까지 유지하고, 변경 감지로 저장한 단계를 같은 영속성 컨텍스트에서 상세로 읽도록 한 트랜잭션으로 묶는다.
     // 대상 수는 같은 DB 의 집계라 외부 호출이 아니므로 잠금 안에서 센다. 잠금 밖에서 세면 그 사이 승격된 단계의 대상 수를 쓸 수 있다
@@ -71,6 +73,10 @@ public class RolloutPromotionService {
     private static CampaignRollout requirePromotable(Campaign campaign, int fromStage, Instant now) {
         CampaignRollout rollout = campaign.getRollout()
                 .orElseThrow(() -> new BusinessException(CampaignErrorCode.ROLLOUT_NOT_CONFIGURED));
+        // 정책에 없는 단계는 바뀐 단계가 아니라 잘못된 입력이다. 409 로 답하면 클라이언트가 같은 값으로 다시 시도한다
+        if (!rollout.getPolicy().hasStage(fromStage)) {
+            throw new InvalidValueException("카나리 정책에 없는 단계입니다: " + fromStage);
+        }
         if (!campaign.isActiveAt(now)) {
             throw new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_PROMOTABLE);
         }

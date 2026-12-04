@@ -91,6 +91,11 @@ public class RolloutPolicy {
         return stages.isLast(stage);
     }
 
+    /** {@link RolloutStages#contains} 와 같다. */
+    public boolean hasStage(int stage) {
+        return stages.contains(stage);
+    }
+
     /**
      * @return 자동 중단 기준. 자동 중단을 쓰지 않으면 빈 값
      */

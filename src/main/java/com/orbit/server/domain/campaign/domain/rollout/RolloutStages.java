@@ -98,8 +98,16 @@ public class RolloutStages {
         }
     }
 
+    /**
+     * @param stage 단계. 1 부터 센다
+     * @return 정책에 있는 단계면 true
+     */
+    public boolean contains(int stage) {
+        return stage >= 1 && stage <= cumulativePercents.size();
+    }
+
     private void requireStageWithin(int stage) {
-        if (stage < 1 || stage > cumulativePercents.size()) {
+        if (!contains(stage)) {
             throw new IllegalArgumentException("단계는 1~" + cumulativePercents.size() + " 사이여야 합니다: " + stage);
         }
     }
