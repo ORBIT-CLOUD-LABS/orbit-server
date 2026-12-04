@@ -4,6 +4,8 @@ import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
 import com.orbit.server.domain.campaign.dto.request.ChangeCampaignStatusRequest;
+import com.orbit.server.domain.campaign.dto.request.ChangeRolloutPolicyRequest;
+import com.orbit.server.domain.campaign.dto.request.PromoteRolloutRequest;
 import com.orbit.server.domain.campaign.dto.request.RegisterCampaignRequest;
 import com.orbit.server.domain.campaign.dto.response.CampaignDetailResponse;
 import com.orbit.server.domain.campaign.dto.response.CampaignListResponse;
@@ -14,6 +16,8 @@ import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
 import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
+import com.orbit.server.domain.campaign.service.RolloutPolicyChangeService;
+import com.orbit.server.domain.campaign.service.RolloutPromotionService;
 import com.orbit.server.global.openapi.ApiErrorCodes;
 import com.orbit.server.global.openapi.ApiTags;
 import com.orbit.server.global.response.ApiResponse;
@@ -42,6 +46,8 @@ public class CampaignAdminController {
     private final CampaignListService campaignListService;
     private final CampaignDetailService campaignDetailService;
     private final CampaignStatusChangeService campaignStatusChangeService;
+    private final RolloutPromotionService rolloutPromotionService;
+    private final RolloutPolicyChangeService rolloutPolicyChangeService;
 
     /**
      * 대상 조건·목표 버전·기간으로 캠페인을 등록한다. 등록 즉시 활성 상태가 된다. (CAMPAIGN-REQ-001 / CAMPAIGN-POL-001)
@@ -123,5 +129,46 @@ public class CampaignAdminController {
             @PathVariable Long campaignId, @Valid @RequestBody ChangeCampaignStatusRequest request) {
         return ApiResponse.success(
                 CampaignDetailResponse.from(campaignStatusChangeService.changeStatus(campaignId, request.status())));
+    }
+
+    /**
+     * 카나리 캠페인을 다음 단계로 승격한다. 승격 방식이 자동이어도 수동으로 승격할 수 있다. (#161)
+     *
+     * @param campaignId 캠페인 ID
+     * @param request 관리자가 보고 승격하려는 현재 단계. 없거나 1 보다 작거나 단계 수보다 크면 400 INVALID_INPUT
+     * @return 200 과 승격한 캠페인 상세
+     */
+    @PostMapping("/{campaignId}/rollout/promote")
+    @ApiErrorCodes(
+            type = CampaignErrorCode.class,
+            codes = {
+                "CAMPAIGN_NOT_FOUND",
+                "ROLLOUT_NOT_CONFIGURED",
+                "CAMPAIGN_NOT_PROMOTABLE",
+                "ROLLOUT_STAGE_CHANGED",
+                "ROLLOUT_LAST_STAGE"
+            })
+    public ApiResponse<CampaignDetailResponse> promote(
+            @PathVariable Long campaignId, @Valid @RequestBody PromoteRolloutRequest request) {
+        return ApiResponse.success(
+                CampaignDetailResponse.from(rolloutPromotionService.promote(campaignId, request.fromStage())));
+    }
+
+    /**
+     * 진행 중인 카나리 캠페인의 아직 시작하지 않은 단계 비율과 승격 방식·자동 중단 기준을 바꾼다. 선정 방식·단계 수·이미 시작한 단계의
+     * 비율은 바꿀 수 없고, 이미 포함된 차량은 그대로 포함된다. 일시 중지한 캠페인도 바꿀 수 있다. (#161)
+     *
+     * @param campaignId 캠페인 ID
+     * @param request 바뀐 뒤 단계 비율·승격 방식·자동 승격 조건·자동 중단 기준 전체. 규칙을 어기면 400 INVALID_INPUT
+     * @return 200 과 정책을 바꾼 캠페인 상세
+     */
+    @PatchMapping("/{campaignId}/rollout")
+    @ApiErrorCodes(
+            type = CampaignErrorCode.class,
+            codes = {"CAMPAIGN_NOT_FOUND", "ROLLOUT_NOT_CONFIGURED", "ROLLOUT_POLICY_NOT_CHANGEABLE"})
+    public ApiResponse<CampaignDetailResponse> changeRolloutPolicy(
+            @PathVariable Long campaignId, @Valid @RequestBody ChangeRolloutPolicyRequest request) {
+        return ApiResponse.success(
+                CampaignDetailResponse.from(rolloutPolicyChangeService.changePolicy(campaignId, request.toCommand())));
     }
 }

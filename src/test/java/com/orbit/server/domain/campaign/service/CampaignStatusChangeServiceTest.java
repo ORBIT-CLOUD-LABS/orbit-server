@@ -15,6 +15,9 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.domain.change.CampaignChange;
+import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
+import com.orbit.server.domain.campaign.domain.change.CampaignChangeTrigger;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -79,6 +82,24 @@ class CampaignStatusChangeServiceTest {
 
         assertThat(resumed.status()).isEqualTo(CampaignStatus.ACTIVE);
         assertThat(reloadStatus(campaignId)).isEqualTo(CampaignStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("#191: 상태를 바꾸면 마지막 변경 사유를 수동 변경으로 저장한다")
+    void savesManualLastChange() {
+        Long campaignId = saveAndClear(saveArtifact());
+
+        service.changeStatus(campaignId, CampaignStatus.PAUSED);
+
+        em.flush();
+        em.clear();
+        CampaignChange lastChange = campaignRepository
+                .findById(campaignId)
+                .orElseThrow()
+                .getLastChange()
+                .orElseThrow();
+        assertThat(lastChange.action()).isEqualTo(CampaignChangeAction.PAUSED);
+        assertThat(lastChange.trigger()).isEqualTo(CampaignChangeTrigger.MANUAL);
     }
 
     @Test

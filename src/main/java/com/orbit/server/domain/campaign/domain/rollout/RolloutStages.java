@@ -80,8 +80,34 @@ public class RolloutStages {
         return stage == cumulativePercents.size();
     }
 
+    /**
+     * 진행 중에 이 단계 비율을 바꾼 값으로 바꿀 수 있는지 확인한다. 단계 수는 그대로이고, 이미 시작한 단계(1~현재 단계)의 비율도 그대로여야
+     * 한다. 시작한 단계가 그대로이고 비율이 엄격 증가하므로 남은 단계도 현재 단계 비율보다 낮아지지 않는다. (#161)
+     *
+     * @param changed 바꾼 단계 비율. 비율 범위·증가 순서·마지막 값 규칙은 이미 지킨 값이다
+     * @param currentStage 현재 단계. 1 부터 센다
+     * @throws InvalidValueException 단계 수가 다르거나 이미 시작한 단계의 비율이 다른 경우
+     */
+    public void requireChangeableTo(RolloutStages changed, int currentStage) {
+        requireStageWithin(currentStage);
+        if (changed.cumulativePercents.size() != cumulativePercents.size()) {
+            throw new InvalidValueException("진행 중인 카나리의 단계 수는 바꿀 수 없습니다.");
+        }
+        if (!changed.cumulativePercents.subList(0, currentStage).equals(cumulativePercents.subList(0, currentStage))) {
+            throw new InvalidValueException("이미 시작한 카나리 단계의 비율은 바꿀 수 없습니다.");
+        }
+    }
+
+    /**
+     * @param stage 단계. 1 부터 센다
+     * @return 정책에 있는 단계면 true
+     */
+    public boolean contains(int stage) {
+        return stage >= 1 && stage <= cumulativePercents.size();
+    }
+
     private void requireStageWithin(int stage) {
-        if (stage < 1 || stage > cumulativePercents.size()) {
+        if (!contains(stage)) {
             throw new IllegalArgumentException("단계는 1~" + cumulativePercents.size() + " 사이여야 합니다: " + stage);
         }
     }

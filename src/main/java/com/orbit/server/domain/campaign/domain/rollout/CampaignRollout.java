@@ -3,6 +3,7 @@ package com.orbit.server.domain.campaign.domain.rollout;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageCutoffs;
+import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
@@ -100,6 +101,21 @@ public class CampaignRollout {
         this.cutoffs = cutoffsAt(nextStage, audience).atLeast(currentCutoffs());
         this.currentStage = nextStage;
         this.stageStartedAt = startedAt;
+    }
+
+    /**
+     * 아직 시작하지 않은 단계의 비율과 승격 방식·자동 중단 기준을 바꾼다. 선정 방식·단계 수·이미 시작한 단계의 비율은 바꿀 수 없다. (#161)
+     *
+     * <p>현재 단계의 경계는 그대로 두므로 이미 포함된 차량은 그대로 포함된다. 바꾼 비율은 다음 승격에서 경계를 계산할 때 쓴다.
+     *
+     * @param changedStages 바꾼 단계 비율. null 불가
+     * @param changedPromotion 바꾼 승격 방식. null 불가
+     * @param changedAutoHalt 바꾼 자동 중단 기준. null 이면 자동 중단을 쓰지 않는다
+     * @throws InvalidValueException 단계 수가 다르거나 이미 시작한 단계의 비율이 다른 경우
+     */
+    public void changePolicy(
+            RolloutStages changedStages, RolloutPromotion changedPromotion, AutoHaltCondition changedAutoHalt) {
+        policy.change(changedStages, changedPromotion, changedAutoHalt, currentStage);
     }
 
     /**

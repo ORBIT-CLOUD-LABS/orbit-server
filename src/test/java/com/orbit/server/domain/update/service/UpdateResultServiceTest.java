@@ -105,7 +105,7 @@ class UpdateResultServiceTest {
     @Test
     @DisplayName("UPDATE-REQ-001: 일시 중지한 캠페인의 결과도 기록한다")
     void recordsResultOfPausedCampaign() {
-        em.find(Campaign.class, campaignId).changeStatus(CampaignStatus.PAUSED);
+        em.find(Campaign.class, campaignId).changeStatus(CampaignStatus.PAUSED, FINISHED_AT);
         em.flush();
 
         service.record(vehicleId, reportOf(campaignId, UpdateStatus.SUCCEEDED, null));

@@ -1,7 +1,12 @@
 package com.orbit.server.domain.campaign.domain;
 
+import com.orbit.server.domain.campaign.domain.change.CampaignChange;
+import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
+import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
@@ -60,6 +65,11 @@ public class Campaign {
     // 둘을 같게 다루도록 Lombok 대신 직접 만든 getRollout() 으로 읽는다
     @Embedded
     private CampaignRollout rollout;
+
+    // 아직 상태를 바꾼 적 없으면 null. Lombok 대신 직접 만든 getLastChange() 로 읽는다
+    @Getter(AccessLevel.NONE)
+    @Embedded
+    private CampaignChange lastChange;
 
     @Generated
     @Column(name = "created_at")
@@ -186,17 +196,65 @@ public class Campaign {
     }
 
     /**
-     * 상태를 바꾼다. 일시 중지·비활성이 되면 체크인 대상 판정과 매니페스트 발급에서 빠지고, 재개하면 다시 대상이 된다.
+     * 관리자가 상태를 바꾼다. 일시 중지·비활성이 되면 체크인 대상 판정과 매니페스트 발급에서 빠지고, 재개하면 다시 대상이 된다. 바꾸면
+     * 마지막 변경 사유를 수동 변경으로 남기고, 지금과 같은 상태면 아무것도 바꾸지 않는다.
      *
      * @param target 바꿀 상태. null 불가
+     * @param changedAt 바꾼 시각. null 불가
      * @throws IllegalStateException 바꿀 수 없는 상태인 경우. 호출하는 쪽이 {@link #canChangeStatusTo} 로 먼저 확인한다
      */
-    public void changeStatus(CampaignStatus target) {
+    public void changeStatus(CampaignStatus target, Instant changedAt) {
         Objects.requireNonNull(target, "target");
+        Objects.requireNonNull(changedAt, "changedAt");
         if (!canChangeStatusTo(target)) {
             throw new IllegalStateException("캠페인 상태를 " + status + " 에서 " + target + " 로 바꿀 수 없습니다.");
         }
+        if (status == target) {
+            return;
+        }
         this.status = target;
+        this.lastChange = CampaignChange.manual(actionOfStatusChangeTo(target), changedAt);
+    }
+
+    /**
+     * 관리자가 카나리 다음 단계를 시작한다. 승격 방식이 자동이어도 수동으로 승격할 수 있다. 마지막 변경 사유를 수동 승격으로 남긴다. (#161)
+     *
+     * <p>배포 중일 때만 승격한다. 일시 중지 중이면 실패가 늘어 멈췄을 수 있고, 적용 기간 전에 단계를 시작하면 자동 승격의 대기 시간이 기간
+     * 시작 전에 흘러가 버린다.
+     *
+     * @param audience 다음 단계 시작 때 센 대상 수. null 불가
+     * @param promotedAt 승격 시각. null 불가
+     * @throws IllegalStateException 카나리 정책이 없거나, 배포 중이 아니거나, 마지막 단계인 경우. 호출하는 쪽이 먼저 확인한다
+     */
+    public void promote(StageAudience audience, Instant promotedAt) {
+        Objects.requireNonNull(promotedAt, "promotedAt");
+        CampaignRollout found =
+                getRollout().orElseThrow(() -> new IllegalStateException("카나리 정책이 없는 캠페인은 승격할 수 없습니다: " + id));
+        if (!isActiveAt(promotedAt)) {
+            throw new IllegalStateException("배포 중이 아닌 캠페인은 승격할 수 없습니다: " + id);
+        }
+        found.startNextStage(audience, promotedAt);
+        this.lastChange = CampaignChange.manual(CampaignChangeAction.PROMOTED, promotedAt);
+    }
+
+    /**
+     * 진행 중인 카나리 정책의 아직 시작하지 않은 단계 비율과 승격 방식·자동 중단 기준을 바꾼다. 일시 중지 중에도 바꿀 수 있어, 실패로 멈춘
+     * 캠페인의 기준을 고친 뒤 재개할 수 있다. 상태 변경이 아니므로 마지막 변경 사유는 남기지 않는다. (#161)
+     *
+     * @param changedStages 바꾼 단계 비율. null 불가
+     * @param changedPromotion 바꾼 승격 방식. null 불가
+     * @param changedAutoHalt 바꾼 자동 중단 기준. null 이면 자동 중단을 쓰지 않는다
+     * @throws IllegalStateException 카나리 정책이 없거나 비활성으로 끝난 캠페인인 경우. 호출하는 쪽이 먼저 확인한다
+     * @throws InvalidValueException 단계 수가 다르거나 이미 시작한 단계의 비율이 다른 경우
+     */
+    public void changeRolloutPolicy(
+            RolloutStages changedStages, RolloutPromotion changedPromotion, AutoHaltCondition changedAutoHalt) {
+        CampaignRollout found =
+                getRollout().orElseThrow(() -> new IllegalStateException("카나리 정책이 없는 캠페인은 정책을 바꿀 수 없습니다: " + id));
+        if (status == CampaignStatus.INACTIVE) {
+            throw new IllegalStateException("비활성 캠페인은 카나리 정책을 바꿀 수 없습니다: " + id);
+        }
+        found.changePolicy(changedStages, changedPromotion, changedAutoHalt);
     }
 
     /**
@@ -217,5 +275,21 @@ public class Campaign {
      */
     public Optional<CampaignRollout> getRollout() {
         return Optional.ofNullable(rollout).filter(found -> !found.isEmpty());
+    }
+
+    /**
+     * @return 마지막 상태 변경 사유. 등록한 뒤 상태를 바꾼 적 없으면 빈 값
+     */
+    public Optional<CampaignChange> getLastChange() {
+        return Optional.ofNullable(lastChange);
+    }
+
+    // 활성으로 바꾸는 것은 일시 중지에서 돌아오는 것뿐이다. 비활성은 되돌릴 수 없고, 같은 상태면 바꾸지 않는다
+    private static CampaignChangeAction actionOfStatusChangeTo(CampaignStatus target) {
+        return switch (target) {
+            case ACTIVE -> CampaignChangeAction.RESUMED;
+            case PAUSED -> CampaignChangeAction.PAUSED;
+            case INACTIVE -> CampaignChangeAction.DEACTIVATED;
+        };
     }
 }

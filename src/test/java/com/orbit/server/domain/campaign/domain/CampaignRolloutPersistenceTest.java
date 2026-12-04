@@ -203,6 +203,58 @@ class CampaignRolloutPersistenceTest {
     }
 
     @Test
+    @DisplayName("#191: 바꾼 단계 비율·승격 방식·자동 중단 기준을 저장하고 선정 방식은 그대로 둔다")
+    void persistsChangedPolicy() {
+        RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR");
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+        em.clear();
+
+        em.find(Campaign.class, campaignId)
+                .changeRolloutPolicy(
+                        new RolloutStages(List.of(1, 50, 100)),
+                        new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
+                        new AutoHaltCondition(5, 20));
+        em.flush();
+        em.clear();
+
+        RolloutPolicy found =
+                em.find(Campaign.class, campaignId).getRollout().orElseThrow().getPolicy();
+        assertThat(found.getStages().getCumulativePercents()).containsExactly(1, 50, 100);
+        assertThat(found.getPromotion().getAutoCondition()).contains(new AutoPromotionCondition(95, 10, 60));
+        assertThat(found.getAutoHalt()).contains(new AutoHaltCondition(5, 20));
+        assertThat(found.getSelection().getMethod()).isEqualTo(RolloutSelectionMethod.REGION_PRIORITY);
+        assertThat(found.getSelection().getPriorityValues()).containsExactly("KR");
+    }
+
+    @Test
+    @DisplayName("#191: 자동 승격·자동 중단을 끄면 그 컬럼을 비운다")
+    void clearsAutoConditionsWhenTurnedOff() {
+        RolloutPolicy policy = new RolloutPolicy(
+                new RolloutSelection(RolloutSelectionMethod.RATIO, null),
+                new RolloutStages(List.of(5, 30, 100)),
+                new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
+                new AutoHaltCondition(5, 20));
+        Long campaignId = persist(new Campaign(
+                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+        em.clear();
+
+        em.find(Campaign.class, campaignId)
+                .changeRolloutPolicy(
+                        new RolloutStages(List.of(5, 30, 100)),
+                        new RolloutPromotion(RolloutPromotionMode.MANUAL, null),
+                        null);
+        em.flush();
+        em.clear();
+
+        RolloutPolicy found =
+                em.find(Campaign.class, campaignId).getRollout().orElseThrow().getPolicy();
+        assertThat(found.getPromotion().getMode()).isEqualTo(RolloutPromotionMode.MANUAL);
+        assertThat(found.getPromotion().getAutoCondition()).isEmpty();
+        assertThat(found.getAutoHalt()).isEmpty();
+    }
+
+    @Test
     @DisplayName("#190: 경계 컬럼이 빈 정책 캠페인은 현재 단계 비율로 판정한다")
     void fallsBackToStagePercentWithoutCutoffs() {
         Long campaignId = persist(new Campaign(
