@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +21,7 @@ import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.exception.OriginUploadException;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.artifact.service.ArtifactRegistrationService;
+import com.orbit.server.domain.artifact.service.ArtifactRevocationService;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.CommonErrorCode;
 import com.orbit.server.global.error.GlobalExceptionHandler;
@@ -31,9 +33,13 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -43,20 +49,24 @@ class ArtifactAdminControllerTest {
     private static final String SHA256 = "a".repeat(64);
     private static final String PATH = "/firmware/model-a/1.0.0/firmware.bin";
     private static final String CREATED_AT = "2026-10-11T07:00:00.123Z";
+    private static final String REVOKED_AT = "2026-12-05T01:00:00.456Z";
+    private static final String REVOKE_REASON = "부팅 후 CAN 통신 오류";
     private static final MockMultipartFile FILE = new MockMultipartFile("file", "firmware.bin", null, new byte[] {1});
     // 서명 검증은 서비스가 하므로 형식만 맞는 값을 쓴다
     private static final String SIGNATURE = Base64.getEncoder().encodeToString(new byte[64]);
 
     private ArtifactRegistrationService artifactRegistrationService;
     private ArtifactQueryService artifactQueryService;
+    private ArtifactRevocationService artifactRevocationService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         artifactRegistrationService = mock(ArtifactRegistrationService.class);
         artifactQueryService = mock(ArtifactQueryService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(
-                        new ArtifactAdminController(artifactRegistrationService, artifactQueryService))
+        artifactRevocationService = mock(ArtifactRevocationService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new ArtifactAdminController(
+                        artifactRegistrationService, artifactQueryService, artifactRevocationService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -124,6 +134,50 @@ class ArtifactAdminControllerTest {
         mockMvc.perform(get(URL + "/{artifactId}", 1L))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ArtifactErrorCode.ARTIFACT_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    @DisplayName("#220: 파일을 폐기하면 200 과 폐기 상태·시각·사유를 응답한다")
+    void respondsRevokedArtifact() throws Exception {
+        given(artifactRevocationService.revoke(1L, REVOKE_REASON)).willReturn(revokedSummary());
+
+        revoke(1L, "{\"reason\":\"" + REVOKE_REASON + "\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.data.artifactId").value(1))
+                .andExpect(jsonPath("$.data.status").value("REVOKED"))
+                .andExpect(jsonPath("$.data.revokedAt").value(REVOKED_AT))
+                .andExpect(jsonPath("$.data.revokeReason").value(REVOKE_REASON));
+    }
+
+    @Test
+    @DisplayName("#220: 폐기할 파일이 없으면 404 ARTIFACT_NOT_FOUND 로 응답한다")
+    void respondsArtifactNotFoundOnRevoke() throws Exception {
+        given(artifactRevocationService.revoke(1L, REVOKE_REASON))
+                .willThrow(new BusinessException(ArtifactErrorCode.ARTIFACT_NOT_FOUND));
+
+        revoke(1L, "{\"reason\":\"" + REVOKE_REASON + "\"}")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ArtifactErrorCode.ARTIFACT_NOT_FOUND.getCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"reason\":\" \"}"})
+    @DisplayName("#220: 폐기 사유가 없거나 비어 있으면 400 INVALID_INPUT 으로 응답하고 폐기하지 않는다")
+    void rejectsBlankRevokeReason(String body) throws Exception {
+        revoke(1L, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+        verify(artifactRevocationService, never()).revoke(any(), any());
+    }
+
+    @Test
+    @DisplayName("#220: 폐기 사유가 200자를 넘으면 400 INVALID_INPUT 으로 응답하고 폐기하지 않는다")
+    void rejectsTooLongRevokeReason() throws Exception {
+        revoke(1L, "{\"reason\":\"" + "가".repeat(201) + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+        verify(artifactRevocationService, never()).revoke(any(), any());
     }
 
     @Test
@@ -261,6 +315,28 @@ class ArtifactAdminControllerTest {
                 ArtifactStatus.AVAILABLE,
                 null,
                 null);
+    }
+
+    private static ArtifactSummary revokedSummary() {
+        return new ArtifactSummary(
+                1L,
+                "model-a",
+                "1.0.0",
+                1,
+                SHA256,
+                PATH,
+                SIGNATURE,
+                "v1",
+                Instant.parse(CREATED_AT),
+                ArtifactStatus.REVOKED,
+                Instant.parse(REVOKED_AT),
+                REVOKE_REASON);
+    }
+
+    private ResultActions revoke(Long artifactId, String body) throws Exception {
+        return mockMvc.perform(post(URL + "/{artifactId}/revoke", artifactId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private MockMultipartHttpServletRequestBuilder validRequest() {

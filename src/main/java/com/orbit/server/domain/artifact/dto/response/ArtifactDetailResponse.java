@@ -5,7 +5,7 @@ import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import java.time.Instant;
 
 /**
- * Origin 파일 상세 응답.
+ * Origin 파일 상세 응답. 폐기 API 도 폐기한 파일을 이 형식으로 응답한다.
  *
  * <p>지금은 목록 항목과 필드가 같지만, 상세에만 붙는 필드가 생겨도 목록 응답과 따로 바꿀 수 있도록 분리한다.
  *
