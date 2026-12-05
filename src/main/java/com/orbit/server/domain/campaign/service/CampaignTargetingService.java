@@ -49,6 +49,7 @@ public class CampaignTargetingService {
      * 가장 높은 것, 같으면 나중에 등록한 것을 고른다.
      *
      * <p>카나리 캠페인은 차량이 현재 단계에 포함될 때만 후보가 된다. 포함되지 않으면 같은 차량에 걸린 다른 캠페인이 대상이 될 수 있다.
+     * 폐기한 파일을 배포하는 캠페인은 후보에서 뺀다. (#220)
      *
      * @param criteria 판정할 차량
      * @param now 판정 시각
@@ -62,8 +63,9 @@ public class CampaignTargetingService {
                 .filter(campaign -> campaign.targets(vehicle, now))
                 .filter(campaign -> campaign.includesAtCurrentStage(criteria.externalId(), vehicle))
                 .toList();
-        Map<Long, String> targetVersions = targetVersionsOf(matched);
+        Map<Long, String> targetVersions = deployableTargetVersionsOf(matched);
         return matched.stream()
+                .filter(campaign -> targetVersions.containsKey(campaign.getArtifactId()))
                 .map(campaign -> toTargetCampaign(campaign, targetVersions.get(campaign.getArtifactId())))
                 .filter(target -> target.upgrades(vehicle.currentVersion()))
                 .max(TargetCampaign.PRIORITY)
@@ -86,24 +88,29 @@ public class CampaignTargetingService {
      * 요청한 캠페인이 지금 이 차량의 대상인지 다시 확인하고 배포할 파일을 돌려준다. 체크인과 같은 규칙으로 판정하되, 더 높은 버전의
      * 캠페인이 있어도 요청한 캠페인만 본다.
      *
-     * <p>판정 순서는 캠페인 없음 → 비활성·기간 밖 → 일시 중지 → 대상 아님이다.
+     * <p>판정 순서는 캠페인 없음 → 비활성·기간 밖 → 일시 중지 → 파일 폐기 → 대상 아님이다.
      *
      * @param campaignId 차량이 요청한 캠페인 ID
      * @param criteria 판정할 차량. 현재 버전은 마지막 체크인 때 기록한 값
      * @param now 판정 시각
      * @return 캠페인이 배포하는 파일
-     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이면 CAMPAIGN_INACTIVE, 적용 기간
-     *     안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 카나리 현재 단계에 포함되지 않거나 현재 버전이 목표 버전
+     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이거나 배포할 파일을 폐기했으면
+     *     CAMPAIGN_INACTIVE, 적용 기간 안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 카나리 현재 단계에 포함되지 않거나 현재 버전이 목표 버전
      *     이상이면 NOT_UPDATE_TARGET
      */
     public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
+        ArtifactSummary artifact = artifactQueryService.getById(campaign.getArtifactId());
+        // 폐기한 파일의 캠페인은 곧 비활성이 되므로 비활성과 같게 거부한다 (#220).
+        // 차량은 CAMPAIGN_INACTIVE 를 대상 아님으로 처리하지만, 모르는 오류 코드는 재시도할 오류로 보므로 새 코드를 두지 않는다
+        if (artifact.revoked()) {
+            throw new BusinessException(CampaignErrorCode.CAMPAIGN_INACTIVE);
+        }
         // 단계 밖 차량도 대상 조건이 안 맞는 차량과 같게 거부한다. 차량은 이 응답을 받으면 체크인으로 돌아간다
         if (!campaign.targets(vehicle, now) || !campaign.includesAtCurrentStage(criteria.externalId(), vehicle)) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
-        ArtifactSummary artifact = artifactQueryService.getById(campaign.getArtifactId());
         // 체크인과 같게, 현재 버전이 목표 버전 이상이면 배포하지 않는다
         if (!toTargetCampaign(campaign, artifact.version()).upgrades(vehicle.currentVersion())) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
@@ -205,14 +212,16 @@ public class CampaignTargetingService {
                 campaign.isPausedAt(now) ? CampaignErrorCode.CAMPAIGN_PAUSED : CampaignErrorCode.CAMPAIGN_INACTIVE);
     }
 
-    // 캠페인마다 따로 읽지 않도록 한 번에 읽는다. campaign.artifact_id 는 외래 키라 Artifact 가 빠지는 일은 없다
-    private Map<Long, String> targetVersionsOf(List<Campaign> campaigns) {
+    // 캠페인마다 따로 읽지 않도록 한 번에 읽는다. campaign.artifact_id 는 외래 키라 Artifact 가 빠지는 일은 없고,
+    // 폐기한 파일만 빠진다 (#220). 폐기하면 캠페인도 비활성이 되지만, 그 처리가 끝나기 전이나 실패했을 때도 배포하지 않기 위해 여기서도 거른다
+    private Map<Long, String> deployableTargetVersionsOf(List<Campaign> campaigns) {
         // 대상 조건에 맞는 캠페인이 없는 차량은 Artifact 를 읽지 않고 끝낸다
         if (campaigns.isEmpty()) {
             return Map.of();
         }
         Set<Long> artifactIds = campaigns.stream().map(Campaign::getArtifactId).collect(Collectors.toSet());
         return artifactQueryService.findAllByIds(artifactIds).stream()
+                .filter(artifact -> !artifact.revoked())
                 .collect(Collectors.toMap(ArtifactSummary::artifactId, ArtifactSummary::version));
     }
 
