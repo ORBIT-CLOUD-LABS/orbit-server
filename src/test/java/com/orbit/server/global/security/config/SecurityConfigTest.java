@@ -12,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.global.error.CommonErrorCode;
 import com.orbit.server.global.security.AuthErrorCode;
+import com.orbit.server.global.security.filter.CdnEdgeTokenAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class SecurityConfigTest {
     private static final String ADMIN_TOKEN = "test-admin-token";
     private static final String ENROLLMENT_KEY = "test-enrollment-key";
     private static final String CDN_EDGE_TOKEN = "test-cdn-edge-token";
-    private static final String CDN_EDGE_TOKEN_HEADER = "X-Cdn-Token";
+    private static final String CDN_EDGE_TOKEN_HEADER = CdnEdgeTokenAuthenticationFilter.TOKEN_HEADER;
     private static final String CDN_EDGE_INTERNAL_URL = "/api/v1/internal/cdn/blocklist";
     private static final String WRONG_TOKEN = "wrong-admin-token";
 

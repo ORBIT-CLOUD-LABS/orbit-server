@@ -36,7 +36,7 @@ public class CdnBlocklistService {
      */
     // 파일, 활성 캠페인, 변경 시각을 나눠 읽으므로 같은 스냅샷에서 읽도록 한 트랜잭션으로 묶는다
     public CdnBlocklist getBlocklist() {
-        List<ArtifactSummary> artifacts = artifactQueryService.findAll(null);
+        List<ArtifactSummary> artifacts = artifactQueryService.findAll();
         Set<Long> activeArtifactIds = new HashSet<>(campaignRepository.findActiveArtifactIds());
         List<String> blockedPaths = artifacts.stream()
                 .filter(artifact -> !activeArtifactIds.contains(artifact.artifactId()))
@@ -45,12 +45,12 @@ public class CdnBlocklistService {
         return new CdnBlocklist(versionOf(artifacts), blockedPaths);
     }
 
-    // 차단 목록은 파일 등록과 캠페인 등록·상태 변경으로만 바뀌므로 그중 가장 늦은 시각을 version 으로 쓴다.
-    // 등록 시각은 DB 시계, 상태 변경 시각은 앱 시계라 둘이 어긋나면 바뀐 목록의 version 이 오르지 않을 수 있다.
+    // 차단 목록은 파일 등록과 캠페인 등록·상태 변경으로만 바뀌므로 그 시각들 중 가장 늦은 시각을 version 으로 쓴다.
+    // 시계가 어긋나면 바뀐 목록의 version 이 오르지 않을 수 있지만(CampaignRepository.findLatestChangedAt),
     // version 은 Edge 로그에서 Pod 끼리 같은 목록인지 보는 용도라 Edge 의 차단 동작에는 영향이 없다
     private long versionOf(List<ArtifactSummary> artifacts) {
-        // 파일은 최근 등록한 순서라 첫 항목이 가장 늦다
-        Optional<Instant> latestArtifact = artifacts.stream().findFirst().map(ArtifactSummary::createdAt);
+        Optional<Instant> latestArtifact =
+                artifacts.stream().map(ArtifactSummary::createdAt).max(Instant::compareTo);
         return Stream.of(latestArtifact, campaignRepository.findLatestChangedAt())
                 .flatMap(Optional::stream)
                 .max(Instant::compareTo)

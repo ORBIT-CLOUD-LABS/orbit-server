@@ -31,9 +31,18 @@ public class ArtifactQueryService {
     public List<ArtifactSummary> findAll(String model) {
         // ?model= 처럼 값 없이 온 필터는 필터가 없는 것으로 본다
         if (!StringUtils.hasText(model)) {
-            return artifactRepository.findAllSummaries();
+            return findAll();
         }
         return artifactRepository.findSummariesByModel(model);
+    }
+
+    /**
+     * 전체 파일을 조회한다. 캠페인 컨텍스트가 CDN Edge 다운로드 차단 목록(#209)을 만들 때 쓴다.
+     *
+     * @return 최근 등록한 순서의 Origin 파일. 없으면 빈 목록
+     */
+    public List<ArtifactSummary> findAll() {
+        return artifactRepository.findAllSummaries();
     }
 
     /**
