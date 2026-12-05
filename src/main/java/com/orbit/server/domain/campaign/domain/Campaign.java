@@ -2,11 +2,14 @@ package com.orbit.server.domain.campaign.domain;
 
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
+import com.orbit.server.domain.campaign.domain.change.RolloutVerdict;
 import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutJudgement;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
+import com.orbit.server.domain.campaign.domain.rollout.StageResults;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
@@ -238,13 +241,55 @@ public class Campaign {
      */
     public void promote(StageAudience audience, Instant promotedAt) {
         Objects.requireNonNull(promotedAt, "promotedAt");
-        CampaignRollout found =
-                getRollout().orElseThrow(() -> new IllegalStateException("카나리 정책이 없는 캠페인은 승격할 수 없습니다: " + id));
-        if (!isActiveAt(promotedAt)) {
-            throw new IllegalStateException("배포 중이 아닌 캠페인은 승격할 수 없습니다: " + id);
+        startNextStage(audience, CampaignChange.manual(CampaignChangeAction.PROMOTED, promotedAt));
+    }
+
+    /**
+     * 카나리 현재 단계를 자동 판정한다. 배포 중인 카나리 캠페인만 판정하고, 정책이 없거나 일시 중지·비활성·적용 기간 밖이면 머문다. 판정
+     * 규칙은 {@link CampaignRollout#judge} 를 따른다. (#193)
+     *
+     * @param currentStageResults 현재 단계에 새로 포함된 차량의 결과 수. null 불가
+     * @param now 판정 시각. null 불가
+     * @return 판정 결론
+     */
+    public RolloutJudgement judgeRollout(StageResults currentStageResults, Instant now) {
+        Objects.requireNonNull(now, "now");
+        if (!isActiveAt(now)) {
+            return RolloutJudgement.STAY;
         }
-        found.startNextStage(audience, promotedAt);
-        this.lastChange = CampaignChange.manual(CampaignChangeAction.PROMOTED, promotedAt);
+        return getRollout().map(found -> found.judge(currentStageResults, now)).orElse(RolloutJudgement.STAY);
+    }
+
+    /**
+     * 자동 판정이 실패율이 기준을 넘은 캠페인을 일시 중지한다. 재개는 관리자가 한다. 마지막 변경 사유에 자동 판정과 근거 수치를 남긴다.
+     * (#161)
+     *
+     * @param verdictResults 판정 근거가 된 현재 단계 결과 수. null 불가
+     * @param haltedAt 중단 시각. null 불가
+     * @throws IllegalStateException 활성 상태가 아닌 경우. 호출하는 쪽이 {@link #judgeRollout} 으로 먼저 확인한다
+     */
+    public void haltAutomatically(StageResults verdictResults, Instant haltedAt) {
+        Objects.requireNonNull(haltedAt, "haltedAt");
+        if (status != CampaignStatus.ACTIVE) {
+            throw new IllegalStateException("활성 상태가 아닌 캠페인은 자동 중단할 수 없습니다: " + id);
+        }
+        this.status = CampaignStatus.PAUSED;
+        this.lastChange = CampaignChange.auto(CampaignChangeAction.PAUSED, haltedAt, verdictOf(verdictResults));
+    }
+
+    /**
+     * 자동 판정이 카나리 다음 단계를 시작한다. 마지막 변경 사유에 자동 판정과 근거 수치를 남긴다. (#161)
+     *
+     * @param audience 다음 단계 시작 때 센 대상 수. null 불가
+     * @param verdictResults 판정 근거가 된 현재 단계 결과 수. null 불가
+     * @param promotedAt 승격 시각. null 불가
+     * @throws IllegalStateException 카나리 정책이 없거나, 배포 중이 아니거나, 마지막 단계인 경우. 호출하는 쪽이 {@link #judgeRollout}
+     *     으로 먼저 확인한다
+     */
+    public void promoteAutomatically(StageAudience audience, StageResults verdictResults, Instant promotedAt) {
+        Objects.requireNonNull(promotedAt, "promotedAt");
+        startNextStage(
+                audience, CampaignChange.auto(CampaignChangeAction.PROMOTED, promotedAt, verdictOf(verdictResults)));
     }
 
     /**
@@ -292,6 +337,23 @@ public class Campaign {
      */
     public Optional<CampaignChange> getLastChange() {
         return Optional.ofNullable(lastChange);
+    }
+
+    // 수동·자동 승격이 같은 확인을 거치게 한다
+    private void startNextStage(StageAudience audience, CampaignChange change) {
+        CampaignRollout found =
+                getRollout().orElseThrow(() -> new IllegalStateException("카나리 정책이 없는 캠페인은 승격할 수 없습니다: " + id));
+        if (!isActiveAt(change.changedAt())) {
+            throw new IllegalStateException("배포 중이 아닌 캠페인은 승격할 수 없습니다: " + id);
+        }
+        found.startNextStage(audience, change.changedAt());
+        this.lastChange = change;
+    }
+
+    // 결과 수는 차량 수라 int 범위를 넘지 않는다. 넘으면 잘린 값을 남기지 않고 실패한다
+    private static RolloutVerdict verdictOf(StageResults results) {
+        Objects.requireNonNull(results, "results");
+        return new RolloutVerdict(Math.toIntExact(results.succeeded()), Math.toIntExact(results.failed()));
     }
 
     // 활성으로 바꾸는 것은 일시 중지에서 돌아오는 것뿐이다. 비활성은 되돌릴 수 없고, 같은 상태면 바꾸지 않는다
