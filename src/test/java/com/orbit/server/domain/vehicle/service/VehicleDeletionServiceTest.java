@@ -73,6 +73,24 @@ class VehicleDeletionServiceTest {
                 .allSatisfy(table -> assertThat(countRows(table, vehicleKey)).isZero());
     }
 
+    // 삭제는 딸린 데이터를 FK 의 ON DELETE CASCADE 에 맡기므로, 새 테이블이 vehicle 을 참조하며 CASCADE 를 빠뜨리면
+    // 그 테이블에 행이 있는 차량을 지울 때 실패한다. 위 테스트의 목록만으로는 새 테이블을 놓치므로 스키마에서 직접 확인한다
+    @Test
+    @DisplayName("#213: vehicle 을 참조하는 FK 는 모두 차량과 함께 지워지도록 CASCADE 다")
+    void everyForeignKeyToVehicleCascades() {
+        @SuppressWarnings("unchecked")
+        List<String> rules = entityManager
+                .createNativeQuery("SELECT CONCAT(TABLE_NAME, ':', DELETE_RULE)"
+                        + " FROM information_schema.REFERENTIAL_CONSTRAINTS"
+                        + " WHERE CONSTRAINT_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'vehicle'")
+                .getResultList();
+
+        assertThat(rules)
+                .containsExactlyInAnyOrderElementsOf(DEPENDENT_TABLES.stream()
+                        .map(table -> table + ":CASCADE")
+                        .toList());
+    }
+
     @Test
     @DisplayName("#213: 다른 차량과 그 차량의 데이터는 지우지 않는다")
     void keepsOtherVehicles() {
@@ -142,7 +160,7 @@ class VehicleDeletionServiceTest {
                         .setParameter("vehicleId", vehicleId)
                         .getSingleResult())
                 .longValue();
-        Long campaignId = persistCampaign(vehicleId);
+        Long campaignId = persistCampaign();
         for (String table : List.of("update_result", "vehicle_event")) {
             entityManager
                     .createNativeQuery("INSERT INTO " + table + " (vehicle_id, campaign_id, result, finished_at)"
@@ -154,7 +172,7 @@ class VehicleDeletionServiceTest {
         return vehicleKey;
     }
 
-    private Long persistCampaign(String name) {
+    private Long persistCampaign() {
         ArtifactRelease release = new ArtifactRelease("model-a", "1.0.1");
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
         entityManager.persist(artifact);
@@ -162,7 +180,7 @@ class VehicleDeletionServiceTest {
                 new CampaignTarget("model-a", null, null, null),
                 VersionRange.unbounded(),
                 new CampaignPeriod(START_AT, START_AT.plus(Duration.ofDays(7))));
-        Campaign campaign = new Campaign(new CampaignName(name), artifact.getId(), condition);
+        Campaign campaign = new Campaign(new CampaignName("campaign"), artifact.getId(), condition);
         entityManager.persist(campaign);
         return campaign.getId();
     }

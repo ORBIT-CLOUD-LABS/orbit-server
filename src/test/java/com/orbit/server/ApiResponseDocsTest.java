@@ -3,6 +3,7 @@ package com.orbit.server;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -47,6 +48,18 @@ class ApiResponseDocsTest {
     }
 
     @Test
+    // docs/spring-java/api.md 의 DELETE → 204 규칙을 API 마다 따로 검사하지 않도록 모든 삭제 API 에 한 번에 건다
+    @DisplayName("삭제 API 는 성공 응답을 200 이 아닌 본문 없는 204 로 표시한다")
+    void showsNoContentForEveryDeletion() throws Exception {
+        String responses = "$.paths.*.delete.responses";
+        mockMvc.perform(get(API_DOCS_URL))
+                .andExpect(jsonPath(responses).isNotEmpty())
+                .andExpect(jsonPath(responses).value(everyItem(hasKey("204"))))
+                .andExpect(jsonPath(responses + "['204'].content").isEmpty())
+                .andExpect(jsonPath(responses + "['200']").isEmpty());
+    }
+
+    @Test
     @DisplayName("차량 등록은 처음 등록 201 과 재등록 200 을 모두 표시한다")
     void showsCreatedAndOkForVehicleRegistration() throws Exception {
         String responses = "$.paths['/api/v1/vehicles/register'].post.responses";
@@ -76,7 +89,8 @@ class ApiResponseDocsTest {
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 403 | VEHICLE_MISMATCH",
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 404 | CAMPAIGN_NOT_FOUND",
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 409 | NOT_UPDATE_TARGET, CAMPAIGN_PAUSED",
-                "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 410 | CAMPAIGN_INACTIVE"
+                "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 410 | CAMPAIGN_INACTIVE",
+                "/api/v1/admin/vehicles/{vehicleId} | delete | 404 | VEHICLE_NOT_FOUND"
             })
     @DisplayName("API 별 오류 코드를 HTTP 상태별 응답으로 표시한다")
     void showsApiErrorCodes(String path, String method, String status, String codes) throws Exception {

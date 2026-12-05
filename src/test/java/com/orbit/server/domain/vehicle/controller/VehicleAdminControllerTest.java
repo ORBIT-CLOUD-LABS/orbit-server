@@ -1,16 +1,15 @@
 package com.orbit.server.domain.vehicle.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.vehicle.exception.VehicleErrorCode;
 import com.orbit.server.global.error.CommonErrorCode;
-import com.orbit.server.global.response.SuccessCode;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,7 +21,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -46,21 +44,16 @@ class VehicleAdminControllerTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
     private EntityManager entityManager;
 
     @Test
-    @DisplayName("#213: 관리자가 차량을 삭제하면 200 과 data 가 null 인 공통 응답을 응답하고 차량을 지운다")
+    @DisplayName("#213: 관리자가 차량을 삭제하면 본문 없는 204 로 응답하고 차량을 지운다")
     void deletesVehicle() throws Exception {
         register();
 
         requestDelete("Bearer " + ADMIN_TOKEN, VEHICLE_ID)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.isSuccess").value(true))
-                .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
-                .andExpect(jsonPath("$.data").value(nullValue()));
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
 
         assertThat(countVehicles()).isZero();
     }
@@ -105,15 +98,18 @@ class VehicleAdminControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ENROLLMENT_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"vehicleId": "vehicle-001", "model": "model-a", "hwVersion": "hw-1",
-                                 "region": "KR", "factory": "factory-1", "currentVersion": "1.0.0"}"""))
+                                {"vehicleId": "%s", "model": "model-a", "hwVersion": "hw-1",
+                                 "region": "KR", "factory": "factory-1", "currentVersion": "1.0.0"}""".formatted(VEHICLE_ID)))
                 .andExpect(status().isCreated());
     }
 
-    // 테스트 트랜잭션 안이라 삭제가 커밋되지 않으므로 JdbcTemplate 으로 읽기 전에 직접 flush 한다
-    private Integer countVehicles() {
+    // 영속성 컨텍스트가 아닌 DB 에 실제로 반영된 결과를 확인한다
+    private long countVehicles() {
         entityManager.flush();
-        return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM vehicle WHERE external_id = ?", Integer.class, VEHICLE_ID);
+        return ((Number) entityManager
+                        .createNativeQuery("SELECT COUNT(*) FROM vehicle WHERE external_id = :vehicleId")
+                        .setParameter("vehicleId", VEHICLE_ID)
+                        .getSingleResult())
+                .longValue();
     }
 }
