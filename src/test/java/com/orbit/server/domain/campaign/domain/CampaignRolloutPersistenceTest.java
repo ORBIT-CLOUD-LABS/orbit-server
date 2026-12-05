@@ -255,8 +255,8 @@ class CampaignRolloutPersistenceTest {
     }
 
     @Test
-    @DisplayName("#190: 경계 컬럼이 빈 정책 캠페인은 현재 단계 비율로 판정한다")
-    void fallsBackToStagePercentWithoutCutoffs() {
+    @DisplayName("#201: 정책 캠페인의 경계 컬럼만 비면 DB 가 거부한다")
+    void rejectsRolloutWithoutCutoffs() {
         Long campaignId = persist(new Campaign(
                 new CampaignName("campaign"),
                 persistArtifact(),
@@ -264,21 +264,13 @@ class CampaignRolloutPersistenceTest {
                 RolloutPolicyFixture.ratio(),
                 NO_VEHICLES,
                 START));
-        // 경계 컬럼을 모르는 직전 버전 코드가 만든 캠페인
-        em.createNativeQuery(
-                        "UPDATE campaign SET rollout_priority_cutoff = NULL, rollout_general_cutoff = NULL WHERE id = :id")
-                .setParameter("id", campaignId)
-                .executeUpdate();
-        em.clear();
 
-        CampaignRollout rollout =
-                em.find(Campaign.class, campaignId).getRollout().orElseThrow();
-
-        // 1단계 1% = 버킷 10,000 미만
-        assertThat(rollout.includes(new RolloutBucket(9_999), "KR", "factory-1"))
-                .isTrue();
-        assertThat(rollout.includes(new RolloutBucket(10_000), "KR", "factory-1"))
-                .isFalse();
+        assertThatThrownBy(() -> em.createNativeQuery(
+                                "UPDATE campaign SET rollout_priority_cutoff = NULL, rollout_general_cutoff = NULL"
+                                        + " WHERE id = :id")
+                        .setParameter("id", campaignId)
+                        .executeUpdate())
+                .isInstanceOf(PersistenceException.class);
     }
 
     private Long persistArtifact() {
