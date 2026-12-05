@@ -4,11 +4,16 @@ import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageCutoffs;
 import com.orbit.server.global.error.InvalidValueException;
+import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -41,6 +46,14 @@ public class CampaignRollout {
     @Getter(AccessLevel.NONE)
     @Embedded
     private StageCutoffs cutoffs;
+
+    // 직전 단계의 버킷 경계. 첫 단계면 null. 현재 단계에 "새로" 포함된 차량을 정확히 가르려고 승격할 때 남긴다 (#192).
+    // 다시 계산하면 단계 사이에 대상 수가 바뀐 만큼 이전 단계 차량의 결과가 현재 단계로 섞여 자동 승격(#193)이 앞당겨질 수 있다
+    @Getter(AccessLevel.NONE)
+    @Embedded
+    @AttributeOverride(name = "priorityCutoff", column = @Column(name = "rollout_previous_priority_cutoff"))
+    @AttributeOverride(name = "generalCutoff", column = @Column(name = "rollout_previous_general_cutoff"))
+    private StageCutoffs previousCutoffs;
 
     /**
      * 첫 단계부터 시작하는 카나리 진행을 만든다.
@@ -98,7 +111,8 @@ public class CampaignRollout {
             throw new IllegalStateException("마지막 카나리 단계라 다음 단계가 없습니다: " + currentStage);
         }
         int nextStage = currentStage + 1;
-        this.cutoffs = cutoffsAt(nextStage, audience).atLeast(currentCutoffs());
+        this.previousCutoffs = currentCutoffs();
+        this.cutoffs = cutoffsAt(nextStage, audience).atLeast(previousCutoffs);
         this.currentStage = nextStage;
         this.stageStartedAt = startedAt;
     }
@@ -129,6 +143,48 @@ public class CampaignRollout {
     public boolean includes(RolloutBucket bucket, String region, String factory) {
         boolean prioritized = policy.selector().prioritizes(region, factory);
         return currentCutoffs().includes(bucket, prioritized);
+    }
+
+    /**
+     * 차량을 처음 포함된 단계에 세는 집계를 만든다. 단계별 진행 현황과 자동 승격 판정(#193)이 "단계에 새로 포함된 차량"을 가르는 데 쓴다.
+     * (#192)
+     *
+     * <p>현재 단계와 직전 단계는 저장한 경계로 판정하므로 현재 단계에 새로 포함된 차량은 정확하다. 그보다 앞 단계는 경계를 저장하지 않아
+     * 지금 센 대상 수로 다시 계산한다. (#161 은 단계 이력을 두지 않기로 했다) 비율 방식은 경계가 대상 수와 무관해 정확하고, 우선 방식은 단계
+     * 사이에 대상 수가 바뀐 만큼 앞 단계끼리 경계 근처 차량이 섞이는 근삿값이다.
+     *
+     * <p>직전 경계를 남기기 전 코드가 승격한 캠페인은 직전 단계도 다시 계산한다.
+     *
+     * @param audience 지금 센 대상 수. 저장하지 않은 앞 단계의 경계를 다시 계산하는 데 쓴다. null 불가
+     * @return 1 단계부터 현재 단계까지 세는 빈 집계
+     */
+    public RolloutStageTally tally(StageAudience audience) {
+        Objects.requireNonNull(audience, "audience");
+        List<StageCutoffs> cutoffsByStage = new ArrayList<>();
+        for (int stage = FIRST_STAGE; stage < currentStage; stage++) {
+            cutoffsByStage.add(cutoffsAt(stage, audience));
+        }
+        if (previousCutoffs != null) {
+            cutoffsByStage.set(currentStage - 2, previousCutoffs);
+        }
+        cutoffsByStage.add(currentCutoffs());
+        return new RolloutStageTally(policy.selector(), cutoffsByStage);
+    }
+
+    /**
+     * 현재 단계의 자동 승격 조건 충족 정도를 계산한다. 진행 현황과 자동 승격(#193)이 같은 기준을 쓰도록 둔다. (#192)
+     *
+     * @param currentStageResults 현재 단계에 새로 포함된 차량의 결과 수. null 불가
+     * @param now 판정 시각. null 불가
+     * @return 충족 정도. 수동 승격이면 빈 값. 적용 기간 시작 전이라 단계가 아직 시작되지 않았으면 지난 시간은 0 이다
+     */
+    public Optional<AutoPromotionProgress> autoPromotionProgress(StageResults currentStageResults, Instant now) {
+        Objects.requireNonNull(currentStageResults, "currentStageResults");
+        Objects.requireNonNull(now, "now");
+        Duration elapsed = now.isAfter(stageStartedAt) ? Duration.between(stageStartedAt, now) : Duration.ZERO;
+        return policy.getPromotion()
+                .getAutoCondition()
+                .map(condition -> new AutoPromotionProgress(condition, currentStageResults, elapsed));
     }
 
     private StageCutoffs cutoffsAt(int stage, StageAudience audience) {

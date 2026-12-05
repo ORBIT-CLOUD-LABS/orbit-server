@@ -147,8 +147,18 @@ public class Campaign {
      */
     public boolean includesAtCurrentStage(String externalId, TargetVehicle vehicle) {
         return getRollout()
-                .map(rollout -> rollout.includes(RolloutBucket.of(id, externalId), vehicle.region(), vehicle.factory()))
+                .map(rollout -> rollout.includes(rolloutBucketOf(externalId), vehicle.region(), vehicle.factory()))
                 .orElse(true);
+    }
+
+    /**
+     * 이 캠페인에서 차량의 카나리 버킷을 계산한다. 체크인 판정과 단계별 집계(#192)가 같은 버킷을 쓴다.
+     *
+     * @param externalId 저장된 차량 식별자. 체크인 판정과 같은 버킷이 나오도록 DB 값을 넘긴다
+     * @return 차량의 버킷
+     */
+    public RolloutBucket rolloutBucketOf(String externalId) {
+        return RolloutBucket.of(id, externalId);
     }
 
     /**

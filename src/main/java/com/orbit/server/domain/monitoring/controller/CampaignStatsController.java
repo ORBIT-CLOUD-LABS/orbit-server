@@ -27,7 +27,8 @@ public class CampaignStatsController {
     private final CampaignStatsService campaignStatsService;
 
     /**
-     * 캠페인의 대상·성공·실패(사유별)·진행 중 차량 수를 조회한다. 비활성이거나 적용 기간이 끝난 캠페인도 조회한다.
+     * 캠페인의 대상·성공·실패(사유별)·진행 중 차량 수를 조회한다. 카나리 캠페인이면 단계별 진행 현황과 자동 승격 조건 충족 정도를 더한다.
+     * 비활성이거나 적용 기간이 끝난 캠페인도 조회한다.
      *
      * @param campaignId 캠페인 ID
      * @return 200 과 캠페인 진행 현황

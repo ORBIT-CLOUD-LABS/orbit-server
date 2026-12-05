@@ -24,6 +24,18 @@ public final class RolloutPolicyFixture {
         return policyOf(new RolloutSelection(method, Set.of(priorityValues)));
     }
 
+    /**
+     * @param condition 자동 승격 조건
+     * @return {@link #ratio()} 와 같고 승격 방식만 자동인 정책
+     */
+    public static RolloutPolicy autoPromoting(AutoPromotionCondition condition) {
+        return new RolloutPolicy(
+                new RolloutSelection(RolloutSelectionMethod.RATIO, null),
+                new RolloutStages(List.of(1, 10, 100)),
+                new RolloutPromotion(RolloutPromotionMode.AUTO, condition),
+                null);
+    }
+
     // 엔티티에 담기는 값이라 테스트끼리 같은 인스턴스를 나눠 쓰지 않도록 매번 새로 만든다
     private static RolloutPolicy policyOf(RolloutSelection selection) {
         return new RolloutPolicy(

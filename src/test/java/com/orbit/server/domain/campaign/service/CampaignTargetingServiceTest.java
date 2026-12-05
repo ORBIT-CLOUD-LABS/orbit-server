@@ -17,11 +17,17 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
+import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
+import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
+import com.orbit.server.domain.campaign.dto.result.AutoPromotionProgressDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignChangeDetail;
+import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
+import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
@@ -481,6 +487,111 @@ class CampaignTargetingServiceTest {
     }
 
     // 영속성 컨텍스트에 남은 캠페인이 아니라 실제 요청처럼 DB 에서 다시 읽을 때의 쿼리를 세도록 쓰기를 내보내고 비운 뒤 센다
+    @Test
+    @DisplayName("#192: 카나리 정책이 없는 캠페인은 단계별 진행 현황이 없다")
+    void hasNoRolloutProgressWithoutPolicy() {
+        Long campaignId = register("1.0.1", VersionRange.unbounded());
+
+        assertThat(getRolloutProgress(campaignId, List.of(), List.of(VEHICLE))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("#192: 차량을 처음 포함된 단계에 세고, 현재 단계 밖 진행 전 차량은 대기로 센다. 수동 승격은 마지막 변경 사유로 보인다")
+    void countsVehiclesByFirstIncludingStage() {
+        // 비율 [1, 10, 100] 의 2단계: 1단계 버킷 1% 미만, 2단계 10% 미만
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+        em.find(Campaign.class, campaignId).promote(NO_VEHICLES, NOW);
+        List<String> firstStage = vehicleIdsInBucket(campaignId, 0, ONE_PERCENT, 2);
+        List<String> secondStage = vehicleIdsInBucket(campaignId, ONE_PERCENT, TEN_PERCENT, 3);
+        List<String> outside = vehicleIdsInBucket(campaignId, TEN_PERCENT, RolloutBucket.SIZE, 2);
+        List<ReportedVehicleCommand> reported = List.of(
+                new ReportedVehicleCommand(firstStage.get(0), "KR", "factory-1", true),
+                new ReportedVehicleCommand(secondStage.get(0), "KR", "factory-1", false),
+                new ReportedVehicleCommand(outside.get(0), "KR", "factory-1", true));
+        List<TargetVehicleCriteria> unreported = List.of(
+                vehicleOf(firstStage.get(1), "KR"),
+                vehicleOf(secondStage.get(1), "KR"),
+                // 이미 목표 버전이면 진행 중이 아니다
+                new TargetVehicleCriteria(secondStage.get(2), "model-a", "hw-1", "KR", "factory-1", "1.0.1"),
+                vehicleOf(outside.get(1), "KR"));
+
+        CampaignRolloutProgress progress =
+                getRolloutProgress(campaignId, reported, unreported).orElseThrow();
+
+        assertThat(progress.status()).isEqualTo("ACTIVE");
+        assertThat(progress.currentStage()).isEqualTo(2);
+        assertThat(progress.stageStartedAt()).isEqualTo(NOW);
+        assertThat(progress.stages())
+                .containsExactly(new StageProgress(1, 1, 1, 0, 1), new StageProgress(2, 10, 0, 1, 1));
+        assertThat(progress.waiting()).isEqualTo(1);
+        assertThat(progress.autoPromotion()).isNull();
+        assertThat(progress.lastChange()).isEqualTo(new CampaignChangeDetail("PROMOTED", "MANUAL", NOW, null, null));
+    }
+
+    @Test
+    @DisplayName("#192: 상태를 바꾼 적 없는 카나리 캠페인은 마지막 변경 사유가 없다")
+    void hasNoLastChangeBeforeAnyChange() {
+        Long campaignId = registerCanary(RolloutPolicyFixture.ratio(), NO_VEHICLES);
+
+        assertThat(getRolloutProgress(campaignId, List.of(), List.of())
+                        .orElseThrow()
+                        .lastChange())
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("#192: 승격 때 남긴 직전 단계 경계를 다시 읽어 지금 대상 수와 상관없이 직전 단계 차량을 가른다")
+    void judgesPreviousStageWithStoredCutoffs() {
+        // [1, 10, 100], 1000대 중 KR 100대: 1단계 KR 경계 100,000, 나머지 0
+        Long campaignId = registerCanary(
+                RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR"),
+                new StageAudience(1000, 100));
+        em.find(Campaign.class, campaignId)
+                .getRollout()
+                .orElseThrow()
+                .startNextStage(new StageAudience(1000, 100), NOW);
+        // 저장된 차량이 없어 지금 대상 수로 다시 계산하면 1단계는 비율 1%(버킷 10,000 미만)라 이 차량을 2단계로 센다
+        String firstStage = vehicleIdInBucket(campaignId, ONE_PERCENT, TEN_PERCENT);
+
+        CampaignRolloutProgress progress = getRolloutProgress(
+                        campaignId, List.of(new ReportedVehicleCommand(firstStage, "KR", "factory-1", true)), List.of())
+                .orElseThrow();
+
+        assertThat(progress.stages())
+                .containsExactly(new StageProgress(1, 1, 1, 0, 0), new StageProgress(2, 10, 0, 0, 0));
+    }
+
+    @Test
+    @DisplayName("#192: 자동 승격이면 현재 단계에 새로 포함된 차량의 결과로 충족 정도를 계산한다")
+    void calculatesAutoPromotionProgressOfCurrentStage() {
+        // 성공률 50% 이상, 보고 2건 이상, 단계 시작 뒤 60분
+        Long campaignId =
+                registerCanary(RolloutPolicyFixture.autoPromoting(new AutoPromotionCondition(50, 2, 60)), NO_VEHICLES);
+        String firstStage = vehicleIdInBucket(campaignId, 0, ONE_PERCENT);
+
+        CampaignRolloutProgress progress = getRolloutProgress(
+                        campaignId, List.of(new ReportedVehicleCommand(firstStage, "KR", "factory-1", true)), List.of())
+                .orElseThrow();
+
+        assertThat(progress.autoPromotion())
+                .isEqualTo(new AutoPromotionProgressDetail(100.0, 50, true, 1, 2, false, 60, 60, true, false));
+    }
+
+    @Test
+    @DisplayName("#192: 단계별 진행 현황을 물은 캠페인이 없으면 CAMPAIGN_NOT_FOUND")
+    void rejectsRolloutProgressOfMissingCampaign() {
+        assertThatThrownBy(() -> getRolloutProgress(Long.MAX_VALUE, List.of(), List.of()))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", CampaignErrorCode.CAMPAIGN_NOT_FOUND);
+    }
+
+    private Optional<CampaignRolloutProgress> getRolloutProgress(
+            Long campaignId, List<ReportedVehicleCommand> reported, List<TargetVehicleCriteria> unreported) {
+        em.flush();
+        em.clear();
+        return service.getRolloutProgress(campaignId, reported, unreported, NOW);
+    }
+
     private long countQueries(Runnable action) {
         em.flush();
         em.clear();
@@ -551,14 +662,18 @@ class CampaignTargetingServiceTest {
 
     // 이 캠페인에서 버킷이 [from, to) 에 드는 차량 식별자를 찾는다. 해시라 구간 폭에 비례하는 횟수 안에 나온다
     private static String vehicleIdInBucket(Long campaignId, int from, int to) {
+        return vehicleIdsInBucket(campaignId, from, to, 1).getFirst();
+    }
+
+    private static List<String> vehicleIdsInBucket(Long campaignId, int from, int to, int count) {
         return IntStream.iterate(0, i -> i + 1)
                 .mapToObj("vehicle-%d"::formatted)
                 .filter(externalId -> {
                     int bucket = RolloutBucket.of(campaignId, externalId).value();
                     return bucket >= from && bucket < to;
                 })
-                .findFirst()
-                .orElseThrow();
+                .limit(count)
+                .toList();
     }
 
     private static TargetVehicleCriteria vehicleOf(String externalId, String region) {
