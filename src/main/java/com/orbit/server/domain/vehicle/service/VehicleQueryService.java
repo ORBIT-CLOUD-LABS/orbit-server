@@ -28,7 +28,8 @@ public class VehicleQueryService {
      * @throws InvalidValueException 식별자가 비어 있거나 64자를 넘는 경우
      * @throws IllegalStateException 등록하지 않은 차량인 경우
      */
-    // 토큰은 차량에 딸려 함께 삭제되므로 인증을 통과했는데 차량이 없다면 데이터가 어긋난 것이라 서버 오류로 본다
+    // 토큰은 차량에 딸려 함께 삭제되므로 인증을 통과했는데 차량이 없다면 데이터가 어긋난 것이라 서버 오류로 본다.
+    // 인증과 이 조회 사이에 관리자가 차량을 삭제해도 여기로 오지만(#213), 삭제는 테스트 차량 정리에 쓰므로 따로 응답을 두지 않는다
     public VehicleProfile getProfile(String vehicleId) {
         return vehicleRepository
                 .findProfileByExternalId(new VehicleExternalId(vehicleId))
