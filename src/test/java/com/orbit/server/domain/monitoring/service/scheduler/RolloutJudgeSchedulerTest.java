@@ -2,6 +2,7 @@ package com.orbit.server.domain.monitoring.service.scheduler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
@@ -12,6 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ class RolloutJudgeSchedulerTest {
     private final AtomicInteger started = new AtomicInteger();
     private final AtomicInteger judgements = new AtomicInteger();
     private final AtomicBoolean holdJudgement = new AtomicBoolean();
+    private final AtomicBoolean stopRequestedAtEnd = new AtomicBoolean();
     private final Set<String> threadNames = ConcurrentHashMap.newKeySet();
     private final RolloutJudgeScheduler scheduler = schedulerCountingJudgements();
 
@@ -69,6 +72,8 @@ class RolloutJudgeSchedulerTest {
 
         assertThat(scheduler.isRunning()).isFalse();
         assertThat(judgements.get()).isEqualTo(judgementsAtStop + 1);
+        // 끊긴 판정을 장애로 세지 않도록, 진행 중이던 판정에 종료 중임을 알린다
+        assertThat(stopRequestedAtEnd).isTrue();
     }
 
     private RolloutJudgeScheduler schedulerCountingJudgements() {
@@ -80,11 +85,13 @@ class RolloutJudgeSchedulerTest {
                     while (holdJudgement.get()) {
                         Thread.onSpinWait();
                     }
+                    BooleanSupplier stopRequested = invocation.getArgument(0);
+                    stopRequestedAtEnd.set(stopRequested.getAsBoolean());
                     judgements.incrementAndGet();
                     return null;
                 })
                 .when(judgeService)
-                .judgeAll();
+                .judgeAll(any());
         return new RolloutJudgeScheduler(judgeService, new RolloutJudgeProperties(INTERVAL));
     }
 }

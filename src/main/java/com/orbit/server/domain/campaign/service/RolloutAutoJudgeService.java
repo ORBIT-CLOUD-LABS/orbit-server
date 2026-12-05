@@ -81,29 +81,29 @@ public class RolloutAutoJudgeService {
         StageAudience audience = rolloutAudienceCounter.count(
                 campaign.getCondition().getTarget(), rollout.getPolicy().selector());
         RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, audience, reported);
-        StageResults results = tally.resultsAt(tally.stageCount());
-        return switch (campaign.judgeRollout(results, now)) {
-            case HALT -> halt(campaign, rollout, results, now);
-            case PROMOTE -> promote(campaign, rollout, new JudgedStage(audience, results), now);
+        JudgedStage judged = new JudgedStage(rollout.getCurrentStage(), audience, tally.resultsAt(tally.stageCount()));
+        return switch (campaign.judgeRollout(judged.results(), now)) {
+            case HALT -> halt(campaign, judged, now);
+            case PROMOTE -> promote(campaign, judged, now);
             case STAY -> RolloutJudgeOutcome.STAYED;
         };
     }
 
-    private RolloutJudgeOutcome halt(Campaign campaign, CampaignRollout rollout, StageResults results, Instant now) {
+    private RolloutJudgeOutcome halt(Campaign campaign, JudgedStage judged, Instant now) {
+        StageResults results = judged.results();
         campaign.haltAutomatically(results, now);
         // 캠페인에는 마지막 변경만 남으므로 자동 중단 이력은 로그로 남긴다 (#161)
         log.info(
                 "카나리 캠페인을 일시 중지했습니다: campaignId={}, stage={}, trigger={}, successCount={}, failureCount={}",
                 campaign.getId(),
-                rollout.getCurrentStage(),
+                judged.stage(),
                 CampaignChangeTrigger.AUTO,
                 results.succeeded(),
                 results.failed());
         return RolloutJudgeOutcome.HALTED;
     }
 
-    private RolloutJudgeOutcome promote(Campaign campaign, CampaignRollout rollout, JudgedStage judged, Instant now) {
-        int fromStage = rollout.getCurrentStage();
+    private RolloutJudgeOutcome promote(Campaign campaign, JudgedStage judged, Instant now) {
         StageAudience audience = judged.audience();
         StageResults results = judged.results();
         campaign.promoteAutomatically(audience, results, now);
@@ -112,8 +112,8 @@ public class RolloutAutoJudgeService {
                 "카나리 단계를 승격했습니다: campaignId={}, fromStage={}, toStage={}, trigger={}, totalCount={}, priorityCount={},"
                         + " successCount={}, failureCount={}",
                 campaign.getId(),
-                fromStage,
-                rollout.getCurrentStage(),
+                judged.stage(),
+                judged.stage() + 1,
                 CampaignChangeTrigger.AUTO,
                 audience.totalCount(),
                 audience.priorityCount(),
@@ -122,6 +122,6 @@ public class RolloutAutoJudgeService {
         return RolloutJudgeOutcome.PROMOTED;
     }
 
-    // 판정한 단계의 대상 수와 결과 수. 승격에 함께 넘기려고 묶는다
-    private record JudgedStage(StageAudience audience, StageResults results) {}
+    // 판정한 단계와 그때 센 대상 수·결과 수. 반영과 로그가 판정에 쓴 값을 그대로 쓰게 묶어 넘긴다
+    private record JudgedStage(int stage, StageAudience audience, StageResults results) {}
 }

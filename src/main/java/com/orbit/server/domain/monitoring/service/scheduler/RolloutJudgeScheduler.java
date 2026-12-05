@@ -21,6 +21,8 @@ class RolloutJudgeScheduler implements SmartLifecycle {
     private final CampaignRolloutJudgeService judgeService;
     private final RolloutJudgeProperties properties;
     private ThreadPoolTaskScheduler scheduler;
+    // 판정 스레드가 읽으므로 volatile 로 둔다
+    private volatile boolean stopping;
 
     RolloutJudgeScheduler(CampaignRolloutJudgeService judgeService, RolloutJudgeProperties properties) {
         this.judgeService = judgeService;
@@ -31,21 +33,24 @@ class RolloutJudgeScheduler implements SmartLifecycle {
     // 첫 판정도 한 주기 뒤에 돌린다. 롤링 배포로 Pod 가 차례로 뜰 때마다 기동 직후의 DB 부하에 판정이 겹치지 않게 한다
     @Override
     public void start() {
+        stopping = false;
         scheduler = new ThreadPoolTaskScheduler();
         scheduler.setThreadNamePrefix(THREAD_NAME_PREFIX);
         scheduler.initialize();
         scheduler.scheduleWithFixedDelay(
-                judgeService::judgeAll,
+                () -> judgeService.judgeAll(() -> stopping),
                 scheduler.getClock().instant().plus(properties.interval()),
                 properties.interval());
     }
 
-    // 종료 중에는 진행 중인 판정을 기다리지 않는다. 끝내지 못한 판정은 트랜잭션이 되돌려지고, 다른 Pod 나 다음 기동의 주기에 다시 판정된다
+    // 종료 중에는 진행 중인 판정을 기다리지 않는다. 끝내지 못한 판정은 트랜잭션이 되돌려지고, 다른 Pod 나 다음 기동의 주기에 다시 판정된다.
+    // 스레드를 끊기 전에 종료 중임을 먼저 알려, 끊긴 판정을 판정 쪽이 장애로 세지 않게 한다
     @Override
     public void stop() {
         if (scheduler == null) {
             return;
         }
+        stopping = true;
         scheduler.shutdown();
         scheduler = null;
     }

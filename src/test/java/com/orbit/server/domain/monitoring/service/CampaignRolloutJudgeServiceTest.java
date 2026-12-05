@@ -41,6 +41,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,6 +61,7 @@ class CampaignRolloutJudgeServiceTest {
     // 비율 [1, 10, 100] 의 1단계는 버킷 10,000 미만
     private static final int STAGE_1_CUTOFF = 10_000;
     private static final int REPORT_COUNT = 10;
+    private static final BooleanSupplier NOT_STOPPING = () -> false;
 
     @Autowired
     private CampaignRolloutJudgeService service;
@@ -81,7 +84,7 @@ class CampaignRolloutJudgeServiceTest {
                 saveCampaign(RolloutPolicyFixture.judgedBy(new AutoPromotionCondition(90, REPORT_COUNT, 0), null));
         insertStage1Results(campaignId, "SUCCEEDED");
 
-        service.judgeAll();
+        service.judgeAll(NOT_STOPPING);
 
         Campaign found = reload(campaignId);
         CampaignRollout rollout = found.getRollout().orElseThrow();
@@ -99,7 +102,7 @@ class CampaignRolloutJudgeServiceTest {
         Long campaignId = saveCampaign(RolloutPolicyFixture.judgedBy(null, new AutoHaltCondition(20, REPORT_COUNT)));
         insertStage1Results(campaignId, "FAILED");
 
-        service.judgeAll();
+        service.judgeAll(NOT_STOPPING);
 
         Campaign found = reload(campaignId);
         assertThat(found.getStatus()).isEqualTo(CampaignStatus.PAUSED);
@@ -113,7 +116,7 @@ class CampaignRolloutJudgeServiceTest {
                 new AutoPromotionCondition(90, REPORT_COUNT + 1, 0), new AutoHaltCondition(20, REPORT_COUNT + 1)));
         insertStage1Results(campaignId, "FAILED");
 
-        service.judgeAll();
+        service.judgeAll(NOT_STOPPING);
 
         Campaign found = reload(campaignId);
         assertThat(found.getStatus()).isEqualTo(CampaignStatus.ACTIVE);
@@ -132,7 +135,7 @@ class CampaignRolloutJudgeServiceTest {
         when(autoJudgeService.judge(2L, List.of())).thenReturn(RolloutJudgeOutcome.STAYED);
 
         new CampaignRolloutJudgeService(autoJudgeService, progressRepository, new RolloutJudgeMetrics(registry))
-                .judgeAll();
+                .judgeAll(NOT_STOPPING);
 
         verify(autoJudgeService).judge(2L, List.of());
         verify(autoJudgeService, never()).judge(eq(1L), anyList());
@@ -153,7 +156,7 @@ class CampaignRolloutJudgeServiceTest {
 
         new CampaignRolloutJudgeService(
                         autoJudgeService, mock(CampaignProgressRepository.class), new RolloutJudgeMetrics(registry))
-                .judgeAll();
+                .judgeAll(NOT_STOPPING);
 
         assertThat(judgements(registry, RolloutJudgeMetrics.FAILED)).isEqualTo(1);
         assertThat(registry.get(RolloutJudgeMetrics.JUDGE_TIMER).timer().count())
@@ -161,27 +164,37 @@ class CampaignRolloutJudgeServiceTest {
     }
 
     @Test
-    @DisplayName("#193: 종료로 판정이 끊기면 실패로 세지 않고 남은 캠페인은 판정하지 않는다")
-    void stopsWithoutCountingFailureWhenInterrupted() {
+    @DisplayName("#193: 종료 중에 판정이 끊기면 실패로 세지 않고 남은 캠페인은 판정하지 않는다")
+    void stopsWithoutCountingFailureWhenStopRequested() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
         CampaignProgressRepository progressRepository = mock(CampaignProgressRepository.class);
+        AtomicBoolean stopping = new AtomicBoolean();
         when(autoJudgeService.findCandidateIds()).thenReturn(List.of(1L, 2L));
-        // 스케줄러가 멈출 때처럼 판정 중인 스레드가 인터럽트되어 조회가 끊긴다
+        // 스케줄러가 멈추면서 판정 중이던 조회가 끊긴다
         when(progressRepository.findReportedVehicles(1L)).thenAnswer(invocation -> {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("인터럽트로 끊긴 조회");
+            stopping.set(true);
+            throw new IllegalStateException("종료로 끊긴 조회");
         });
 
-        try {
-            new CampaignRolloutJudgeService(autoJudgeService, progressRepository, new RolloutJudgeMetrics(registry))
-                    .judgeAll();
-        } finally {
-            // 테스트 스레드에 인터럽트가 남아 뒤 테스트에 번지지 않게 지운다
-            Thread.interrupted();
-        }
+        new CampaignRolloutJudgeService(autoJudgeService, progressRepository, new RolloutJudgeMetrics(registry))
+                .judgeAll(stopping::get);
 
         verify(progressRepository, never()).findReportedVehicles(2L);
+        assertThat(judgements(registry, RolloutJudgeMetrics.FAILED)).isZero();
+    }
+
+    @Test
+    @DisplayName("#193: 종료 중에 후보 조회가 끊겨도 실패로 세지 않는다")
+    void doesNotCountInterruptedCandidateLookupWhenStopRequested() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
+        when(autoJudgeService.findCandidateIds()).thenThrow(new IllegalStateException("종료로 끊긴 조회"));
+
+        new CampaignRolloutJudgeService(
+                        autoJudgeService, mock(CampaignProgressRepository.class), new RolloutJudgeMetrics(registry))
+                .judgeAll(() -> true);
+
         assertThat(judgements(registry, RolloutJudgeMetrics.FAILED)).isZero();
     }
 
