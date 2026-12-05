@@ -7,7 +7,10 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
 import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactRevocation;
+import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,8 +75,26 @@ class ArtifactRepositorySummaryTest {
                         release.originPath(),
                         SIGNATURE.signature(),
                         SIGNATURE.keyId(),
+                        null,
+                        ArtifactStatus.AVAILABLE,
+                        null,
                         null));
         assertThat(summary.createdAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("#220: 폐기한 파일은 폐기 상태와 시각·사유를 담아 조회한다")
+    void summaryContainsRevocation() {
+        Artifact artifact = save(new ArtifactRelease("model-a", "1.0.0"));
+        ArtifactRevocation revocation = new ArtifactRevocation(Instant.parse("2026-12-05T01:00:00Z"), "부팅 실패");
+        artifact.revoke(revocation);
+        artifactRepository.flush();
+
+        assertThat(artifactRepository.findSummaryById(artifact.getId())).hasValueSatisfying(summary -> {
+            assertThat(summary.revoked()).isTrue();
+            assertThat(summary.revokedAt()).isEqualTo(revocation.revokedAt());
+            assertThat(summary.revokeReason()).isEqualTo(revocation.reason());
+        });
     }
 
     @Test

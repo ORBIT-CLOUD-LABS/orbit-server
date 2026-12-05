@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
@@ -55,7 +56,10 @@ class CampaignRegistrationServiceTest {
             "/firmware/model-a/1.0.1/firmware.bin",
             "signature",
             "v1",
-            Instant.EPOCH);
+            Instant.EPOCH,
+            ArtifactStatus.AVAILABLE,
+            null,
+            null);
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
     // 적용 기간 중의 등록이라 카나리 첫 단계가 이 시각에 시작한다

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
@@ -105,6 +106,17 @@ class ArtifactQueryServiceTest {
 
     private static ArtifactSummary summaryOf(Long id, String model) {
         return new ArtifactSummary(
-                id, model, "1.0.0", 1, "a".repeat(64), "/firmware/" + model, "signature", "v1", Instant.EPOCH);
+                id,
+                model,
+                "1.0.0",
+                1,
+                "a".repeat(64),
+                "/firmware/" + model,
+                "signature",
+                "v1",
+                Instant.EPOCH,
+                ArtifactStatus.AVAILABLE,
+                null,
+                null);
     }
 }

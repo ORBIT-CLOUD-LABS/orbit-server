@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import com.orbit.server.domain.artifact.dto.command.RegisterArtifactCommand;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.dto.result.ArtifactRegistrationResult;
@@ -76,7 +77,10 @@ class ArtifactAdminControllerTest {
                 .andExpect(jsonPath("$.data.artifacts[0].path").value(PATH))
                 .andExpect(jsonPath("$.data.artifacts[0].keyId").value("v1"))
                 .andExpect(jsonPath("$.data.artifacts[0].signature").doesNotExist())
-                .andExpect(jsonPath("$.data.artifacts[0].createdAt").value(CREATED_AT));
+                .andExpect(jsonPath("$.data.artifacts[0].createdAt").value(CREATED_AT))
+                .andExpect(jsonPath("$.data.artifacts[0].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.data.artifacts[0].revokedAt").isEmpty())
+                .andExpect(jsonPath("$.data.artifacts[0].revokeReason").isEmpty());
     }
 
     @Test
@@ -108,7 +112,8 @@ class ArtifactAdminControllerTest {
                 .andExpect(jsonPath("$.data.path").value(PATH))
                 .andExpect(jsonPath("$.data.keyId").value("v1"))
                 .andExpect(jsonPath("$.data.signature").doesNotExist())
-                .andExpect(jsonPath("$.data.createdAt").value(CREATED_AT));
+                .andExpect(jsonPath("$.data.createdAt").value(CREATED_AT))
+                .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
     }
 
     @Test
@@ -243,7 +248,19 @@ class ArtifactAdminControllerTest {
     }
 
     private static ArtifactSummary summary() {
-        return new ArtifactSummary(1L, "model-a", "1.0.0", 1, SHA256, PATH, SIGNATURE, "v1", Instant.parse(CREATED_AT));
+        return new ArtifactSummary(
+                1L,
+                "model-a",
+                "1.0.0",
+                1,
+                SHA256,
+                PATH,
+                SIGNATURE,
+                "v1",
+                Instant.parse(CREATED_AT),
+                ArtifactStatus.AVAILABLE,
+                null,
+                null);
     }
 
     private MockMultipartHttpServletRequestBuilder validRequest() {
