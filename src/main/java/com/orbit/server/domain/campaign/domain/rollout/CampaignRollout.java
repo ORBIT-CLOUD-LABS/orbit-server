@@ -188,6 +188,17 @@ public class CampaignRollout {
     }
 
     /**
+     * 자동 판정으로 바뀔 수 있는 진행 상태인지 본다. 스케줄러(#193)가 판정할 캠페인을 고르는 데 쓴다.
+     *
+     * @return 자동 중단 기준이 있거나, 자동 승격이고 다음 단계가 남아 있으면 true
+     */
+    public boolean isAutoJudged() {
+        boolean autoPromotes =
+                hasNextStage() && policy.getPromotion().getAutoCondition().isPresent();
+        return autoPromotes || policy.getAutoHalt().isPresent();
+    }
+
+    /**
      * 현재 단계를 자동 판정한다. 스케줄러(#193)가 주기적으로 묻는다.
      *
      * <p>자동 중단을 자동 승격보다 먼저 본다. 실패율이 기준을 넘은 단계는 성공률 조건을 함께 충족하더라도 넓히지 않는다. 자동 중단은 승격

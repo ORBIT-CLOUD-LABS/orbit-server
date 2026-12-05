@@ -56,6 +56,21 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     List<Campaign> findAllInProgressByModel(@Param("model") String model);
 
     /**
+     * 카나리 정책이 있는 활성 캠페인을 조회한다. 자동 판정(#193)의 후보다. 적용 기간과 자동 판정 기준이 있는지는 도메인이 판정한다.
+     *
+     * @return 카나리 정책이 있는 활성 캠페인. ID 순서. 없으면 빈 목록
+     */
+    // 정책이 있으면 단계 시작 시각이 항상 있다 (CampaignRollout.isEmpty).
+    // 캠페인은 관리자가 직접 등록하는 만큼만 쌓여 활성 카나리 캠페인은 몇 개라 엔티티로 읽는다
+    @Query("""
+            select c from Campaign c
+            where c.status = com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE
+              and c.rollout.stageStartedAt is not null
+            order by c.id
+            """)
+    List<Campaign> findAllActiveWithRollout();
+
+    /**
      * 캠페인을 조회하며 트랜잭션이 끝날 때까지 잠근다. 상태 변경이 동시에 들어와도 순서대로 처리해, 먼저 비활성으로 끝낸 캠페인을 뒤늦은
      * 재개 요청이 되살리지 않게 한다.
      *

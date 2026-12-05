@@ -245,6 +245,17 @@ public class Campaign {
     }
 
     /**
+     * 지금 자동 판정할 캠페인인지 본다. 판정해도 바뀔 일이 없는 캠페인의 결과를 읽지 않도록 스케줄러(#193)가 먼저 거른다.
+     *
+     * @param now 판정 시각
+     * @return 배포 중이고 자동 중단 기준이 있거나 자동 승격할 다음 단계가 남아 있으면 true
+     */
+    public boolean awaitsRolloutJudgement(Instant now) {
+        return isActiveAt(now)
+                && getRollout().filter(CampaignRollout::isAutoJudged).isPresent();
+    }
+
+    /**
      * 카나리 현재 단계를 자동 판정한다. 배포 중인 카나리 캠페인만 판정하고, 정책이 없거나 일시 중지·비활성·적용 기간 밖이면 머문다. 판정
      * 규칙은 {@link CampaignRollout#judge} 를 따른다. (#193)
      *
