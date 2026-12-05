@@ -29,11 +29,7 @@ public final class RolloutPolicyFixture {
      * @return {@link #ratio()} 와 같고 승격 방식만 자동인 정책
      */
     public static RolloutPolicy autoPromoting(AutoPromotionCondition condition) {
-        return new RolloutPolicy(
-                new RolloutSelection(RolloutSelectionMethod.RATIO, null),
-                new RolloutStages(List.of(1, 10, 100)),
-                new RolloutPromotion(RolloutPromotionMode.AUTO, condition),
-                null);
+        return judgedBy(condition, null);
     }
 
     /**

@@ -229,6 +229,31 @@ class CampaignRolloutTest {
     }
 
     @Test
+    @DisplayName("#193: 자동 승격만 있으면 최소 대기 시간이 지나고 다음 단계가 남았을 때만 자동 판정 대상이다")
+    void isAutoJudgedForAutoPromotionAfterWait() {
+        // 대기 60분
+        CampaignRollout rollout = new CampaignRollout(autoPromotion(), KR_100_OF_1000, START);
+
+        assertThat(rollout.isAutoJudged(START.plus(Duration.ofMinutes(59)))).isFalse();
+        assertThat(rollout.isAutoJudged(START.plus(Duration.ofMinutes(60)))).isTrue();
+
+        rollout.startNextStage(KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, START);
+        assertThat(rollout.isAutoJudged(START.plus(Duration.ofMinutes(60)))).isFalse();
+    }
+
+    @Test
+    @DisplayName("#193: 자동 중단 기준이 있으면 수동 승격이어도, 대기 시간 전이어도 자동 판정 대상이다")
+    void isAutoJudgedWithAutoHalt() {
+        RolloutPolicy policy = RolloutPolicyFixture.judgedBy(null, new AutoHaltCondition(20, 10));
+        CampaignRollout rollout = new CampaignRollout(policy, KR_100_OF_1000, START);
+
+        assertThat(rollout.isAutoJudged(START)).isTrue();
+        assertThat(new CampaignRollout(RolloutPolicyFixture.ratio(), KR_100_OF_1000, START).isAutoJudged(START))
+                .isFalse();
+    }
+
+    @Test
     @DisplayName("#193: 수동 승격이면 결과가 좋아도 머문다")
     void staysWhenManual() {
         CampaignRollout rollout = new CampaignRollout(RolloutPolicyFixture.ratio(), KR_100_OF_1000, START);

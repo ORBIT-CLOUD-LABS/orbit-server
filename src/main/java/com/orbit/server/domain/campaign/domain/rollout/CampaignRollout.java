@@ -29,6 +29,8 @@ import lombok.NoArgsConstructor;
 public class CampaignRollout {
 
     private static final int FIRST_STAGE = 1;
+    // 결과와 무관하게 대기 시간만 볼 때 쓴다
+    private static final StageResults NO_RESULTS = new StageResults(0, 0);
 
     @Embedded
     private RolloutPolicy policy;
@@ -190,12 +192,20 @@ public class CampaignRollout {
     /**
      * 자동 판정으로 바뀔 수 있는 진행 상태인지 본다. 스케줄러(#193)가 판정할 캠페인을 고르는 데 쓴다.
      *
-     * @return 자동 중단 기준이 있거나, 자동 승격이고 다음 단계가 남아 있으면 true
+     * <p>자동 승격만 있는 캠페인은 최소 대기 시간이 지나기 전에는 결과가 어떻든 머문다. 그동안은 결과 보고를 읽지 않도록 뺀다.
+     *
+     * @param now 판정 시각. null 불가
+     * @return 자동 중단 기준이 있거나, 자동 승격이고 최소 대기 시간이 지났으며 다음 단계가 남아 있으면 true
      */
-    public boolean isAutoJudged() {
-        boolean autoPromotes =
-                hasNextStage() && policy.getPromotion().getAutoCondition().isPresent();
-        return autoPromotes || policy.getAutoHalt().isPresent();
+    // 컬럼만으로 결론이 나는 조건을 먼저 봐서, 필요할 때만 단계 컬렉션(hasNextStage)을 읽는다
+    public boolean isAutoJudged(Instant now) {
+        if (policy.getAutoHalt().isPresent()) {
+            return true;
+        }
+        return autoPromotionProgress(NO_RESULTS, now)
+                        .filter(AutoPromotionProgress::waitMet)
+                        .isPresent()
+                && hasNextStage();
     }
 
     /**
