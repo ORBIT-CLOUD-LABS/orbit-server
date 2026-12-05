@@ -215,8 +215,8 @@ class CampaignRolloutJudgeServiceTest {
     }
 
     private Long insertVehicle(String externalId) {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR', 'factory-1')")
                 .setParameter("externalId", externalId)
                 .executeUpdate();
         return ((Number) em.createNativeQuery("SELECT LAST_INSERT_ID()").getSingleResult()).longValue();

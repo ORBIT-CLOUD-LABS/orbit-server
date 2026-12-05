@@ -219,8 +219,8 @@ class CampaignStatsServiceTest {
 
     // 차량 등록과 같이 차량과 상태를 함께 만든다
     private Long insertVehicle(String externalId, String hwVersion, String currentVersion) {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES (:externalId, 'model-a', :hwVersion, 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES (:externalId, 'model-a', :hwVersion, 'KR', 'factory-1')")
                 .setParameter("externalId", externalId)
                 .setParameter("hwVersion", hwVersion)
                 .executeUpdate();

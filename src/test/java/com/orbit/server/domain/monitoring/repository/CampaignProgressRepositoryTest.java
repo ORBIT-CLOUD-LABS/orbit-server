@@ -84,8 +84,8 @@ class CampaignProgressRepositoryTest {
     @Test
     @DisplayName("캠페인 진행 현황: 현재 상태가 없는 차량은 현재 버전을 몰라 후보에서 뺀다")
     void skipsVehicleWithoutState() {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES ('vehicle-001', 'model-a', 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES ('vehicle-001', 'model-a', 'hw-1', 'KR', 'factory-1')")
                 .executeUpdate();
 
         assertThat(campaignProgressRepository.findUnreportedVehicles(campaignId, "model-a"))
