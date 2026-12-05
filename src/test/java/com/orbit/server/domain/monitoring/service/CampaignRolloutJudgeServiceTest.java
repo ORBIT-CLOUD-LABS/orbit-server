@@ -34,6 +34,7 @@ import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.domain.campaign.service.RolloutAutoJudgeService;
 import com.orbit.server.domain.monitoring.repository.CampaignProgressRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
@@ -120,8 +121,9 @@ class CampaignRolloutJudgeServiceTest {
     }
 
     @Test
-    @DisplayName("#193: 한 캠페인의 판정이 실패해도 나머지 캠페인은 판정한다")
+    @DisplayName("#193: 한 캠페인의 판정이 실패해도 나머지 캠페인은 판정하고, 결과별 수와 주기 소요 시간을 지표로 남긴다")
     void keepsJudgingAfterFailure() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
         RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
         CampaignProgressRepository progressRepository = mock(CampaignProgressRepository.class);
         when(autoJudgeService.findCandidateIds()).thenReturn(List.of(1L, 2L));
@@ -129,10 +131,24 @@ class CampaignRolloutJudgeServiceTest {
         when(progressRepository.findReportedVehicles(2L)).thenReturn(List.of());
         when(autoJudgeService.judge(2L, List.of())).thenReturn(RolloutJudgeOutcome.STAYED);
 
-        new CampaignRolloutJudgeService(autoJudgeService, progressRepository).judgeAll();
+        new CampaignRolloutJudgeService(autoJudgeService, progressRepository, new RolloutJudgeMetrics(registry))
+                .judgeAll();
 
         verify(autoJudgeService).judge(2L, List.of());
         verify(autoJudgeService, never()).judge(eq(1L), anyList());
+        assertThat(judgements(registry, RolloutJudgeMetrics.FAILED)).isEqualTo(1);
+        assertThat(judgements(registry, "stayed")).isEqualTo(1);
+        assertThat(judgements(registry, "promoted")).isZero();
+        assertThat(judgements(registry, "halted")).isZero();
+        assertThat(registry.get(RolloutJudgeMetrics.JUDGE_TIMER).timer().count())
+                .isEqualTo(1);
+    }
+
+    private static double judgements(SimpleMeterRegistry registry, String outcome) {
+        return registry.get(RolloutJudgeMetrics.JUDGEMENTS)
+                .tag(RolloutJudgeMetrics.OUTCOME_TAG, outcome)
+                .counter()
+                .count();
     }
 
     // 1단계에 드는 차량을 등록하고 그 차량이 보고한 결과를 넣는다. monitoring 은 테이블만 읽으므로 행을 바로 넣는다

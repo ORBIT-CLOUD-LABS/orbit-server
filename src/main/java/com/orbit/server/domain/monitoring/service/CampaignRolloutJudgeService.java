@@ -23,6 +23,7 @@ public class CampaignRolloutJudgeService {
 
     private final RolloutAutoJudgeService rolloutAutoJudgeService;
     private final CampaignProgressRepository campaignProgressRepository;
+    private final RolloutJudgeMetrics metrics;
 
     /**
      * 판정할 캠페인을 모두 한 번씩 판정한다. 한 캠페인의 판정이 실패해도 나머지는 계속 판정한다.
@@ -32,7 +33,7 @@ public class CampaignRolloutJudgeService {
     // 캠페인마다 따로 커밋되도록 전체를 트랜잭션으로 묶지 않는다. 묶으면 캠페인 하나의 실패가 앞선 판정까지 되돌리고,
     // 모든 캠페인의 행 잠금을 마지막 판정이 끝날 때까지 쥔다
     public void judgeAll() {
-        rolloutAutoJudgeService.findCandidateIds().forEach(this::judge);
+        metrics.recordRun(() -> rolloutAutoJudgeService.findCandidateIds().forEach(this::judge));
     }
 
     // 결과 보고는 잠금 전에 읽는다. 차량 수만큼 읽는 동안 캠페인 행을 잠그지 않기 위해서다. 그 사이 들어온 보고는 다음 주기에 반영된다
@@ -42,8 +43,9 @@ public class CampaignRolloutJudgeService {
                     .map(ReportedVehicle::toCommand)
                     .toList();
             RolloutJudgeOutcome outcome = rolloutAutoJudgeService.judge(campaignId, reported);
-            log.debug("카나리 캠페인을 판정했습니다: campaignId={}, outcome={}", campaignId, outcome);
+            metrics.count(outcome);
         } catch (RuntimeException e) {
+            metrics.countFailure();
             // 다음 주기에 다시 판정하므로 던지지 않고, 남은 캠페인을 이어서 판정한다
             log.error("카나리 자동 판정에 실패했습니다: campaignId={}", campaignId, e);
         }
