@@ -34,7 +34,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * 테스트에서는 {@code @Import} 로 넣는다.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({AdminProperties.class, EnrollmentProperties.class})
+@EnableConfigurationProperties({AdminProperties.class, EnrollmentProperties.class, CdnEdgeProperties.class})
 public class SecurityConfig {
 
     static final String HEALTH_PATHS = "/actuator/health/**";
