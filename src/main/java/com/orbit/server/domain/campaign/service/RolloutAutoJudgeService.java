@@ -77,11 +77,14 @@ public class RolloutAutoJudgeService {
 
     private RolloutJudgeOutcome judge(
             Campaign campaign, CampaignRollout rollout, List<ReportedVehicleCommand> reported, Instant now) {
-        RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, reported);
+        // 결과를 나누는 데 쓴 대상 수를 승격할 때 다음 단계 경계 계산에도 그대로 써서, 잠금 안에서 한 번만 센다
+        StageAudience audience = rolloutAudienceCounter.count(
+                campaign.getCondition().getTarget(), rollout.getPolicy().selector());
+        RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, audience, reported);
         StageResults results = tally.resultsAt(tally.stageCount());
         return switch (campaign.judgeRollout(results, now)) {
             case HALT -> halt(campaign, rollout, results, now);
-            case PROMOTE -> promote(campaign, rollout, results, now);
+            case PROMOTE -> promote(campaign, rollout, new JudgedStage(audience, results), now);
             case STAY -> RolloutJudgeOutcome.STAYED;
         };
     }
@@ -99,10 +102,10 @@ public class RolloutAutoJudgeService {
         return RolloutJudgeOutcome.HALTED;
     }
 
-    private RolloutJudgeOutcome promote(Campaign campaign, CampaignRollout rollout, StageResults results, Instant now) {
+    private RolloutJudgeOutcome promote(Campaign campaign, CampaignRollout rollout, JudgedStage judged, Instant now) {
         int fromStage = rollout.getCurrentStage();
-        StageAudience audience = rolloutAudienceCounter.count(
-                campaign.getCondition().getTarget(), rollout.getPolicy().selector());
+        StageAudience audience = judged.audience();
+        StageResults results = judged.results();
         campaign.promoteAutomatically(audience, results, now);
         // 수동 승격(RolloutPromotionService)과 같은 문구로 남겨 승격 이력을 한 번에 찾게 한다 (#161)
         log.info(
@@ -118,4 +121,7 @@ public class RolloutAutoJudgeService {
                 results.failed());
         return RolloutJudgeOutcome.PROMOTED;
     }
+
+    // 판정한 단계의 대상 수와 결과 수. 승격에 함께 넘기려고 묶는다
+    private record JudgedStage(StageAudience audience, StageResults results) {}
 }

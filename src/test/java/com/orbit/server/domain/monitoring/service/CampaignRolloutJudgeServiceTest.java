@@ -144,6 +144,47 @@ class CampaignRolloutJudgeServiceTest {
                 .isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("#193: 판정할 캠페인을 읽지 못한 주기는 던지지 않고 실패로 센다")
+    void countsFailureWhenCandidatesCannotBeRead() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
+        when(autoJudgeService.findCandidateIds()).thenThrow(new IllegalStateException("조회 실패"));
+
+        new CampaignRolloutJudgeService(
+                        autoJudgeService, mock(CampaignProgressRepository.class), new RolloutJudgeMetrics(registry))
+                .judgeAll();
+
+        assertThat(judgements(registry, RolloutJudgeMetrics.FAILED)).isEqualTo(1);
+        assertThat(registry.get(RolloutJudgeMetrics.JUDGE_TIMER).timer().count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#193: 종료로 판정이 끊기면 실패로 세지 않고 남은 캠페인은 판정하지 않는다")
+    void stopsWithoutCountingFailureWhenInterrupted() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
+        CampaignProgressRepository progressRepository = mock(CampaignProgressRepository.class);
+        when(autoJudgeService.findCandidateIds()).thenReturn(List.of(1L, 2L));
+        // 스케줄러가 멈출 때처럼 판정 중인 스레드가 인터럽트되어 조회가 끊긴다
+        when(progressRepository.findReportedVehicles(1L)).thenAnswer(invocation -> {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("인터럽트로 끊긴 조회");
+        });
+
+        try {
+            new CampaignRolloutJudgeService(autoJudgeService, progressRepository, new RolloutJudgeMetrics(registry))
+                    .judgeAll();
+        } finally {
+            // 테스트 스레드에 인터럽트가 남아 뒤 테스트에 번지지 않게 지운다
+            Thread.interrupted();
+        }
+
+        verify(progressRepository, never()).findReportedVehicles(2L);
+        assertThat(judgements(registry, RolloutJudgeMetrics.FAILED)).isZero();
+    }
+
     private static double judgements(SimpleMeterRegistry registry, String outcome) {
         return registry.get(RolloutJudgeMetrics.JUDGEMENTS)
                 .tag(RolloutJudgeMetrics.OUTCOME_TAG, outcome)

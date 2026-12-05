@@ -8,6 +8,7 @@ import com.orbit.server.domain.campaign.domain.TargetVehicle;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionProgress;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStageTally;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
@@ -40,6 +41,7 @@ public class CampaignTargetingService {
 
     private final CampaignRepository campaignRepository;
     private final ArtifactQueryService artifactQueryService;
+    private final RolloutAudienceCounter rolloutAudienceCounter;
     private final RolloutResultCounter rolloutResultCounter;
 
     /**
@@ -156,7 +158,9 @@ public class CampaignTargetingService {
             List<ReportedVehicleCommand> reported,
             List<TargetVehicleCriteria> unreported,
             Instant now) {
-        RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, reported);
+        StageAudience audience = rolloutAudienceCounter.count(
+                campaign.getCondition().getTarget(), rollout.getPolicy().selector());
+        RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, audience, reported);
         pendingTargets(campaign, unreported)
                 .forEach(vehicle -> tally.addPending(
                         campaign.rolloutBucketOf(vehicle.externalId()), vehicle.region(), vehicle.factory()));

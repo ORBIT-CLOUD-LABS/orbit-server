@@ -63,14 +63,14 @@ class RolloutJudgeMetrics {
         outcomeCounters.get(outcome).increment();
     }
 
-    /** 캠페인 하나의 판정이 예외로 끝났다. */
+    /** 캠페인 하나의 판정이 예외로 끝났거나, 판정할 캠페인을 읽지 못해 그 주기에 한 건도 판정하지 못했다. */
     void countFailure() {
         failureCounter.increment();
     }
 
     private static Counter counterOf(MeterRegistry registry, String outcome) {
         return Counter.builder(JUDGEMENTS)
-                .description("카나리 자동 판정 결과 수. 캠페인 하나를 한 번 판정할 때마다 센다")
+                .description("카나리 자동 판정 결과 수. 캠페인 하나를 한 번 판정할 때마다 세고, 후보 조회에 실패한 주기는 failed 로 한 번 센다")
                 .tag(OUTCOME_TAG, outcome)
                 .register(registry);
     }
