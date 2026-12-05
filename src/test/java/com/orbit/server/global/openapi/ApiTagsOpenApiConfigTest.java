@@ -42,7 +42,8 @@ class ApiTagsOpenApiConfigTest {
                                 ApiTags.DASHBOARD_VEHICLE,
                                 ApiTags.DASHBOARD_CDN_EDGE,
                                 ApiTags.VEHICLE_REGISTRATION,
-                                ApiTags.VEHICLE_UPDATE)));
+                                ApiTags.VEHICLE_UPDATE,
+                                ApiTags.INTERNAL_CDN_EDGE)));
     }
 
     @Test

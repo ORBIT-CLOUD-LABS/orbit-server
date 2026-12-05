@@ -51,8 +51,19 @@ class OpenApiSecurityConfigTest {
                         .value("bearer"));
     }
 
+    @Test
+    @DisplayName("#209: CDN Edge 토큰을 X-Cdn-Token 헤더의 API 키 스키마로 등록한다")
+    void registersCdnEdgeTokenScheme() throws Exception {
+        String scheme = "$.components.securitySchemes." + OpenApiSecurityConfig.CDN_EDGE_TOKEN;
+        mockMvc.perform(get(API_DOCS_URL))
+                .andExpect(jsonPath(scheme + ".type").value("apiKey"))
+                .andExpect(jsonPath(scheme + ".in").value("header"))
+                .andExpect(jsonPath(scheme + ".name").value("X-Cdn-Token"));
+    }
+
     @ParameterizedTest
     @CsvSource({
+        "/api/v1/internal/cdn/blocklist, get, cdnEdgeToken",
         "/api/v1/admin/artifacts, post, adminToken",
         "/api/v1/admin/artifacts/{artifactId}, get, adminToken",
         "/api/v1/admin/campaigns, get, adminToken",
@@ -74,6 +85,7 @@ class OpenApiSecurityConfigTest {
 
     @ParameterizedTest
     @CsvSource({
+        "/api/v1/internal/cdn/blocklist, get, UNAUTHORIZED",
         "/api/v1/admin/artifacts, post, AUTHENTICATION_REQUIRED",
         "/api/v1/dashboard/vehicles, get, AUTHENTICATION_REQUIRED",
         "/api/v1/vehicles/register, post, INVALID_ENROLLMENT_KEY",

@@ -9,7 +9,8 @@ import org.springframework.http.HttpStatus;
 public enum AuthErrorCode implements ErrorCode {
     // 차량은 이 코드를 받으면 재시도하지 않고 시작 실패로 종료한다 (VEHICLE-POL-003)
     INVALID_ENROLLMENT_KEY(HttpStatus.UNAUTHORIZED, "차량 등록 키가 올바르지 않습니다."),
-    // 차량은 이 코드를 받으면 등록부터 다시 한다. 토큰이 없는지 폐기됐는지 구분하지 않아 토큰 상태를 알려주지 않는다
+    // 차량은 이 코드를 받으면 등록부터 다시 한다. 토큰이 없는지 폐기됐는지 구분하지 않아 토큰 상태를 알려주지 않는다.
+    // CDN Edge 토큰이 없거나 틀릴 때도 이 코드다 (api-spec §4.8)
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "인증 토큰이 올바르지 않습니다.");
 
     private final HttpStatus status;
