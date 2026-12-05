@@ -202,6 +202,112 @@ class CampaignRolloutTest {
         assertThat(tally.waiting()).isEqualTo(1);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        // 성공률 80% < 90%
+        "8, 2, 60",
+        // 보고 9건 < 10건
+        "9, 0, 60",
+        // 대기 59분 < 60분
+        "10, 0, 59"
+    })
+    @DisplayName("#193: 자동 승격 조건을 하나라도 충족하지 못하면 머문다")
+    void staysWhenAnyAutoPromotionConditionIsUnmet(long succeeded, long failed, long elapsedMinutes) {
+        CampaignRollout rollout = new CampaignRollout(autoPromotion(), KR_100_OF_1000, START);
+
+        assertThat(rollout.judge(new StageResults(succeeded, failed), START.plus(Duration.ofMinutes(elapsedMinutes))))
+                .isEqualTo(RolloutJudgement.STAY);
+    }
+
+    @Test
+    @DisplayName("#193: 자동 승격 조건을 모두 충족하면 승격한다")
+    void promotesWhenAllAutoPromotionConditionsAreMet() {
+        CampaignRollout rollout = new CampaignRollout(autoPromotion(), KR_100_OF_1000, START);
+
+        assertThat(rollout.judge(new StageResults(9, 1), START.plus(Duration.ofMinutes(60))))
+                .isEqualTo(RolloutJudgement.PROMOTE);
+    }
+
+    @Test
+    @DisplayName("#193: 자동 승격만 있으면 최소 대기 시간이 지나고 다음 단계가 남았을 때만 자동 판정 대상이다")
+    void isAutoJudgedForAutoPromotionAfterWait() {
+        // 대기 60분
+        CampaignRollout rollout = new CampaignRollout(autoPromotion(), KR_100_OF_1000, START);
+
+        assertThat(rollout.isAutoJudged(START.plus(Duration.ofMinutes(59)))).isFalse();
+        assertThat(rollout.isAutoJudged(START.plus(Duration.ofMinutes(60)))).isTrue();
+
+        rollout.startNextStage(KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, START);
+        assertThat(rollout.isAutoJudged(START.plus(Duration.ofMinutes(60)))).isFalse();
+    }
+
+    @Test
+    @DisplayName("#193: 자동 중단 기준이 있으면 수동 승격이어도, 대기 시간 전이어도 자동 판정 대상이다")
+    void isAutoJudgedWithAutoHalt() {
+        RolloutPolicy policy = RolloutPolicyFixture.judgedBy(null, new AutoHaltCondition(20, 10));
+        CampaignRollout rollout = new CampaignRollout(policy, KR_100_OF_1000, START);
+
+        assertThat(rollout.isAutoJudged(START)).isTrue();
+        assertThat(new CampaignRollout(RolloutPolicyFixture.ratio(), KR_100_OF_1000, START).isAutoJudged(START))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("#193: 수동 승격이면 결과가 좋아도 머문다")
+    void staysWhenManual() {
+        CampaignRollout rollout = new CampaignRollout(RolloutPolicyFixture.ratio(), KR_100_OF_1000, START);
+
+        assertThat(rollout.judge(new StageResults(100, 0), PROMOTED_AT)).isEqualTo(RolloutJudgement.STAY);
+    }
+
+    @Test
+    @DisplayName("#193: 마지막 단계에서는 자동 승격 조건을 충족해도 머문다")
+    void staysAtLastStage() {
+        CampaignRollout rollout = new CampaignRollout(autoPromotion(), KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, START);
+
+        assertThat(rollout.judge(new StageResults(10, 0), PROMOTED_AT)).isEqualTo(RolloutJudgement.STAY);
+    }
+
+    @Test
+    @DisplayName("#193: 자동 승격 조건을 충족해도 실패율이 자동 중단 기준을 넘으면 중단이 먼저다")
+    void haltsBeforePromoting() {
+        // 성공률 70% ≥ 50% 라 승격 조건은 충족하지만 실패율 30% > 20%
+        RolloutPolicy policy =
+                RolloutPolicyFixture.judgedBy(new AutoPromotionCondition(50, 10, 0), new AutoHaltCondition(20, 10));
+        CampaignRollout rollout = new CampaignRollout(policy, KR_100_OF_1000, START);
+
+        assertThat(rollout.judge(new StageResults(7, 3), START)).isEqualTo(RolloutJudgement.HALT);
+    }
+
+    @Test
+    @DisplayName("#193: 자동 중단은 수동 승격 캠페인과 마지막 단계에도 적용한다")
+    void haltsRegardlessOfPromotionModeAndStage() {
+        RolloutPolicy policy = RolloutPolicyFixture.judgedBy(null, new AutoHaltCondition(20, 10));
+        CampaignRollout rollout = new CampaignRollout(policy, KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, START);
+        rollout.startNextStage(KR_100_OF_1000, START);
+
+        assertThat(rollout.judge(new StageResults(7, 3), START)).isEqualTo(RolloutJudgement.HALT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // 실패율이 기준과 같은 20% 면 넘지 않았다
+        "8, 2",
+        // 보고 9건 < 10건이면 모두 실패여도 판정하지 않는다
+        "0, 9"
+    })
+    @DisplayName("#193: 실패율이 기준을 넘지 않았거나 보고가 모자라면 중단하지 않는다")
+    void doesNotHaltWithinLimitOrWithoutEnoughReports(long succeeded, long failed) {
+        RolloutPolicy policy = RolloutPolicyFixture.judgedBy(null, new AutoHaltCondition(20, 10));
+        CampaignRollout rollout = new CampaignRollout(policy, KR_100_OF_1000, START);
+
+        assertThat(rollout.judge(new StageResults(succeeded, failed), START)).isEqualTo(RolloutJudgement.STAY);
+    }
+
     private static OptionalInt stageOf(
             CampaignRollout rollout, RolloutBucket bucket, String region, String factory, StageAudience audience) {
         return rollout.tally(audience).stageOf(bucket, region, factory);

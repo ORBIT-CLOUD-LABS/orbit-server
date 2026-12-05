@@ -42,6 +42,7 @@ public class CampaignTargetingService {
     private final CampaignRepository campaignRepository;
     private final ArtifactQueryService artifactQueryService;
     private final RolloutAudienceCounter rolloutAudienceCounter;
+    private final RolloutResultCounter rolloutResultCounter;
 
     /**
      * 차종으로 좁힌 활성 캠페인 중 조건을 모두 만족하고 차량의 현재 버전보다 높은 버전을 배포하는 캠페인을 고른다. 여러 개면 목표 버전이
@@ -141,7 +142,7 @@ public class CampaignTargetingService {
      * @return 단계별 진행 현황. 카나리 정책이 없는 캠페인이면 빈 값
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
-    // 경계를 저장하지 않은 앞 단계는 지금 센 대상 수로 다시 계산한다(CampaignRollout.tally). 체크인 경로가 아니라 집계 쿼리를 더해도 된다
+    // 결과 보고를 단계별로 세는 부분은 자동 판정(#193)과 같이 쓰는 RolloutResultCounter 에 있다. 체크인 경로가 아니라 집계 쿼리를 더해도 된다
     public Optional<CampaignRolloutProgress> getRolloutProgress(
             Long campaignId,
             List<ReportedVehicleCommand> reported,
@@ -159,12 +160,7 @@ public class CampaignTargetingService {
             Instant now) {
         StageAudience audience = rolloutAudienceCounter.count(
                 campaign.getCondition().getTarget(), rollout.getPolicy().selector());
-        RolloutStageTally tally = rollout.tally(audience);
-        reported.forEach(vehicle -> tally.addResult(
-                campaign.rolloutBucketOf(vehicle.externalId()),
-                vehicle.region(),
-                vehicle.factory(),
-                vehicle.succeeded()));
+        RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, audience, reported);
         pendingTargets(campaign, unreported)
                 .forEach(vehicle -> tally.addPending(
                         campaign.rolloutBucketOf(vehicle.externalId()), vehicle.region(), vehicle.factory()));

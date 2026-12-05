@@ -1,5 +1,6 @@
 package com.orbit.server.domain.monitoring.dto.projection;
 
+import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import java.util.Objects;
 
 /**
@@ -28,5 +29,12 @@ public record ReportedVehicle(String externalId, String region, String factory, 
      */
     public boolean succeeded() {
         return SUCCEEDED.equals(result);
+    }
+
+    /**
+     * @return 캠페인 컨텍스트에 넘길 입력. 진행 현황과 자동 판정(#193)이 같은 값을 넘긴다
+     */
+    public ReportedVehicleCommand toCommand() {
+        return new ReportedVehicleCommand(externalId, region, factory, succeeded());
     }
 }

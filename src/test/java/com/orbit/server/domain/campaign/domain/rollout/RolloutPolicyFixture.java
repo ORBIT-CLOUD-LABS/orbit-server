@@ -29,11 +29,21 @@ public final class RolloutPolicyFixture {
      * @return {@link #ratio()} 와 같고 승격 방식만 자동인 정책
      */
     public static RolloutPolicy autoPromoting(AutoPromotionCondition condition) {
+        return judgedBy(condition, null);
+    }
+
+    /**
+     * @param autoPromotion 자동 승격 조건. null 이면 수동 승격
+     * @param autoHalt 자동 중단 기준. null 이면 자동 중단 없음
+     * @return {@link #ratio()} 와 같고 자동 판정 기준만 다른 정책
+     */
+    public static RolloutPolicy judgedBy(AutoPromotionCondition autoPromotion, AutoHaltCondition autoHalt) {
+        RolloutPromotionMode mode = autoPromotion == null ? RolloutPromotionMode.MANUAL : RolloutPromotionMode.AUTO;
         return new RolloutPolicy(
                 new RolloutSelection(RolloutSelectionMethod.RATIO, null),
                 new RolloutStages(List.of(1, 10, 100)),
-                new RolloutPromotion(RolloutPromotionMode.AUTO, condition),
-                null);
+                new RolloutPromotion(mode, autoPromotion),
+                autoHalt);
     }
 
     // 엔티티에 담기는 값이라 테스트끼리 같은 인스턴스를 나눠 쓰지 않도록 매번 새로 만든다

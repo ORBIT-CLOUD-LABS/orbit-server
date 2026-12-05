@@ -29,6 +29,8 @@ import lombok.NoArgsConstructor;
 public class CampaignRollout {
 
     private static final int FIRST_STAGE = 1;
+    // 결과와 무관하게 대기 시간만 볼 때 쓴다
+    private static final StageResults NO_RESULTS = new StageResults(0, 0);
 
     @Embedded
     private RolloutPolicy policy;
@@ -185,6 +187,51 @@ public class CampaignRollout {
         return policy.getPromotion()
                 .getAutoCondition()
                 .map(condition -> new AutoPromotionProgress(condition, currentStageResults, elapsed));
+    }
+
+    /**
+     * 자동 판정으로 바뀔 수 있는 진행 상태인지 본다. 스케줄러(#193)가 판정할 캠페인을 고르는 데 쓴다.
+     *
+     * <p>자동 승격만 있는 캠페인은 최소 대기 시간이 지나기 전에는 결과가 어떻든 머문다. 그동안은 결과 보고를 읽지 않도록 뺀다.
+     *
+     * @param now 판정 시각. null 불가
+     * @return 자동 중단 기준이 있거나, 자동 승격이고 최소 대기 시간이 지났으며 다음 단계가 남아 있으면 true
+     */
+    // 컬럼만으로 결론이 나는 조건을 먼저 봐서, 필요할 때만 단계 컬렉션(hasNextStage)을 읽는다
+    public boolean isAutoJudged(Instant now) {
+        if (policy.getAutoHalt().isPresent()) {
+            return true;
+        }
+        return autoPromotionProgress(NO_RESULTS, now)
+                        .filter(AutoPromotionProgress::waitMet)
+                        .isPresent()
+                && hasNextStage();
+    }
+
+    /**
+     * 현재 단계를 자동 판정한다. 스케줄러(#193)가 주기적으로 묻는다.
+     *
+     * <p>자동 중단을 자동 승격보다 먼저 본다. 실패율이 기준을 넘은 단계는 성공률 조건을 함께 충족하더라도 넓히지 않는다. 자동 중단은 승격
+     * 방식과 관계없이 기준을 입력한 캠페인에 적용하고, 마지막 단계에서도 본다. 자동 승격 조건을 충족하지 못하면 시간이 얼마나 지나든 머문다.
+     * (#161)
+     *
+     * @param currentStageResults 현재 단계에 새로 포함된 차량의 결과 수. null 불가
+     * @param now 판정 시각. null 불가
+     * @return 판정 결론
+     */
+    public RolloutJudgement judge(StageResults currentStageResults, Instant now) {
+        Objects.requireNonNull(currentStageResults, "currentStageResults");
+        boolean halts = policy.getAutoHalt()
+                .filter(condition -> condition.exceededBy(currentStageResults))
+                .isPresent();
+        if (halts) {
+            return RolloutJudgement.HALT;
+        }
+        boolean promotes = hasNextStage()
+                && autoPromotionProgress(currentStageResults, now)
+                        .filter(AutoPromotionProgress::satisfied)
+                        .isPresent();
+        return promotes ? RolloutJudgement.PROMOTE : RolloutJudgement.STAY;
     }
 
     private StageCutoffs cutoffsAt(int stage, StageAudience audience) {
