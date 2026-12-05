@@ -68,16 +68,11 @@ public class CampaignStatsService {
         }
         List<ReportedVehicleCommand> reported =
                 campaignProgressRepository.findReportedVehicles(campaign.campaignId()).stream()
-                        .map(CampaignStatsService::toCommand)
+                        .map(ReportedVehicle::toCommand)
                         .toList();
         return campaignTargetingService
                 .getRolloutProgress(campaign.campaignId(), reported, unreported, clock.instant())
                 .orElse(null);
-    }
-
-    private static ReportedVehicleCommand toCommand(ReportedVehicle vehicle) {
-        return new ReportedVehicleCommand(
-                vehicle.externalId(), vehicle.region(), vehicle.factory(), vehicle.succeeded());
     }
 
     private static TargetVehicleCriteria toCriteria(UnreportedVehicle vehicle) {
