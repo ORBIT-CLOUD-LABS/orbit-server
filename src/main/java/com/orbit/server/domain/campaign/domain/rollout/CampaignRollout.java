@@ -113,7 +113,7 @@ public class CampaignRollout {
             throw new IllegalStateException("마지막 카나리 단계라 다음 단계가 없습니다: " + currentStage);
         }
         int nextStage = currentStage + 1;
-        this.previousCutoffs = currentCutoffs();
+        this.previousCutoffs = cutoffs;
         this.cutoffs = cutoffsAt(nextStage, audience).atLeast(previousCutoffs);
         this.currentStage = nextStage;
         this.stageStartedAt = startedAt;
@@ -144,7 +144,7 @@ public class CampaignRollout {
      */
     public boolean includes(RolloutBucket bucket, String region, String factory) {
         boolean prioritized = policy.selector().prioritizes(region, factory);
-        return currentCutoffs().includes(bucket, prioritized);
+        return cutoffs.includes(bucket, prioritized);
     }
 
     /**
@@ -169,7 +169,7 @@ public class CampaignRollout {
         if (previousCutoffs != null) {
             cutoffsByStage.set(currentStage - 2, previousCutoffs);
         }
-        cutoffsByStage.add(currentCutoffs());
+        cutoffsByStage.add(cutoffs);
         return new RolloutStageTally(policy.selector(), cutoffsByStage);
     }
 
@@ -236,14 +236,5 @@ public class CampaignRollout {
 
     private StageCutoffs cutoffsAt(int stage, StageAudience audience) {
         return policy.selector().cutoffsFor(policy.cumulativePercentAt(stage), audience);
-    }
-
-    // 경계 컬럼이 생기기 전 코드(#189)가 롤링 배포 중에 만든 캠페인은 경계가 없다. 체크인이 실패하지 않도록 현재 단계 비율로 판정한다.
-    // 그 전에 만든 캠페인은 마이그레이션이 같은 값으로 채운다
-    private StageCutoffs currentCutoffs() {
-        if (cutoffs != null) {
-            return cutoffs;
-        }
-        return StageCutoffs.uniform(policy.cumulativePercentAt(currentStage));
     }
 }
