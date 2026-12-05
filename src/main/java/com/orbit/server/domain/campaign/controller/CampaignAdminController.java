@@ -66,7 +66,7 @@ public class CampaignAdminController {
             codes = {"ACTIVE_CAMPAIGN_EXISTS"})
     @ApiErrorCodes(
             type = ArtifactErrorCode.class,
-            codes = {"ARTIFACT_NOT_FOUND"})
+            codes = {"ARTIFACT_NOT_FOUND", "ARTIFACT_REVOKED"})
     public ResponseEntity<ApiResponse<CampaignRegistrationResponse>> register(
             @Valid @RequestBody RegisterCampaignRequest request) {
         Long campaignId = campaignRegistrationService.register(request.toCommand());

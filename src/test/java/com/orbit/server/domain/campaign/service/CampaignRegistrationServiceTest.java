@@ -47,6 +47,7 @@ class CampaignRegistrationServiceTest {
 
     private static final Long ARTIFACT_ID = 1L;
     private static final Long MISSING_ARTIFACT_ID = 2L;
+    private static final Long REVOKED_ARTIFACT_ID = 3L;
     private static final ArtifactSummary ARTIFACT = new ArtifactSummary(
             ARTIFACT_ID,
             "model-a",
@@ -78,9 +79,11 @@ class CampaignRegistrationServiceTest {
     @BeforeEach
     void setUp() {
         ArtifactQueryService artifactQueryService = mock(ArtifactQueryService.class);
-        given(artifactQueryService.lockAndGetById(ARTIFACT_ID)).willReturn(ARTIFACT);
-        given(artifactQueryService.lockAndGetById(MISSING_ARTIFACT_ID))
+        given(artifactQueryService.lockAndGetAvailableById(ARTIFACT_ID)).willReturn(ARTIFACT);
+        given(artifactQueryService.lockAndGetAvailableById(MISSING_ARTIFACT_ID))
                 .willThrow(new BusinessException(ArtifactErrorCode.ARTIFACT_NOT_FOUND));
+        given(artifactQueryService.lockAndGetAvailableById(REVOKED_ARTIFACT_ID))
+                .willThrow(new BusinessException(ArtifactErrorCode.ARTIFACT_REVOKED));
         campaignRepository = mock(CampaignRepository.class);
         // ID 는 DB 가 채우므로 저장할 때 흉내 낸다
         given(campaignRepository.save(any())).willAnswer(invocation -> {
@@ -175,6 +178,17 @@ class CampaignRegistrationServiceTest {
         assertThatThrownBy(() -> service.register(command))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ArtifactErrorCode.ARTIFACT_NOT_FOUND);
+        verify(campaignRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("#220: 폐기한 파일이면 409 ARTIFACT_REVOKED 이고 저장하지 않는다")
+    void rejectsRevokedArtifact() {
+        RegisterCampaignCommand command = commandOf(REVOKED_ARTIFACT_ID, new TargetRelease("model-a", "1.0.1"));
+
+        assertThatThrownBy(() -> service.register(command))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ArtifactErrorCode.ARTIFACT_REVOKED);
         verify(campaignRepository, never()).save(any());
     }
 

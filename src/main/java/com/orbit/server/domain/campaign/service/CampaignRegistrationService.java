@@ -38,14 +38,15 @@ public class CampaignRegistrationService {
      *
      * @param command 등록 요청
      * @return 등록한 캠페인 ID
-     * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND, 중복 진행 중 캠페인이 있으면 ACTIVE_CAMPAIGN_EXISTS
+     * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND, 폐기한 파일이면 ARTIFACT_REVOKED, 중복 진행 중 캠페인이 있으면
+     *     ACTIVE_CAMPAIGN_EXISTS
      * @throws InvalidValueException 대상 차종이나 목표 버전이 파일과 다르거나, 카나리 우선 지역·공장이 대상 밖에 있는 경우
      */
     // 파일 잠금을 저장·커밋까지 유지하고 대상 컬렉션을 지연 로딩해 비교하므로 조회부터 저장까지 한 트랜잭션으로 묶는다
     @Transactional
     public Long register(RegisterCampaignCommand command) {
         // 잠금이 첫 조회여야 앞선 요청이 커밋한 캠페인을 중복 확인에서 볼 수 있다
-        ArtifactSummary artifact = artifactQueryService.lockAndGetById(command.artifactId());
+        ArtifactSummary artifact = artifactQueryService.lockAndGetAvailableById(command.artifactId());
         TargetRelease release = command.release();
         release.requireSameAs(new TargetRelease(artifact.model(), artifact.version()));
         // 카나리 캠페인은 등록이 곧 첫 단계 시작이라, 첫 단계의 경계를 계산할 대상 수를 지금 센다 (#190)

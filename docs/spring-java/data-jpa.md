@@ -82,7 +82,7 @@ spring:
 - `@Transactional` 은 service 에 둔다. 컨트롤러와 repository 에 두지 않는다.
 - 조회만 하는 메서드는 `@Transactional(readOnly = true)` 로 둔다.
   - public 메서드가 모두 조회인 서비스는 클래스에 `@Transactional(readOnly = true)` 를 두고 메서드에는 다시 달지 않는다. 새 조회 메서드에 빠뜨리지 않게 하고, 클래스 선언만 봐도 조회 전용임을 알 수 있게 한다.
-    조회 메서드 중 전파·격리 같은 설정이 다른 메서드만 메서드에 따로 둔다. (`ArtifactQueryService.lockAndGetById`)
+    조회 메서드 중 전파·격리 같은 설정이 다른 메서드만 메서드에 따로 둔다. (`ArtifactQueryService.lockAndGetAvailableById`)
   - 쓰기와 조회가 섞인 서비스는 메서드마다 둔다. 클래스에 `readOnly` 를 두면 쓰기 메서드에 `@Transactional` 을 빠뜨렸을 때 쓰기가 조용히 무시된다.
 - 수정은 엔티티 메서드로 상태를 바꾸고 변경 감지에 맡긴다. 수정 뒤 `save()` 를 다시 부르지 않는다.
 - 트랜잭션 안에서 외부 API 호출·메시지 발행을 하지 않는다. DB 커넥션을 오래 잡고, 롤백돼도 외부 호출은 되돌릴 수 없다.
