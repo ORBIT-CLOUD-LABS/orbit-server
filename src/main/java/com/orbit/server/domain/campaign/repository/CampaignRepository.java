@@ -84,14 +84,18 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     List<Long> findActiveArtifactIds();
 
     /**
-     * 캠페인이 마지막으로 등록되거나 상태가 바뀐 시각을 조회한다. CDN Edge 다운로드 차단 목록(#209)의 version 을 만드는 데 쓴다.
+     * 캠페인이 마지막으로 등록되거나 바뀐 시각을 조회한다. CDN Edge 다운로드 차단 목록(#209)의 version 을 만드는 데 쓴다.
      *
-     * <p>상태를 바꾸면 항상 마지막 변경 시각이 남고(CampaignChange) 그 시각은 등록 시각보다 늦으므로, 캠페인마다 마지막 변경 시각이
-     * 있으면 그것을, 없으면 등록 시각을 본다.
+     * <p>바뀐 시각은 마지막 변경(CampaignChange)이다. 상태 변경뿐 아니라 카나리 승격도 남기므로 목록이 그대로여도 오를 수 있다.
      *
-     * @return 가장 늦은 등록·상태 변경 시각. 캠페인이 없으면 빈 값
+     * @return 가장 늦은 등록·변경 시각. 캠페인이 없으면 빈 값
      */
-    @Query("select max(coalesce(c.lastChange.changedAt, c.createdAt)) from Campaign c")
+    // 등록 시각은 DB 시계, 변경 시각은 앱 시계라 변경 시각이 등록 시각보다 이를 수 있다. 캠페인마다 변경 시각으로 등록 시각을
+    // 대신하면 그때 값이 내려가므로, 두 시각의 최댓값을 따로 구해 큰 쪽을 쓴다. 변경이 없으면 max 가 NULL 이라 등록 시각으로 채운다
+    @Query("""
+            select greatest(max(c.createdAt), coalesce(max(c.lastChange.changedAt), max(c.createdAt)))
+            from Campaign c
+            """)
     Optional<Instant> findLatestChangedAt();
 
     /**

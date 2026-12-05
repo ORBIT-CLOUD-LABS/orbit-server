@@ -197,6 +197,19 @@ class CampaignRepositoryTest {
         assertThat(campaignRepository.findLatestChangedAt()).contains(changedAt);
     }
 
+    @Test
+    @DisplayName("#209: 변경 시각이 등록 시각보다 일러도 마지막 변경 시각이 등록 시각 아래로 내려가지 않는다")
+    void keepsCreatedAtWhenChangedEarlier() {
+        // 앱 시계가 DB 시계보다 늦은 경우: 등록(DB 시계) 뒤 상태 변경(앱 시계)이 과거 시각으로 남는다
+        Campaign campaign = campaignRepository.save(campaignOf("model-a"));
+        em.flush();
+        em.refresh(campaign);
+        campaign.changeStatus(CampaignStatus.PAUSED, START);
+        em.flush();
+
+        assertThat(campaignRepository.findLatestChangedAt()).contains(campaign.getCreatedAt());
+    }
+
     private Long persistArtifact(String version) {
         ArtifactRelease release = new ArtifactRelease("model-a", version);
         Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
