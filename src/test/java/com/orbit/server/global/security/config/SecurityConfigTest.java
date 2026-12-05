@@ -334,13 +334,12 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.message").value(CommonErrorCode.ACCESS_DENIED.getMessage()));
     }
 
-    // 차단 목록 API 는 아직 없으므로, 인증을 통과해 MVC 까지 가서 404 가 나는지로 확인한다
     @Test
-    @DisplayName("#209: Edge 토큰이 맞으면 Edge 내부 경로의 인증을 통과한다")
+    @DisplayName("#209: Edge 토큰이 맞으면 차단 목록 API 를 처리한다")
     void allowsCdnEdgeInternalPathWithValidToken() throws Exception {
         mockMvc.perform(get(CDN_EDGE_INTERNAL_URL).header(CDN_EDGE_TOKEN_HEADER, CDN_EDGE_TOKEN))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(CommonErrorCode.RESOURCE_NOT_FOUND.getCode()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.blockedPaths").isArray());
     }
 
     @Test
