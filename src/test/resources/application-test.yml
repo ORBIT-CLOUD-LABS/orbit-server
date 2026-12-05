@@ -11,6 +11,12 @@ logging:
 
 # 컨텍스트 테스트는 S3 클라이언트를 만들기만 하고 Origin 에 접속하지 않으므로 더미 값을 쓴다
 orbit:
+  campaign:
+    rollout:
+      judge:
+        # 테스트 컨텍스트가 떠 있는 동안 스케줄러가 판정을 돌리면 쿼리 수 테스트(QueryCounter)와 캠페인 테스트에 끼어든다.
+        # 판정은 테스트가 직접 부른다
+        interval: 1d
   origin:
     endpoint: http://localhost:8333
     region: us-east-1

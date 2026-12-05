@@ -52,6 +52,11 @@ orbit:
   check-in:
     # 기본값은 요구사항 예시(30초). 데모처럼 빠른 반응이 필요하면 환경 변수로 줄인다
     interval-seconds: ${CHECK_IN_INTERVAL_SECONDS:30}
+  campaign:
+    rollout:
+      judge:
+        # 카나리 자동 승격·자동 중단 판정 주기(#193). 판정마다 후보 캠페인의 결과 보고를 모두 읽으므로 너무 짧게 두지 않는다
+        interval: ${CAMPAIGN_ROLLOUT_JUDGE_INTERVAL:1m}
   dashboard:
     stream:
       # 요구사항의 약 1초 주기. pod 마다 이 주기로 변경분을 한 번 조회해 연결된 대시보드 전체에 보낸다
