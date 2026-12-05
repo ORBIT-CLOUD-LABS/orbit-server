@@ -39,9 +39,12 @@ import org.springframework.transaction.annotation.Transactional;
 @ExtendWith(OutputCaptureExtension.class)
 class SecurityConfigTest {
 
-    // application-test.yml 의 orbit.admin.token, orbit.enrollment.key
+    // application-test.yml 의 orbit.admin.token, orbit.enrollment.key, orbit.cdn-edge.token
     private static final String ADMIN_TOKEN = "test-admin-token";
     private static final String ENROLLMENT_KEY = "test-enrollment-key";
+    private static final String CDN_EDGE_TOKEN = "test-cdn-edge-token";
+    private static final String CDN_EDGE_TOKEN_HEADER = "X-Cdn-Token";
+    private static final String CDN_EDGE_INTERNAL_URL = "/api/v1/internal/cdn/blocklist";
     private static final String WRONG_TOKEN = "wrong-admin-token";
 
     private static final String ADMIN_URL = "/api/v1/admin/artifacts";
@@ -329,6 +332,39 @@ class SecurityConfigTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.ACCESS_DENIED.getCode()))
                 .andExpect(jsonPath("$.message").value(CommonErrorCode.ACCESS_DENIED.getMessage()));
+    }
+
+    // 차단 목록 API 는 아직 없으므로, 인증을 통과해 MVC 까지 가서 404 가 나는지로 확인한다
+    @Test
+    @DisplayName("#209: Edge 토큰이 맞으면 Edge 내부 경로의 인증을 통과한다")
+    void allowsCdnEdgeInternalPathWithValidToken() throws Exception {
+        mockMvc.perform(get(CDN_EDGE_INTERNAL_URL).header(CDN_EDGE_TOKEN_HEADER, CDN_EDGE_TOKEN))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.RESOURCE_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    @DisplayName("#209: Edge 토큰이 없으면 Edge 내부 경로에 401 UNAUTHORIZED 로 응답한다")
+    void rejectsCdnEdgeInternalPathWithoutToken() throws Exception {
+        mockMvc.perform(get(CDN_EDGE_INTERNAL_URL))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(AuthErrorCode.UNAUTHORIZED.getCode()));
+    }
+
+    @Test
+    @DisplayName("#209: 관리자 토큰으로는 Edge 내부 경로를 부를 수 없다")
+    void rejectsCdnEdgeInternalPathWithAdminToken() throws Exception {
+        mockMvc.perform(get(CDN_EDGE_INTERNAL_URL).header(HttpHeaders.AUTHORIZATION, bearer(ADMIN_TOKEN)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(AuthErrorCode.UNAUTHORIZED.getCode()));
+    }
+
+    @Test
+    @DisplayName("#209: Edge 토큰으로는 관리자 API 를 부를 수 없다")
+    void rejectsAdminApiWithCdnEdgeToken() throws Exception {
+        mockMvc.perform(get(ADMIN_URL).header(CDN_EDGE_TOKEN_HEADER, CDN_EDGE_TOKEN))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.AUTHENTICATION_REQUIRED.getCode()));
     }
 
     // 차량 토큰은 등록으로만 발급되므로 실제 등록 요청으로 받는다. 호출한 테스트의 트랜잭션과 함께 롤백된다
