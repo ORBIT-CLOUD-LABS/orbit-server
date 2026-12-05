@@ -4,6 +4,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
 import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -69,6 +70,29 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
             order by c.id
             """)
     List<Campaign> findAllActiveWithRollout();
+
+    /**
+     * 활성 캠페인이 배포하는 파일의 ID 를 조회한다. CDN Edge 다운로드 차단 목록(#209)이 차단하지 않을 파일을 고르는 데 쓴다. 일시
+     * 중지·비활성 캠페인만 쓰는 파일은 빠진다.
+     *
+     * @return 활성 캠페인이 하나라도 쓰는 Artifact ID. 중복 없이, 순서는 정하지 않는다. 없으면 빈 목록
+     */
+    @Query("""
+            select distinct c.artifactId from Campaign c
+            where c.status = com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE
+            """)
+    List<Long> findActiveArtifactIds();
+
+    /**
+     * 캠페인이 마지막으로 등록되거나 상태가 바뀐 시각을 조회한다. CDN Edge 다운로드 차단 목록(#209)의 version 을 만드는 데 쓴다.
+     *
+     * <p>상태를 바꾸면 항상 마지막 변경 시각이 남고(CampaignChange) 그 시각은 등록 시각보다 늦으므로, 캠페인마다 마지막 변경 시각이
+     * 있으면 그것을, 없으면 등록 시각을 본다.
+     *
+     * @return 가장 늦은 등록·상태 변경 시각. 캠페인이 없으면 빈 값
+     */
+    @Query("select max(coalesce(c.lastChange.changedAt, c.createdAt)) from Campaign c")
+    Optional<Instant> findLatestChangedAt();
 
     /**
      * 캠페인을 조회하며 트랜잭션이 끝날 때까지 잠근다. 상태 변경이 동시에 들어와도 순서대로 처리해, 먼저 비활성으로 끝낸 캠페인을 뒤늦은
