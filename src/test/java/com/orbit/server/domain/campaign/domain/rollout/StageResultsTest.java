@@ -37,6 +37,13 @@ class StageResultsTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"8, 2, 20, false", "7, 3, 20, true", "2, 1, 33, true", "2, 1, 34, false", "0, 0, 0, false"})
+    @DisplayName("#193: 실패율이 기준을 넘는지 정수로 비교하고, 기준과 같거나 보고가 없으면 넘지 않은 것이다")
+    void comparesFailureRateWithoutRoundingError(long succeeded, long failed, int percent, boolean over) {
+        assertThat(new StageResults(succeeded, failed).failureRateOver(percent)).isEqualTo(over);
+    }
+
+    @ParameterizedTest
     @CsvSource({"-1, 0", "0, -1"})
     @DisplayName("#192: 결과 수가 음수면 거부한다")
     void rejectsNegativeCounts(long succeeded, long failed) {

@@ -42,4 +42,14 @@ public record StageResults(long succeeded, long failed) {
     public boolean successRateAtLeast(int percent) {
         return reportCount() > 0 && succeeded * RolloutStages.FULL_PERCENT >= (long) percent * reportCount();
     }
+
+    /**
+     * 실패율이 기준을 넘는지 판정한다. {@link #successRateAtLeast} 처럼 정수로 비교한다.
+     *
+     * @param percent 기준 실패율(%)
+     * @return 보고가 있고 실패율이 기준보다 크면 true. 기준과 같으면 false
+     */
+    public boolean failureRateOver(int percent) {
+        return reportCount() > 0 && failed * RolloutStages.FULL_PERCENT > (long) percent * reportCount();
+    }
 }

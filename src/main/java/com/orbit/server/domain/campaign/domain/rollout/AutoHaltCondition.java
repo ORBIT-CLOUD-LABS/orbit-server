@@ -33,4 +33,16 @@ public record AutoHaltCondition(
             throw new InvalidValueException("자동 중단 최소 결과 보고 수는 " + MIN_REPORT_COUNT + " 이상이어야 합니다.");
         }
     }
+
+    /**
+     * 결과가 자동 중단 기준을 넘었는지 판정한다. (#193)
+     *
+     * <p>보고 수는 자동 승격 조건과 같게 최소 수 "이상"으로 본다. 실패율은 최대 실패율과 같으면 넘지 않은 것이다.
+     *
+     * @param results 현재 단계에 새로 포함된 차량의 결과 수
+     * @return 보고가 최소 수 이상 모였고 실패율이 최대 실패율보다 크면 true
+     */
+    public boolean exceededBy(StageResults results) {
+        return results.reportCount() >= minReportCount && results.failureRateOver(maxFailureRate);
+    }
 }

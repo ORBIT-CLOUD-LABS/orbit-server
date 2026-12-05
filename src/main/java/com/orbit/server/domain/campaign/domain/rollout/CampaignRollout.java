@@ -187,6 +187,32 @@ public class CampaignRollout {
                 .map(condition -> new AutoPromotionProgress(condition, currentStageResults, elapsed));
     }
 
+    /**
+     * 현재 단계를 자동 판정한다. 스케줄러(#193)가 주기적으로 묻는다.
+     *
+     * <p>자동 중단을 자동 승격보다 먼저 본다. 실패율이 기준을 넘은 단계는 성공률 조건을 함께 충족하더라도 넓히지 않는다. 자동 중단은 승격
+     * 방식과 관계없이 기준을 입력한 캠페인에 적용하고, 마지막 단계에서도 본다. 자동 승격 조건을 충족하지 못하면 시간이 얼마나 지나든 머문다.
+     * (#161)
+     *
+     * @param currentStageResults 현재 단계에 새로 포함된 차량의 결과 수. null 불가
+     * @param now 판정 시각. null 불가
+     * @return 판정 결론
+     */
+    public RolloutJudgement judge(StageResults currentStageResults, Instant now) {
+        Objects.requireNonNull(currentStageResults, "currentStageResults");
+        boolean halts = policy.getAutoHalt()
+                .filter(condition -> condition.exceededBy(currentStageResults))
+                .isPresent();
+        if (halts) {
+            return RolloutJudgement.HALT;
+        }
+        boolean promotes = hasNextStage()
+                && autoPromotionProgress(currentStageResults, now)
+                        .filter(AutoPromotionProgress::satisfied)
+                        .isPresent();
+        return promotes ? RolloutJudgement.PROMOTE : RolloutJudgement.STAY;
+    }
+
     private StageCutoffs cutoffsAt(int stage, StageAudience audience) {
         return policy.selector().cutoffsFor(policy.cumulativePercentAt(stage), audience);
     }
