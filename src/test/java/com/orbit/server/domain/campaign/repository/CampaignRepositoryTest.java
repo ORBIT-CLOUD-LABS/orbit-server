@@ -19,6 +19,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -145,8 +146,85 @@ class CampaignRepositoryTest {
         assertThat(queries).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("#209: 활성 캠페인이 쓰는 파일 ID 만 중복 없이 조회하고, 일시 중지·비활성 캠페인만 쓰는 파일은 뺀다")
+    void findsArtifactIdsOfActiveCampaigns() {
+        Long pausedOnlyArtifactId = persistArtifact("1.0.2");
+        Long inactiveOnlyArtifactId = persistArtifact("1.0.3");
+        campaignRepository.save(campaignOf("model-a"));
+        campaignRepository.save(campaignOf("model-b"));
+        campaignRepository.save(campaignOf("model-a")).changeStatus(CampaignStatus.PAUSED, START);
+        campaignRepository.save(campaignOf("model-a", pausedOnlyArtifactId)).changeStatus(CampaignStatus.PAUSED, START);
+        campaignRepository
+                .save(campaignOf("model-a", inactiveOnlyArtifactId))
+                .changeStatus(CampaignStatus.INACTIVE, START);
+        em.flush();
+        em.clear();
+
+        List<Long> found = campaignRepository.findActiveArtifactIds();
+
+        assertThat(found).containsExactly(artifactId);
+    }
+
+    @Test
+    @DisplayName("#209: 캠페인이 없으면 마지막 변경 시각이 없다")
+    void findsNoLatestChangeWithoutCampaigns() {
+        assertThat(campaignRepository.findLatestChangedAt()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("#209: 상태를 바꾼 적 없는 캠페인은 등록 시각을 마지막 변경 시각으로 본다")
+    void findsCreatedAtAsLatestChange() {
+        Long campaignId = campaignRepository.save(campaignOf("model-a")).getId();
+        em.flush();
+        em.clear();
+        Instant createdAt =
+                campaignRepository.findById(campaignId).orElseThrow().getCreatedAt();
+
+        assertThat(campaignRepository.findLatestChangedAt()).contains(createdAt);
+    }
+
+    @Test
+    @DisplayName("#209: 상태를 바꾼 캠페인은 그 시각을 마지막 변경 시각으로 본다")
+    void findsStatusChangeAsLatestChange() {
+        // DB 가 채우는 등록 시각보다 늦도록 미래 시각으로 바꾼다
+        Instant changedAt = Instant.now().plus(Duration.ofDays(1)).truncatedTo(ChronoUnit.MILLIS);
+        campaignRepository.save(campaignOf("model-a"));
+        campaignRepository.save(campaignOf("model-a")).changeStatus(CampaignStatus.PAUSED, changedAt);
+        em.flush();
+        em.clear();
+
+        assertThat(campaignRepository.findLatestChangedAt()).contains(changedAt);
+    }
+
+    @Test
+    @DisplayName("#209: 변경 시각이 등록 시각보다 일러도 마지막 변경 시각이 등록 시각 아래로 내려가지 않는다")
+    void keepsCreatedAtWhenChangedEarlier() {
+        // 앱 시계가 DB 시계보다 늦은 경우: 등록(DB 시계) 뒤 상태 변경(앱 시계)이 과거 시각으로 남는다
+        Campaign campaign = campaignRepository.save(campaignOf("model-a"));
+        em.flush();
+        em.refresh(campaign);
+        campaign.changeStatus(CampaignStatus.PAUSED, START);
+        em.flush();
+
+        assertThat(campaignRepository.findLatestChangedAt()).contains(campaign.getCreatedAt());
+    }
+
+    private Long persistArtifact(String version) {
+        ArtifactRelease release = new ArtifactRelease("model-a", version);
+        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        em.persist(artifact);
+        return artifact.getId();
+    }
+
     private Campaign campaignOf(String model) {
         return campaignOf(model, Set.of("factory-1"));
+    }
+
+    private Campaign campaignOf(String model, Long targetArtifactId) {
+        CampaignTarget target = new CampaignTarget(model, Set.of("hw-1"), Set.of("KR"), Set.of("factory-1"));
+        CampaignCondition condition = new CampaignCondition(target, VersionRange.unbounded(), PERIOD);
+        return new Campaign(new CampaignName("campaign"), targetArtifactId, condition);
     }
 
     private Campaign campaignOf(String model, Set<String> factories) {
