@@ -35,6 +35,14 @@ class OpenApiSecurityConfigTest {
         mockMvc.perform(get(API_DOCS_URL)).andExpect(status().isOk());
     }
 
+    @Test
+    @DisplayName("서버 주소를 상대 경로로 두어 문서를 연 이름과 scheme 으로 API 를 부른다")
+    void usesRelativeServerUrl() throws Exception {
+        mockMvc.perform(get(API_DOCS_URL).header("Host", "swagger.example.com"))
+                .andExpect(jsonPath("$.servers.length()").value(1))
+                .andExpect(jsonPath("$.servers[0].url").value(OpenApiSecurityConfig.SERVER_URL));
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {
