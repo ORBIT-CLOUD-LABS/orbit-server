@@ -91,7 +91,8 @@ orbit:
       # Edge 를 차례로 확인하므로 응답 없는 Edge 하나가 주기를 넘기지 않도록 주기보다 충분히 짧게 둔다
       timeout: ${CDN_HEALTH_CHECK_TIMEOUT:2s}
 
-# API 문서(Swagger UI)는 인증 없이 열리므로 기본은 끄고, 필요한 프로필에서만 켠다
+# API 문서(Swagger UI)는 인증 없이 열리므로 기본은 끄고, 필요한 프로필에서만 켠다.
+# 운영은 gitops가 환경 변수로 켜고, Ingress는 GitHub 팀 로그인 뒤의 swagger 이름에서만 문서 경로를 연다
 springdoc:
   api-docs:
     enabled: false
