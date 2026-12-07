@@ -24,6 +24,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
@@ -58,16 +59,20 @@ class CheckInLateCommitTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
     @BeforeEach
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
                 new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
     }
 
-    // 커밋 순서를 직접 다루느라 트랜잭션 롤백에 기대지 않으므로 지운다. 상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다
+    // 커밋 순서를 직접 다루느라 트랜잭션 롤백에 기대지 않으므로 지운다. 상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다.
+    // 커넥션이 자동 커밋 꺼진 채로 나오므로 트랜잭션 안에서 지워야 커밋된다
     @AfterEach
     void tearDown() {
-        jdbcTemplate.update("DELETE FROM vehicle");
+        transactionTemplate.executeWithoutResult(status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "vehicle"));
     }
 
     @Test

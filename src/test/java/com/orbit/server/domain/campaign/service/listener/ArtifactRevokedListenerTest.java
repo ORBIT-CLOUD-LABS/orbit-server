@@ -30,6 +30,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -58,11 +59,15 @@ class ArtifactRevokedListenerTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    // 커밋 뒤 동작을 확인하느라 트랜잭션 롤백에 기대지 않으므로 지운다. 캠페인 하위 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    // 커밋 뒤 동작을 확인하느라 트랜잭션 롤백에 기대지 않으므로 지운다. 캠페인 하위 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다.
+    // 커넥션이 자동 커밋 꺼진 채로 나오므로 트랜잭션 안에서 지워야 커밋된다
     @AfterEach
     void tearDown() {
-        jdbcTemplate.update("DELETE FROM campaign");
-        jdbcTemplate.update("DELETE FROM artifact");
+        transactionTemplate.executeWithoutResult(
+                status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "campaign", "artifact"));
     }
 
     @Test
