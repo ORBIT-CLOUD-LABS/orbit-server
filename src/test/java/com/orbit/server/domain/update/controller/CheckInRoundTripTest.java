@@ -100,9 +100,8 @@ class CheckInRoundTripTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.updateTarget").value(true)));
 
-        // SET 은 인증 필터의 읽기 전용 켜기·끄기 2회다
-        assertThat(statements)
-                .containsExactlyInAnyOrderEntriesOf(Map.of("SELECT", 7L, "UPDATE", 2L, "COMMIT", 2L, "SET", 2L));
+        // 트랜잭션 제어용 SET 없이 쿼리와 트랜잭션 2개(인증 필터, 체크인)의 커밋만 보낸다
+        assertThat(statements).containsExactlyInAnyOrderEntriesOf(Map.of("SELECT", 7L, "UPDATE", 2L, "COMMIT", 2L));
     }
 
     private String register() throws Exception {

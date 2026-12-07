@@ -20,6 +20,9 @@ spring:
       data-source-properties:
         connectionTimeZone: "+00:00"
         forceConnectionTimeZoneToSession: true
+        # 읽기 전용 트랜잭션마다 SET SESSION TRANSACTION READ ONLY/READ WRITE 를 보내는 왕복 2회를 없앤다(#225).
+        # 읽기 전용 표시는 드라이버 안에만 남으므로 readOnly 트랜잭션 안의 쓰기를 DB 가 막아 주지 않는다
+        readOnlyPropagatesToServer: false
   servlet:
     multipart:
       # 펌웨어 최대 크기. 요청 전체는 파일과 함께 오는 폼 필드(model, version, sha256, signature, keyId)만큼 여유를 둔다
