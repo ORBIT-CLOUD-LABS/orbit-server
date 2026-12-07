@@ -112,6 +112,25 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     Optional<Campaign> lockById(@Param("id") Long id);
 
     /**
+     * 이 파일을 배포하는 진행 중(활성·일시 중지) 캠페인을 조회한다. 파일을 폐기하면 이 캠페인들을 끝낸다. (#220)
+     *
+     * <p>일시 중지한 캠페인도 재개하면 다시 배포하므로 함께 끝낸다.
+     *
+     * @param artifactId Artifact ID
+     * @return 진행 중 캠페인 ID. ID 순서. 없으면 빈 목록
+     */
+    // idx_campaign_artifact_id 인덱스로 파일의 캠페인만 읽는다
+    @Query("""
+            select c.id from Campaign c
+            where c.artifactId = :artifactId
+              and c.status in (
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE,
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.PAUSED)
+            order by c.id
+            """)
+    List<Long> findInProgressIdsByArtifactId(@Param("artifactId") Long artifactId);
+
+    /**
      * 캠페인 하나를 대상 컬렉션까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.
      *
      * <p>{@link #findById} 처럼 활성 여부는 보지 않는다.

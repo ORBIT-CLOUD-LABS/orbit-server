@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
@@ -88,7 +89,7 @@ class ArtifactQueryServiceTest {
         given(artifactRepository.lockById(1L)).willReturn(Optional.of(1L));
         given(artifactRepository.findSummaryById(1L)).willReturn(Optional.of(MODEL_A));
 
-        assertThat(service.lockAndGetById(1L)).isEqualTo(MODEL_A);
+        assertThat(service.lockAndGetAvailableById(1L)).isEqualTo(MODEL_A);
         verify(artifactRepository).lockById(1L);
     }
 
@@ -97,14 +98,43 @@ class ArtifactQueryServiceTest {
     void failsLockWhenArtifactNotFound() {
         given(artifactRepository.lockById(3L)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.lockAndGetById(3L))
+        assertThatThrownBy(() -> service.lockAndGetAvailableById(3L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ArtifactErrorCode.ARTIFACT_NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("#220: 잠근 파일을 폐기했으면 ARTIFACT_REVOKED 로 실패한다")
+    void failsLockWhenArtifactRevoked() {
+        ArtifactSummary revoked = summaryOf(1L, "model-a", ArtifactStatus.REVOKED, Instant.EPOCH, "부팅 실패");
+        given(artifactRepository.lockById(1L)).willReturn(Optional.of(1L));
+        given(artifactRepository.findSummaryById(1L)).willReturn(Optional.of(revoked));
+
+        assertThatThrownBy(() -> service.lockAndGetAvailableById(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ArtifactErrorCode.ARTIFACT_REVOKED);
+    }
+
     private static ArtifactSummary summaryOf(Long id, String model) {
+        return summaryOf(id, model, ArtifactStatus.AVAILABLE, null, null);
+    }
+
+    private static ArtifactSummary summaryOf(
+            Long id, String model, ArtifactStatus status, Instant revokedAt, String revokeReason) {
         return new ArtifactSummary(
-                id, model, "1.0.0", 1, "a".repeat(64), "/firmware/" + model, "signature", "v1", Instant.EPOCH);
+                id,
+                model,
+                "1.0.0",
+                1,
+                "a".repeat(64),
+                "/firmware/" + model,
+                "signature",
+                "v1",
+                Instant.EPOCH,
+                status,
+                revokedAt,
+                revokeReason);
     }
 }

@@ -7,7 +7,10 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
 import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactRevocation;
+import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +77,34 @@ class ArtifactRepositoryTest {
 
         assertThat(artifactRepository.findById(artifact.getId()))
                 .hasValueSatisfying(found -> assertThat(found.getSignature()).isEqualTo(SIGNATURE));
+    }
+
+    @Test
+    @DisplayName("#220: 폐기한 파일의 상태와 폐기 시각·사유를 저장하고 읽는다")
+    void storesRevocation() {
+        Artifact artifact = artifactRepository.save(artifactOf(RELEASE));
+        ArtifactRevocation revocation = new ArtifactRevocation(Instant.parse("2026-12-05T01:00:00Z"), "부팅 실패");
+        artifact.revoke(revocation);
+        em.flush();
+        em.clear();
+
+        assertThat(artifactRepository.findById(artifact.getId())).hasValueSatisfying(found -> {
+            assertThat(found.getStatus()).isEqualTo(ArtifactStatus.REVOKED);
+            assertThat(found.getRevocation()).contains(revocation);
+        });
+    }
+
+    @Test
+    @DisplayName("#220: 폐기하지 않은 파일은 폐기 정보 없이 읽는다")
+    void readsAvailableWithoutRevocation() {
+        Artifact artifact = artifactRepository.save(artifactOf(RELEASE));
+        em.flush();
+        em.clear();
+
+        assertThat(artifactRepository.findById(artifact.getId())).hasValueSatisfying(found -> {
+            assertThat(found.getStatus()).isEqualTo(ArtifactStatus.AVAILABLE);
+            assertThat(found.getRevocation()).isEmpty();
+        });
     }
 
     private Artifact artifactOf(ArtifactRelease release) {

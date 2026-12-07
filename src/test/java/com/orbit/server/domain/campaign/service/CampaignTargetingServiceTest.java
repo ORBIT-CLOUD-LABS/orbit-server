@@ -9,6 +9,7 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
 import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactRevocation;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
@@ -148,6 +149,17 @@ class CampaignTargetingServiceTest {
     }
 
     @Test
+    @DisplayName("#220: 파일을 폐기한 캠페인은 활성이어도 후보에서 빼고 다음 캠페인을 고른다")
+    void skipsCampaignOfRevokedArtifact() {
+        Long revokedArtifactId = saveArtifact("1.0.2");
+        register(revokedArtifactId, VersionRange.unbounded());
+        Long lower = register("1.0.1", VersionRange.unbounded());
+        revoke(revokedArtifactId);
+
+        assertThat(findTarget(VEHICLE)).contains(lower);
+    }
+
+    @Test
     @DisplayName("UPDATE-REQ-001: 등록한 캠페인이면 있다고 확인한다")
     void confirmsRegisteredCampaign() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
@@ -192,6 +204,16 @@ class CampaignTargetingServiceTest {
     void rejectsInactiveCampaign() {
         Long campaignId = register("1.0.1", VersionRange.unbounded());
         updateStatus(campaignId, CampaignStatus.INACTIVE);
+
+        assertRejected(campaignId, VEHICLE, NOW, CampaignErrorCode.CAMPAIGN_INACTIVE);
+    }
+
+    @Test
+    @DisplayName("#220: 활성 캠페인이어도 파일을 폐기했으면 CAMPAIGN_INACTIVE")
+    void rejectsCampaignOfRevokedArtifact() {
+        Long artifactId = saveArtifact("1.0.1");
+        Long campaignId = register(artifactId, VersionRange.unbounded());
+        revoke(artifactId);
 
         assertRejected(campaignId, VEHICLE, NOW, CampaignErrorCode.CAMPAIGN_INACTIVE);
     }
@@ -633,6 +655,11 @@ class CampaignTargetingServiceTest {
 
     private void updateStatus(Long campaignId, CampaignStatus status) {
         em.find(Campaign.class, campaignId).changeStatus(status, NOW);
+        em.flush();
+    }
+
+    private void revoke(Long artifactId) {
+        em.find(Artifact.class, artifactId).revoke(new ArtifactRevocation(NOW, "부팅 실패"));
         em.flush();
     }
 
