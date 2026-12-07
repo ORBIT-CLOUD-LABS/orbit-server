@@ -15,15 +15,14 @@ import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
 import com.orbit.server.domain.vehicle.service.VehicleRegistrationService;
 import java.time.Duration;
 import java.time.Instant;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
@@ -36,6 +35,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
+// 커밋 순서를 직접 다루느라 트랜잭션 롤백에 기대지 않으므로 지운다. 상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다
+@Sql(statements = "DELETE FROM vehicle", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class CheckInLateCommitTest {
 
     private static final String VEHICLE_ID = "vehicle-001";
@@ -55,19 +56,10 @@ class CheckInLateCommitTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     @BeforeEach
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
                 new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
-    }
-
-    // 커밋 순서를 직접 다루느라 트랜잭션 롤백에 기대지 않으므로 지운다. 상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다
-    @AfterEach
-    void tearDown() {
-        jdbcTemplate.update("DELETE FROM vehicle");
     }
 
     @Test
