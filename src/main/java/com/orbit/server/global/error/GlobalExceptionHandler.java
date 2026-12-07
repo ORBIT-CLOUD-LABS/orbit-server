@@ -15,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -83,6 +84,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(DataIntegrityViolationException e) {
         log.warn("데이터 무결성 제약 위반으로 요청이 충돌했습니다: exception={}", e.getClass().getSimpleName());
         return respond(CommonErrorCode.CONFLICT);
+    }
+
+    // SSE 같은 비동기 응답 중 클라이언트가 연결을 끊은 것은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않는다.
+    // Spring 의 ResponseEntityExceptionHandler 와 같은 처리다. 정상적인 끊김이 에러·경고 로그 집계에 잡히지 않도록 로그도 남기지 않는다(#227)
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException e) {
+        // 응답을 쓰지 않는다
     }
 
     @ExceptionHandler(Exception.class)
