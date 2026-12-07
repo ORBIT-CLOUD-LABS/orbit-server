@@ -302,22 +302,14 @@ class ArtifactAdminControllerTest {
     }
 
     private static ArtifactSummary summary() {
-        return new ArtifactSummary(
-                1L,
-                "model-a",
-                "1.0.0",
-                1,
-                SHA256,
-                PATH,
-                SIGNATURE,
-                "v1",
-                Instant.parse(CREATED_AT),
-                ArtifactStatus.AVAILABLE,
-                null,
-                null);
+        return summaryOf(ArtifactStatus.AVAILABLE, null, null);
     }
 
     private static ArtifactSummary revokedSummary() {
+        return summaryOf(ArtifactStatus.REVOKED, Instant.parse(REVOKED_AT), REVOKE_REASON);
+    }
+
+    private static ArtifactSummary summaryOf(ArtifactStatus status, Instant revokedAt, String revokeReason) {
         return new ArtifactSummary(
                 1L,
                 "model-a",
@@ -328,9 +320,9 @@ class ArtifactAdminControllerTest {
                 SIGNATURE,
                 "v1",
                 Instant.parse(CREATED_AT),
-                ArtifactStatus.REVOKED,
-                Instant.parse(REVOKED_AT),
-                REVOKE_REASON);
+                status,
+                revokedAt,
+                revokeReason);
     }
 
     private ResultActions revoke(Long artifactId, String body) throws Exception {

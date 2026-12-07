@@ -45,10 +45,8 @@ public class ArtifactRevocationService {
         Artifact artifact = artifactRepository
                 .findForUpdateById(artifactId)
                 .orElseThrow(() -> new BusinessException(ArtifactErrorCode.ARTIFACT_NOT_FOUND));
-        boolean alreadyRevoked = artifact.isRevoked();
-        artifact.revoke(new ArtifactRevocation(clock.instant(), reason));
         // 폐기 사유는 관리자가 적는 운영 메모라 로그에는 남기지 않고 DB 에만 둔다
-        if (!alreadyRevoked) {
+        if (artifact.revoke(new ArtifactRevocation(clock.instant(), reason))) {
             log.info("Origin 파일을 폐기했습니다: artifactId={}", artifactId);
         }
         eventPublisher.publishEvent(new ArtifactRevoked(artifactId));

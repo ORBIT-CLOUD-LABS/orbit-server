@@ -16,7 +16,6 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
-import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeTrigger;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -80,11 +79,10 @@ class ArtifactRevokedListenerTest {
         assertThat(statusOf(paused)).isEqualTo(CampaignStatus.INACTIVE);
         assertThat(statusOf(other)).isEqualTo(CampaignStatus.ACTIVE);
         assertThat(campaignRepository.findById(active).orElseThrow().getLastChange())
-                .map(CampaignChange::action)
-                .contains(CampaignChangeAction.DEACTIVATED);
-        assertThat(campaignRepository.findById(active).orElseThrow().getLastChange())
-                .map(CampaignChange::trigger)
-                .contains(CampaignChangeTrigger.MANUAL);
+                .hasValueSatisfying(change -> {
+                    assertThat(change.action()).isEqualTo(CampaignChangeAction.DEACTIVATED);
+                    assertThat(change.trigger()).isEqualTo(CampaignChangeTrigger.MANUAL);
+                });
     }
 
     @Test

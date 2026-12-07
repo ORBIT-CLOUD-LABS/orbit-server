@@ -50,7 +50,7 @@ public class Artifact {
     @Column(name = "status")
     private ArtifactStatus status;
 
-    // 폐기하지 않았으면 null. Lombok 대신 직접 만든 getRevocation() 으로 읽는다
+    // 폐기하지 않았으면 null
     @Getter(AccessLevel.NONE)
     @Embedded
     private ArtifactRevocation revocation;
@@ -79,14 +79,16 @@ public class Artifact {
      * 같도록 하기 위해서다. (#220)
      *
      * @param revocation 폐기 시각과 사유. null 불가
+     * @return 이번 호출로 폐기했으면 true, 이미 폐기한 파일이면 false
      */
-    public void revoke(ArtifactRevocation revocation) {
+    public boolean revoke(ArtifactRevocation revocation) {
         Objects.requireNonNull(revocation, "revocation");
         if (isRevoked()) {
-            return;
+            return false;
         }
         this.status = ArtifactStatus.REVOKED;
         this.revocation = revocation;
+        return true;
     }
 
     /**

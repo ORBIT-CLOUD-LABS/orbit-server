@@ -107,19 +107,7 @@ class ArtifactQueryServiceTest {
     @Test
     @DisplayName("#220: 잠근 파일을 폐기했으면 ARTIFACT_REVOKED 로 실패한다")
     void failsLockWhenArtifactRevoked() {
-        ArtifactSummary revoked = new ArtifactSummary(
-                1L,
-                "model-a",
-                "1.0.0",
-                1,
-                "a".repeat(64),
-                "/firmware/model-a",
-                "signature",
-                "v1",
-                Instant.EPOCH,
-                ArtifactStatus.REVOKED,
-                Instant.EPOCH,
-                "부팅 실패");
+        ArtifactSummary revoked = summaryOf(1L, "model-a", ArtifactStatus.REVOKED, Instant.EPOCH, "부팅 실패");
         given(artifactRepository.lockById(1L)).willReturn(Optional.of(1L));
         given(artifactRepository.findSummaryById(1L)).willReturn(Optional.of(revoked));
 
@@ -130,6 +118,11 @@ class ArtifactQueryServiceTest {
     }
 
     private static ArtifactSummary summaryOf(Long id, String model) {
+        return summaryOf(id, model, ArtifactStatus.AVAILABLE, null, null);
+    }
+
+    private static ArtifactSummary summaryOf(
+            Long id, String model, ArtifactStatus status, Instant revokedAt, String revokeReason) {
         return new ArtifactSummary(
                 id,
                 model,
@@ -140,8 +133,8 @@ class ArtifactQueryServiceTest {
                 "signature",
                 "v1",
                 Instant.EPOCH,
-                ArtifactStatus.AVAILABLE,
-                null,
-                null);
+                status,
+                revokedAt,
+                revokeReason);
     }
 }

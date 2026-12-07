@@ -88,28 +88,29 @@ public class CampaignTargetingService {
      * 요청한 캠페인이 지금 이 차량의 대상인지 다시 확인하고 배포할 파일을 돌려준다. 체크인과 같은 규칙으로 판정하되, 더 높은 버전의
      * 캠페인이 있어도 요청한 캠페인만 본다.
      *
-     * <p>판정 순서는 캠페인 없음 → 비활성·기간 밖 → 일시 중지 → 파일 폐기 → 대상 아님이다.
+     * <p>판정 순서는 캠페인 없음 → 비활성·기간 밖 → 일시 중지 → 대상 조건·카나리 단계 → 파일 폐기 → 목표 버전이다. 파일은 대상
+     * 조건을 통과한 차량만 읽는다.
      *
      * @param campaignId 차량이 요청한 캠페인 ID
      * @param criteria 판정할 차량. 현재 버전은 마지막 체크인 때 기록한 값
      * @param now 판정 시각
      * @return 캠페인이 배포하는 파일
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이거나 배포할 파일을 폐기했으면
-     *     CAMPAIGN_INACTIVE, 적용 기간 안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 카나리 현재 단계에 포함되지 않거나 현재 버전이 목표 버전
-     *     이상이면 NOT_UPDATE_TARGET
+     *     CAMPAIGN_INACTIVE, 적용 기간 안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 카나리 현재 단계에 포함되지
+     *     않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
      */
     public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
         TargetVehicle vehicle = criteria.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
+        // 단계 밖 차량도 대상 조건이 안 맞는 차량과 같게 거부한다. 차량은 이 응답을 받으면 체크인으로 돌아간다
+        if (!campaign.targets(vehicle, now) || !campaign.includesAtCurrentStage(criteria.externalId(), vehicle)) {
+            throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
+        }
         ArtifactSummary artifact = artifactQueryService.getById(campaign.getArtifactId());
         // 폐기한 파일의 캠페인은 곧 비활성이 되므로 비활성과 같게 거부한다 (#220).
         // 차량은 CAMPAIGN_INACTIVE 를 대상 아님으로 처리하지만, 모르는 오류 코드는 재시도할 오류로 보므로 새 코드를 두지 않는다
         if (artifact.revoked()) {
             throw new BusinessException(CampaignErrorCode.CAMPAIGN_INACTIVE);
-        }
-        // 단계 밖 차량도 대상 조건이 안 맞는 차량과 같게 거부한다. 차량은 이 응답을 받으면 체크인으로 돌아간다
-        if (!campaign.targets(vehicle, now) || !campaign.includesAtCurrentStage(criteria.externalId(), vehicle)) {
-            throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
         // 체크인과 같게, 현재 버전이 목표 버전 이상이면 배포하지 않는다
         if (!toTargetCampaign(campaign, artifact.version()).upgrades(vehicle.currentVersion())) {

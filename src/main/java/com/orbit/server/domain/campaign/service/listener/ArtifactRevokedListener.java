@@ -2,6 +2,7 @@ package com.orbit.server.domain.campaign.service.listener;
 
 import com.orbit.server.domain.artifact.domain.event.ArtifactRevoked;
 import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -27,7 +28,15 @@ public class ArtifactRevokedListener {
     // 폐기가 롤백되면 캠페인을 끝내지 않도록 커밋 뒤에만 처리한다
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deactivateCampaigns(ArtifactRevoked event) {
-        for (Long campaignId : campaignStatusChangeService.findInProgressIdsUsing(event.artifactId())) {
+        List<Long> campaignIds;
+        try {
+            campaignIds = campaignStatusChangeService.findInProgressIdsUsing(event.artifactId());
+        } catch (RuntimeException e) {
+            // 커밋 뒤 예외는 Spring 이 어느 파일의 폐기였는지 없이 로그만 남기므로, 다시 폐기할 파일을 알 수 있게 직접 남긴다
+            log.error("폐기한 파일을 배포하던 캠페인을 찾지 못했습니다: artifactId={}", event.artifactId(), e);
+            return;
+        }
+        for (Long campaignId : campaignIds) {
             deactivate(campaignId, event.artifactId());
         }
     }
@@ -35,7 +44,7 @@ public class ArtifactRevokedListener {
     // 폐기는 이미 커밋됐으므로 한 캠페인의 실패로 폐기 응답을 실패로 만들거나 나머지 캠페인을 건너뛰지 않는다
     private void deactivate(Long campaignId, Long artifactId) {
         try {
-            campaignStatusChangeService.deactivateForRevokedArtifact(campaignId, artifactId);
+            campaignStatusChangeService.deactivateForRevokedArtifact(campaignId);
         } catch (RuntimeException e) {
             log.error("폐기한 파일을 배포하던 캠페인을 비활성으로 바꾸지 못했습니다: campaignId={}, artifactId={}", campaignId, artifactId, e);
         }
