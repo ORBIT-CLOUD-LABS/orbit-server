@@ -24,7 +24,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,11 +33,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.jdbc.JdbcTestUtils;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * check-in 한 번이 DB 를 몇 번 왕복하는지 고정한다. 부하 때 커넥션을 붙잡는 시간은 대부분 왕복 시간이라(#225) 왕복이 늘면 커넥션 풀 대기가 다시 생긴다.
@@ -50,6 +47,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+// 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다. 차량·캠페인 하위 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다
+@Sql(
+        statements = {"DELETE FROM vehicle", "DELETE FROM campaign", "DELETE FROM artifact"},
+        executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class CheckInRoundTripTest {
 
     private static final String URL = "/api/v1/vehicles/{vehicleId}/check-in";
@@ -66,27 +67,12 @@ class CheckInRoundTripTest {
     @Autowired
     private CampaignRepository campaignRepository;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private TransactionTemplate transactionTemplate;
-
     private String token;
 
     @BeforeEach
     void setUp() throws Exception {
         token = register();
         registerCampaign();
-    }
-
-    // 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다.
-    // 차량 하위 테이블과 캠페인 하위 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다.
-    // 커넥션이 자동 커밋 꺼진 채로 나오므로 트랜잭션 안에서 지워야 커밋된다
-    @AfterEach
-    void tearDown() {
-        transactionTemplate.executeWithoutResult(
-                status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "vehicle", "campaign", "artifact"));
     }
 
     @Test
@@ -112,6 +98,7 @@ class CheckInRoundTripTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + ENROLLMENT_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
+                .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

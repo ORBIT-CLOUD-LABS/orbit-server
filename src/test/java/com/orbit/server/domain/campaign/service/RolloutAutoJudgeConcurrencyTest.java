@@ -36,7 +36,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,8 +43,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.jdbc.JdbcTestUtils;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.context.jdbc.Sql;
 
 /**
  * 여러 Pod 의 판정이 겹치는 상황은 판정마다 별도 트랜잭션이 커밋돼야 재현되므로, 테스트를 트랜잭션으로 묶지 않는다.
@@ -53,6 +51,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
+// 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다. 정책·대상 조건 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다
+@Sql(
+        statements = {"DELETE FROM campaign", "DELETE FROM artifact"},
+        executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class RolloutAutoJudgeConcurrencyTest {
 
     private static final int POD_COUNT = 4;
@@ -73,18 +75,7 @@ class RolloutAutoJudgeConcurrencyTest {
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private TransactionTemplate transactionTemplate;
-
-    @Autowired
     private Clock clock;
-
-    // 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다. 정책·대상 조건 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다.
-    // 커넥션이 자동 커밋 꺼진 채로 나오므로 트랜잭션 안에서 지워야 커밋된다
-    @AfterEach
-    void tearDown() {
-        transactionTemplate.executeWithoutResult(
-                status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "campaign", "artifact"));
-    }
 
     @Test
     @DisplayName("#193: 여러 Pod 가 같은 결과로 동시에 판정해도 한 번만 승격한다")
