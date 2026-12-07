@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.Callable;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -35,11 +36,11 @@ public class StatementCounter implements QueryInterceptor {
      * @param action 셀 동작
      * @return 첫 키워드(대문자)별 문장 수
      */
-    public static Map<String, Long> count(Action action) throws Exception {
+    public static Map<String, Long> count(Callable<?> action) throws Exception {
         List<String> statements = new ArrayList<>();
         RECORDING.set(statements);
         try {
-            action.run();
+            action.call();
         } finally {
             RECORDING.remove();
         }
@@ -78,11 +79,5 @@ public class StatementCounter implements QueryInterceptor {
     public <T extends Resultset> T postProcess(
             Supplier<String> sql, Query interceptedQuery, T originalResultSet, ServerSession serverSession) {
         return null;
-    }
-
-    /** MockMvc 요청처럼 검사 예외를 던지는 동작. */
-    @FunctionalInterface
-    public interface Action {
-        void run() throws Exception;
     }
 }
