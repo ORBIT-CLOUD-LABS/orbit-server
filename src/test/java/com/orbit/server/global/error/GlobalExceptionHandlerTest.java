@@ -1,18 +1,25 @@
 package com.orbit.server.global.error;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest {
 
     private MockMvc mockMvc;
@@ -59,8 +66,21 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.CONTENT_TOO_LARGE.getCode()));
     }
 
+    @Test
+    @DisplayName("#227: 클라이언트가 끊은 비동기 요청은 응답을 쓰지 않고 서버 오류 로그를 남기지 않는다")
+    void ignoresDisconnectedClient(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/disconnected-client")).andExpect(content().string(""));
+
+        assertThat(output.getOut()).doesNotContain("예상하지 못한 서버 오류");
+    }
+
     @RestController
     static class ThrowingController {
+
+        @GetMapping("/disconnected-client")
+        void throwAsyncRequestNotUsable() throws AsyncRequestNotUsableException {
+            throw new AsyncRequestNotUsableException("Servlet container error notification for disconnected client");
+        }
 
         @GetMapping("/max-upload-size-exceeded")
         void throwMaxUploadSizeExceeded() {
