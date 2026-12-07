@@ -42,6 +42,8 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
 	testImplementation 'org.testcontainers:testcontainers-mysql'
+	// DB 왕복 수 테스트(StatementCounter)가 드라이버의 QueryInterceptor 를 구현한다. 운영 코드는 드라이버에 컴파일 의존하지 않도록 테스트에만 연다
+	testImplementation 'com.mysql:mysql-connector-j'
 	// 코드 작성 규칙을 문서가 아니라 테스트로 강제하기 위해서다 (src/test/java 의 ArchUnit 테스트)
 	testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 	testCompileOnly 'org.projectlombok:lombok'
