@@ -36,7 +36,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * check-in 한 번이 DB 를 몇 번 왕복하는지 고정한다. 부하 때 커넥션을 붙잡는 시간은 대부분 왕복 시간이라(#225) 왕복이 늘면 커넥션 풀 대기가 다시 생긴다.
@@ -67,6 +69,9 @@ class CheckInRoundTripTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
     private String token;
 
     @BeforeEach
@@ -76,12 +81,12 @@ class CheckInRoundTripTest {
     }
 
     // 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다.
-    // 차량 하위 테이블과 캠페인 하위 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다
+    // 차량 하위 테이블과 캠페인 하위 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다.
+    // 커넥션이 자동 커밋 꺼진 채로 나오므로 트랜잭션 안에서 지워야 커밋된다
     @AfterEach
     void tearDown() {
-        jdbcTemplate.update("DELETE FROM vehicle");
-        jdbcTemplate.update("DELETE FROM campaign");
-        jdbcTemplate.update("DELETE FROM artifact");
+        transactionTemplate.executeWithoutResult(
+                status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "vehicle", "campaign", "artifact"));
     }
 
     @Test
@@ -95,9 +100,9 @@ class CheckInRoundTripTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.updateTarget").value(true)));
 
-        // SET 은 트랜잭션 2개(인증 필터, 체크인)의 자동 커밋 끄기·켜기 4회와 인증 필터의 읽기 전용 켜기·끄기 2회다
+        // SET 은 인증 필터의 읽기 전용 켜기·끄기 2회다
         assertThat(statements)
-                .containsExactlyInAnyOrderEntriesOf(Map.of("SELECT", 7L, "UPDATE", 2L, "COMMIT", 2L, "SET", 6L));
+                .containsExactlyInAnyOrderEntriesOf(Map.of("SELECT", 7L, "UPDATE", 2L, "COMMIT", 2L, "SET", 2L));
     }
 
     private String register() throws Exception {
