@@ -85,6 +85,9 @@ spring:
     조회 메서드 중 전파·격리 같은 설정이 다른 메서드만 메서드에 따로 둔다. (`ArtifactQueryService.lockAndGetAvailableById`)
   - 쓰기와 조회가 섞인 서비스는 메서드마다 둔다. 클래스에 `readOnly` 를 두면 쓰기 메서드에 `@Transactional` 을 빠뜨렸을 때 쓰기가 조용히 무시된다.
 - 수정은 엔티티 메서드로 상태를 바꾸고 변경 감지에 맡긴다. 수정 뒤 `save()` 를 다시 부르지 않는다.
+- 쓰기는 반드시 트랜잭션 안에서 한다. DB 왕복을 줄이려고 커넥션의 자동 커밋을 꺼 두었으므로(#225) 트랜잭션 밖의 쓰기는 오류 없이 반납 때 롤백된다.
+  롤백에 기대지 않는 테스트는 데이터를 `@Sql(statements = "DELETE ...", executionPhase = AFTER_TEST_METHOD)` 로 지운다. `@Sql` 은 테스트 트랜잭션이 없으면 스스로 트랜잭션을 열고 커밋한다.
+- `readOnly = true` 는 DB 에 전달하지 않는다(#225). 그래서 `readOnly` 트랜잭션 안의 `@Modifying` 쿼리를 DB 가 막지 않으므로, 쓰기를 넣지 않도록 리뷰에서 확인한다.
 - 트랜잭션 안에서 외부 API 호출·메시지 발행을 하지 않는다. DB 커넥션을 오래 잡고, 롤백돼도 외부 호출은 되돌릴 수 없다.
   커밋 뒤에 할 일은 `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` 로 처리한다.
 - 같은 클래스 안에서 `this.method()` 로 부르면 `@Transactional` 이 적용되지 않는다. (프록시를 거치지 않는다)

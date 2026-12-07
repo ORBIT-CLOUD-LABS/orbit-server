@@ -17,7 +17,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
 
 /**
  * 동시 재등록은 요청마다 별도 트랜잭션이 커밋돼야 재현되므로, 테스트를 트랜잭션으로 묶지 않고 실제 등록 흐름으로 검증한다.
@@ -34,6 +34,8 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
+// 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다. 토큰·상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다
+@Sql(statements = "DELETE FROM vehicle", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class VehicleRegistrationConcurrencyTest {
 
     private static final int REQUEST_COUNT = 5;
@@ -53,12 +55,6 @@ class VehicleRegistrationConcurrencyTest {
     @BeforeEach
     void setUp() {
         service.register(COMMAND);
-    }
-
-    // 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다. 토큰·상태는 FK 의 ON DELETE CASCADE 로 함께 지워진다
-    @AfterEach
-    void tearDown() {
-        jdbcTemplate.update("DELETE FROM vehicle");
     }
 
     @Test

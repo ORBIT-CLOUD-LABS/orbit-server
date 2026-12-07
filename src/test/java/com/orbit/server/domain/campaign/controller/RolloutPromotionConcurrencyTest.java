@@ -30,7 +30,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,6 +43,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -53,6 +53,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+// 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다. 정책·대상 조건 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다
+@Sql(
+        statements = {"DELETE FROM campaign", "DELETE FROM artifact"},
+        executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class RolloutPromotionConcurrencyTest {
 
     private static final int REQUEST_COUNT = 2;
@@ -95,13 +99,6 @@ class RolloutPromotionConcurrencyTest {
                         new StageAudience(0, 0),
                         period.startAt()))
                 .getId();
-    }
-
-    // 트랜잭션 롤백에 기대지 않으므로 다른 DB 테스트에 데이터가 남지 않게 지운다. 정책·대상 조건 테이블은 FK 의 ON DELETE CASCADE 로 함께 지워진다
-    @AfterEach
-    void tearDown() {
-        jdbcTemplate.update("DELETE FROM campaign");
-        jdbcTemplate.update("DELETE FROM artifact");
     }
 
     @Test

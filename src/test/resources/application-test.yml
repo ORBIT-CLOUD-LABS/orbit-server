@@ -1,5 +1,10 @@
-# 쿼리 수 테스트(QueryCounter)가 실행한 SQL 수를 세도록 통계를 켠다
 spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        # DB 왕복 수 테스트(StatementCounter)가 드라이버가 보내는 트랜잭션 제어 문장까지 세도록 등록한다
+        queryInterceptors: com.orbit.server.StatementCounter
+  # 쿼리 수 테스트(QueryCounter)가 실행한 SQL 수를 세도록 통계를 켠다
   jpa:
     properties:
       hibernate.generate_statistics: true
