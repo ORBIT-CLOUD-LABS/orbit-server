@@ -2,10 +2,12 @@ package com.orbit.server.domain.artifact.repository;
 
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,12 +45,26 @@ public interface ArtifactRepository extends JpaRepository<Artifact, Long> {
     Optional<Long> lockById(@Param("id") Long id);
 
     /**
+     * 파일을 조회하며 트랜잭션이 끝날 때까지 잠근다. 폐기가 동시에 들어와도 처음 폐기한 시각과 사유가 남게 하고, 같은 파일로 캠페인을
+     * 등록하는 요청({@link #lockById})과 순서를 정한다. (#220)
+     *
+     * <p>트랜잭션 안에서 호출해야 한다. 트랜잭션 밖에서는 조회가 끝나는 즉시 잠금이 풀린다.
+     *
+     * @param id Artifact ID
+     * @return 잠근 Artifact. 없으면 빈 값
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Artifact a where a.id = :id")
+    Optional<Artifact> findForUpdateById(@Param("id") Long id);
+
+    /**
      * @return 모든 Origin 파일. 최근 등록한 순서. 없으면 빈 목록
      */
     @Query("""
             select new com.orbit.server.domain.artifact.dto.projection.ArtifactSummary(
                 a.id, a.release.model, a.release.version, a.file.sizeBytes, a.file.sha256, a.file.path,
-                a.signature.signature, a.signature.keyId, a.createdAt)
+                a.signature.signature, a.signature.keyId, a.createdAt,
+                a.status, a.revocation.revokedAt, a.revocation.reason)
             from Artifact a
             order by a.createdAt desc, a.id desc
             """)
@@ -61,7 +77,8 @@ public interface ArtifactRepository extends JpaRepository<Artifact, Long> {
     @Query("""
             select new com.orbit.server.domain.artifact.dto.projection.ArtifactSummary(
                 a.id, a.release.model, a.release.version, a.file.sizeBytes, a.file.sha256, a.file.path,
-                a.signature.signature, a.signature.keyId, a.createdAt)
+                a.signature.signature, a.signature.keyId, a.createdAt,
+                a.status, a.revocation.revokedAt, a.revocation.reason)
             from Artifact a
             where a.release.model = :model
             order by a.createdAt desc, a.id desc
@@ -77,7 +94,8 @@ public interface ArtifactRepository extends JpaRepository<Artifact, Long> {
     @Query("""
             select new com.orbit.server.domain.artifact.dto.projection.ArtifactSummary(
                 a.id, a.release.model, a.release.version, a.file.sizeBytes, a.file.sha256, a.file.path,
-                a.signature.signature, a.signature.keyId, a.createdAt)
+                a.signature.signature, a.signature.keyId, a.createdAt,
+                a.status, a.revocation.revokedAt, a.revocation.reason)
             from Artifact a
             where a.id = :id
             """)
@@ -92,7 +110,8 @@ public interface ArtifactRepository extends JpaRepository<Artifact, Long> {
     @Query("""
             select new com.orbit.server.domain.artifact.dto.projection.ArtifactSummary(
                 a.id, a.release.model, a.release.version, a.file.sizeBytes, a.file.sha256, a.file.path,
-                a.signature.signature, a.signature.keyId, a.createdAt)
+                a.signature.signature, a.signature.keyId, a.createdAt,
+                a.status, a.revocation.revokedAt, a.revocation.reason)
             from Artifact a
             where a.id in :ids
             """)

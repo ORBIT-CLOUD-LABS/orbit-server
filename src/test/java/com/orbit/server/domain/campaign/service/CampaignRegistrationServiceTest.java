@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
@@ -46,6 +47,7 @@ class CampaignRegistrationServiceTest {
 
     private static final Long ARTIFACT_ID = 1L;
     private static final Long MISSING_ARTIFACT_ID = 2L;
+    private static final Long REVOKED_ARTIFACT_ID = 3L;
     private static final ArtifactSummary ARTIFACT = new ArtifactSummary(
             ARTIFACT_ID,
             "model-a",
@@ -55,7 +57,10 @@ class CampaignRegistrationServiceTest {
             "/firmware/model-a/1.0.1/firmware.bin",
             "signature",
             "v1",
-            Instant.EPOCH);
+            Instant.EPOCH,
+            ArtifactStatus.AVAILABLE,
+            null,
+            null);
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
     // 적용 기간 중의 등록이라 카나리 첫 단계가 이 시각에 시작한다
@@ -74,9 +79,11 @@ class CampaignRegistrationServiceTest {
     @BeforeEach
     void setUp() {
         ArtifactQueryService artifactQueryService = mock(ArtifactQueryService.class);
-        given(artifactQueryService.lockAndGetById(ARTIFACT_ID)).willReturn(ARTIFACT);
-        given(artifactQueryService.lockAndGetById(MISSING_ARTIFACT_ID))
+        given(artifactQueryService.lockAndGetAvailableById(ARTIFACT_ID)).willReturn(ARTIFACT);
+        given(artifactQueryService.lockAndGetAvailableById(MISSING_ARTIFACT_ID))
                 .willThrow(new BusinessException(ArtifactErrorCode.ARTIFACT_NOT_FOUND));
+        given(artifactQueryService.lockAndGetAvailableById(REVOKED_ARTIFACT_ID))
+                .willThrow(new BusinessException(ArtifactErrorCode.ARTIFACT_REVOKED));
         campaignRepository = mock(CampaignRepository.class);
         // ID 는 DB 가 채우므로 저장할 때 흉내 낸다
         given(campaignRepository.save(any())).willAnswer(invocation -> {
@@ -171,6 +178,17 @@ class CampaignRegistrationServiceTest {
         assertThatThrownBy(() -> service.register(command))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ArtifactErrorCode.ARTIFACT_NOT_FOUND);
+        verify(campaignRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("#220: 폐기한 파일이면 409 ARTIFACT_REVOKED 이고 저장하지 않는다")
+    void rejectsRevokedArtifact() {
+        RegisterCampaignCommand command = commandOf(REVOKED_ARTIFACT_ID, new TargetRelease("model-a", "1.0.1"));
+
+        assertThatThrownBy(() -> service.register(command))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ArtifactErrorCode.ARTIFACT_REVOKED);
         verify(campaignRepository, never()).save(any());
     }
 

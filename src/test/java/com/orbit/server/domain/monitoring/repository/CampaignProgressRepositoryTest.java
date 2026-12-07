@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.monitoring.dto.projection.CampaignResultCount;
+import com.orbit.server.domain.monitoring.dto.projection.ReportedVehicle;
 import com.orbit.server.domain.monitoring.dto.projection.UnreportedVehicle;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -83,12 +84,26 @@ class CampaignProgressRepositoryTest {
     @Test
     @DisplayName("캠페인 진행 현황: 현재 상태가 없는 차량은 현재 버전을 몰라 후보에서 뺀다")
     void skipsVehicleWithoutState() {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES ('vehicle-001', 'model-a', 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES ('vehicle-001', 'model-a', 'hw-1', 'KR', 'factory-1')")
                 .executeUpdate();
 
         assertThat(campaignProgressRepository.findUnreportedVehicles(campaignId, "model-a"))
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("#192: 이 캠페인에 결과를 보고한 차량을 지금 차량 값과 결과로 조회한다")
+    void findsReportedVehiclesOfCampaign() {
+        insertResult(insertVehicle("vehicle-001", "model-a"), campaignId, "SUCCEEDED", null);
+        insertResult(insertVehicle("vehicle-002", "model-a"), campaignId, "FAILED", "INSTALL_FAILED");
+        insertResult(insertVehicle("vehicle-003", "model-a"), otherCampaignId, "SUCCEEDED", null);
+        insertVehicle("vehicle-004", "model-a");
+
+        assertThat(campaignProgressRepository.findReportedVehicles(campaignId))
+                .containsExactlyInAnyOrder(
+                        new ReportedVehicle("vehicle-001", "KR", "factory-1", "SUCCEEDED"),
+                        new ReportedVehicle("vehicle-002", "KR", "factory-1", "FAILED"));
     }
 
     private Long insertCampaign(String version) {

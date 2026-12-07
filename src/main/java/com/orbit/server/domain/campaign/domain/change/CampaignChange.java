@@ -54,4 +54,16 @@ public record CampaignChange(
     public static CampaignChange manual(CampaignChangeAction action, Instant changedAt) {
         return new CampaignChange(action, CampaignChangeTrigger.MANUAL, changedAt, null);
     }
+
+    /**
+     * 스케줄러의 카나리 판정이 바꾼 변경. (#193)
+     *
+     * @param action 바꾼 동작
+     * @param changedAt 바꾼 시각
+     * @param verdict 판정의 근거 수치. null 불가
+     * @return 판정 수치를 남긴 자동 변경
+     */
+    public static CampaignChange auto(CampaignChangeAction action, Instant changedAt, RolloutVerdict verdict) {
+        return new CampaignChange(action, CampaignChangeTrigger.AUTO, changedAt, verdict);
+    }
 }

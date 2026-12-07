@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
+import com.orbit.server.domain.campaign.domain.change.RolloutVerdict;
 import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutJudgement;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
@@ -15,6 +17,7 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
+import com.orbit.server.domain.campaign.domain.rollout.StageResults;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.global.error.InvalidValueException;
@@ -499,6 +502,89 @@ class CampaignTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> rolling.changeRolloutPolicy(stages, promotion, null))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("#193: 배포 중인 카나리 캠페인은 정책의 판정 규칙을 따른다")
+    void judgesRolloutWhenActive() {
+        Campaign judged = judgedCampaign();
+
+        assertThat(judged.judgeRollout(new StageResults(10, 0), START)).isEqualTo(RolloutJudgement.PROMOTE);
+        assertThat(judged.judgeRollout(new StageResults(5, 5), START)).isEqualTo(RolloutJudgement.HALT);
+    }
+
+    @Test
+    @DisplayName("#193: 일시 중지했거나 적용 기간 밖이거나 카나리 정책이 없으면 판정하지 않고 머문다")
+    void staysWhenNotRollingOut() {
+        Campaign paused = judgedCampaign();
+        paused.changeStatus(CampaignStatus.PAUSED, START);
+        StageResults failing = new StageResults(5, 5);
+
+        assertThat(paused.judgeRollout(failing, START)).isEqualTo(RolloutJudgement.STAY);
+        assertThat(judgedCampaign().judgeRollout(failing, PERIOD.endAt())).isEqualTo(RolloutJudgement.STAY);
+        assertThat(campaign.judgeRollout(failing, START)).isEqualTo(RolloutJudgement.STAY);
+    }
+
+    @Test
+    @DisplayName("#193: 자동 중단하면 일시 중지하고 마지막 변경 사유에 자동 판정과 근거 수치를 남긴다")
+    void haltsAutomatically() {
+        Campaign judged = judgedCampaign();
+        Instant haltedAt = START.plus(Duration.ofMinutes(5));
+
+        judged.haltAutomatically(new StageResults(5, 5), haltedAt);
+
+        assertThat(judged.getStatus()).isEqualTo(CampaignStatus.PAUSED);
+        assertThat(judged.getRollout().orElseThrow().getCurrentStage()).isEqualTo(1);
+        assertThat(judged.getLastChange())
+                .contains(CampaignChange.auto(CampaignChangeAction.PAUSED, haltedAt, new RolloutVerdict(5, 5)));
+    }
+
+    @Test
+    @DisplayName("#193: 활성 상태가 아니면 자동 중단할 수 없다")
+    void rejectsAutomaticHaltWhenNotActive() {
+        Campaign judged = judgedCampaign();
+        judged.changeStatus(CampaignStatus.INACTIVE, START);
+
+        assertThatThrownBy(() -> judged.haltAutomatically(new StageResults(5, 5), START))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(judged.getStatus()).isEqualTo(CampaignStatus.INACTIVE);
+    }
+
+    @Test
+    @DisplayName("#193: 자동 승격하면 다음 단계를 시작하고 마지막 변경 사유에 자동 판정과 근거 수치를 남긴다")
+    void promotesAutomatically() {
+        Campaign judged = judgedCampaign();
+        Instant promotedAt = START.plus(Duration.ofHours(1));
+
+        judged.promoteAutomatically(NO_VEHICLES, new StageResults(10, 0), promotedAt);
+
+        CampaignRollout rollout = judged.getRollout().orElseThrow();
+        assertThat(rollout.getCurrentStage()).isEqualTo(2);
+        assertThat(rollout.getStageStartedAt()).isEqualTo(promotedAt);
+        assertThat(judged.getLastChange())
+                .contains(CampaignChange.auto(CampaignChangeAction.PROMOTED, promotedAt, new RolloutVerdict(10, 0)));
+    }
+
+    @Test
+    @DisplayName("#193: 일시 중지한 캠페인은 자동 승격할 수 없다")
+    void rejectsAutomaticPromotionWhenPaused() {
+        Campaign judged = judgedCampaign();
+        judged.changeStatus(CampaignStatus.PAUSED, START);
+
+        assertThatThrownBy(() -> judged.promoteAutomatically(NO_VEHICLES, new StageResults(10, 0), START))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(judged.getRollout().orElseThrow().getCurrentStage()).isEqualTo(1);
+    }
+
+    // 단계 [1, 10, 100]·자동 승격(성공률 90%·보고 10건·대기 없음)·자동 중단(실패율 20% 초과·보고 10건)
+    private static Campaign judgedCampaign() {
+        return new Campaign(
+                new CampaignName("campaign"),
+                ARTIFACT_ID,
+                conditionOf(TARGET, RANGE),
+                RolloutPolicyFixture.judgedBy(new AutoPromotionCondition(90, 10, 0), new AutoHaltCondition(20, 10)),
+                NO_VEHICLES,
+                START);
     }
 
     // 단계 [1, 10, 100]·수동 승격

@@ -11,6 +11,12 @@ logging:
 
 # 컨텍스트 테스트는 S3 클라이언트를 만들기만 하고 Origin 에 접속하지 않으므로 더미 값을 쓴다
 orbit:
+  campaign:
+    rollout:
+      judge:
+        # 테스트 컨텍스트가 떠 있는 동안 스케줄러가 판정을 돌리면 쿼리 수 테스트(QueryCounter)와 캠페인 테스트에 끼어든다.
+        # 판정은 테스트가 직접 부른다
+        interval: 1d
   origin:
     endpoint: http://localhost:8333
     region: us-east-1
@@ -21,6 +27,8 @@ orbit:
     key: test-enrollment-key
   admin:
     token: test-admin-token
+  cdn-edge:
+    token: test-cdn-edge-token
   signing:
     # RFC 8032 7.1 TEST 1 의 공개 키. 공개된 시험 벡터라 개인 키도 알려져 있으므로 테스트 외에는 쓰지 않는다.
     # 서명 검증 테스트는 실행 중에 키 쌍을 만들어 쓰고, 여기서는 컨텍스트가 뜨도록 올바른 공개 키 하나만 둔다

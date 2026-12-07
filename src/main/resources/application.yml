@@ -45,6 +45,9 @@ orbit:
     # 환경 변수가 없으면 플레이스홀더 원문(${ADMIN_TOKEN})이 그대로 토큰이 되므로,
     # 빈 기본값을 줘서 @NotBlank 검증으로 앱이 뜨지 않게 한다
     token: ${ADMIN_TOKEN:}
+  cdn-edge:
+    # Edge 가 다운로드 차단 목록을 받을 때 X-Cdn-Token 으로 보내는 값. 관리자 토큰과 같은 이유로 빈 기본값을 준다
+    token: ${CDN_EDGE_TOKEN:}
   # 펌웨어 서명 공개 키(artifact 컨텍스트 SigningProperties): orbit.signing.public-keys.{키 버전} = Vault
   # transit/keys/firmware-signing 의 public_key(raw 32바이트의 base64). 비밀이 아니라 ConfigMap 으로 넣는다.
   # 키 버전이 배포 환경마다 달라 기본값을 두지 않는다. 없거나 잘못되면 앱이 뜨지 않는다.
@@ -52,6 +55,11 @@ orbit:
   check-in:
     # 기본값은 요구사항 예시(30초). 데모처럼 빠른 반응이 필요하면 환경 변수로 줄인다
     interval-seconds: ${CHECK_IN_INTERVAL_SECONDS:30}
+  campaign:
+    rollout:
+      judge:
+        # 카나리 자동 승격·자동 중단 판정 주기(#193). 판정마다 후보 캠페인의 결과 보고를 모두 읽으므로 너무 짧게 두지 않는다
+        interval: ${CAMPAIGN_ROLLOUT_JUDGE_INTERVAL:1m}
   dashboard:
     stream:
       # 요구사항의 약 1초 주기. pod 마다 이 주기로 변경분을 한 번 조회해 연결된 대시보드 전체에 보낸다
@@ -83,7 +91,8 @@ orbit:
       # Edge 를 차례로 확인하므로 응답 없는 Edge 하나가 주기를 넘기지 않도록 주기보다 충분히 짧게 둔다
       timeout: ${CDN_HEALTH_CHECK_TIMEOUT:2s}
 
-# API 문서(Swagger UI)는 인증 없이 열리므로 기본은 끄고, 필요한 프로필에서만 켠다
+# API 문서(Swagger UI)는 인증 없이 열리므로 기본은 끄고, 필요한 프로필에서만 켠다.
+# 운영은 gitops가 환경 변수로 켜고, Ingress는 GitHub 팀 로그인 뒤의 swagger 이름에서만 문서 경로를 연다
 springdoc:
   api-docs:
     enabled: false

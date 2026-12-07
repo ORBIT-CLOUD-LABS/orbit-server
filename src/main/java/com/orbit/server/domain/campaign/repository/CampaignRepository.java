@@ -4,6 +4,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.dto.condition.CampaignFilter;
 import com.orbit.server.domain.campaign.dto.projection.CampaignSummary;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -56,6 +57,48 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     List<Campaign> findAllInProgressByModel(@Param("model") String model);
 
     /**
+     * 카나리 정책이 있는 활성 캠페인을 조회한다. 자동 판정(#193)의 후보다. 적용 기간과 자동 판정 기준이 있는지는 도메인이 판정한다.
+     *
+     * @return 카나리 정책이 있는 활성 캠페인. ID 순서. 없으면 빈 목록
+     */
+    // 정책이 있으면 단계 시작 시각이 항상 있다 (CampaignRollout.isEmpty).
+    // 캠페인은 관리자가 직접 등록하는 만큼만 쌓여 활성 카나리 캠페인은 몇 개라 엔티티로 읽는다
+    @Query("""
+            select c from Campaign c
+            where c.status = com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE
+              and c.rollout.stageStartedAt is not null
+            order by c.id
+            """)
+    List<Campaign> findAllActiveWithRollout();
+
+    /**
+     * 활성 캠페인이 배포하는 파일의 ID 를 조회한다. CDN Edge 다운로드 차단 목록(#209)이 차단하지 않을 파일을 고르는 데 쓴다. 일시
+     * 중지·비활성 캠페인만 쓰는 파일은 빠진다.
+     *
+     * @return 활성 캠페인이 하나라도 쓰는 Artifact ID. 중복 없이, 순서는 정하지 않는다. 없으면 빈 목록
+     */
+    @Query("""
+            select distinct c.artifactId from Campaign c
+            where c.status = com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE
+            """)
+    List<Long> findActiveArtifactIds();
+
+    /**
+     * 캠페인이 마지막으로 등록되거나 바뀐 시각을 조회한다. CDN Edge 다운로드 차단 목록(#209)의 version 을 만드는 데 쓴다.
+     *
+     * <p>바뀐 시각은 마지막 변경(CampaignChange)이다. 상태 변경뿐 아니라 카나리 승격도 남기므로 목록이 그대로여도 오를 수 있다.
+     *
+     * @return 가장 늦은 등록·변경 시각. 캠페인이 없으면 빈 값
+     */
+    // 등록 시각은 DB 시계, 변경 시각은 앱 시계라 변경 시각이 등록 시각보다 이를 수 있다. 캠페인마다 변경 시각으로 등록 시각을
+    // 대신하면 그때 값이 내려가므로, 두 시각의 최댓값을 따로 구해 큰 쪽을 쓴다. 변경이 없으면 max 가 NULL 이라 등록 시각으로 채운다
+    @Query("""
+            select greatest(max(c.createdAt), coalesce(max(c.lastChange.changedAt), max(c.createdAt)))
+            from Campaign c
+            """)
+    Optional<Instant> findLatestChangedAt();
+
+    /**
      * 캠페인을 조회하며 트랜잭션이 끝날 때까지 잠근다. 상태 변경이 동시에 들어와도 순서대로 처리해, 먼저 비활성으로 끝낸 캠페인을 뒤늦은
      * 재개 요청이 되살리지 않게 한다.
      *
@@ -67,6 +110,25 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Campaign c where c.id = :id")
     Optional<Campaign> lockById(@Param("id") Long id);
+
+    /**
+     * 이 파일을 배포하는 진행 중(활성·일시 중지) 캠페인을 조회한다. 파일을 폐기하면 이 캠페인들을 끝낸다. (#220)
+     *
+     * <p>일시 중지한 캠페인도 재개하면 다시 배포하므로 함께 끝낸다.
+     *
+     * @param artifactId Artifact ID
+     * @return 진행 중 캠페인 ID. ID 순서. 없으면 빈 목록
+     */
+    // idx_campaign_artifact_id 인덱스로 파일의 캠페인만 읽는다
+    @Query("""
+            select c.id from Campaign c
+            where c.artifactId = :artifactId
+              and c.status in (
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.ACTIVE,
+                    com.orbit.server.domain.campaign.domain.CampaignStatus.PAUSED)
+            order by c.id
+            """)
+    List<Long> findInProgressIdsByArtifactId(@Param("artifactId") Long artifactId);
 
     /**
      * 캠페인 하나를 대상 컬렉션까지 함께 조회한다. 매니페스트 발급과 진행 현황처럼 읽자마자 대상 조건으로 판정하는 곳에서 쓴다.

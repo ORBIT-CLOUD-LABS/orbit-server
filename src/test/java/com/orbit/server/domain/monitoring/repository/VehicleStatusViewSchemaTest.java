@@ -28,8 +28,8 @@ class VehicleStatusViewSchemaTest {
 
     @BeforeEach
     void setUp() {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES ('vehicle-001', 'model-a', 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES ('vehicle-001', 'model-a', 'hw-1', 'KR', 'factory-1')")
                 .executeUpdate();
         vehicleId = lastInsertId();
         em.createNativeQuery("INSERT INTO vehicle_state (vehicle_id, current_version) VALUES (:id, '1.0.0')")

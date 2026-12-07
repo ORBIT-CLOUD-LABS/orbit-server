@@ -6,12 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
 import com.orbit.server.TestcontainersConfiguration;
+import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
+import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
+import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.monitoring.dto.result.CampaignStats;
 import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -112,6 +117,44 @@ class CampaignStatsServiceTest {
     }
 
     @Test
+    @DisplayName("#192: 카나리 정책이 없는 캠페인은 단계별 진행 현황이 없다")
+    void hasNoRolloutWithoutPolicy() {
+        insertResult(insertVehicle("succeeded-1", "hw-1", "1.0.1"), "SUCCEEDED", null);
+        insertVehicle("pending-1", "hw-1", "1.0.0");
+
+        CampaignStats stats = campaignStatsService.getStats(campaignId);
+
+        assertThat(stats.rollout()).isNull();
+        assertThat(stats.succeeded()).isEqualTo(1);
+        assertThat(stats.inProgress()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#192: 카나리 캠페인은 차량을 처음 포함된 단계로 나누고, 단계별 진행 중과 대기를 더하면 전체 진행 중이다")
+    void addsRolloutProgressByStage() {
+        // 비율 [1, 10, 100] 의 2단계: 1단계 버킷 1% 미만, 2단계 10% 미만
+        insertRollout(2, RolloutBucket.SIZE / 10);
+        insertVehicle(vehicleIdInBucket(0, RolloutBucket.SIZE / 100), "hw-1", "1.0.0");
+        insertResult(
+                insertVehicle(vehicleIdInBucket(RolloutBucket.SIZE / 100, RolloutBucket.SIZE / 10), "hw-1", "1.0.1"),
+                "SUCCEEDED",
+                null);
+        insertVehicle(vehicleIdInBucket(RolloutBucket.SIZE / 10, RolloutBucket.SIZE), "hw-1", "1.0.0");
+
+        CampaignStats stats = campaignStatsService.getStats(campaignId);
+
+        CampaignRolloutProgress rollout = stats.rollout();
+        assertThat(rollout.status()).isEqualTo("ACTIVE");
+        assertThat(rollout.currentStage()).isEqualTo(2);
+        assertThat(rollout.stageStartedAt()).isEqualTo(START);
+        assertThat(rollout.stages())
+                .containsExactly(new StageProgress(1, 1, 0, 0, 1), new StageProgress(2, 10, 1, 0, 0));
+        assertThat(rollout.waiting()).isEqualTo(1);
+        assertThat(rollout.autoPromotion()).isNull();
+        assertThat(stats.inProgress()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("캠페인 진행 현황: 캠페인이 없으면 CAMPAIGN_NOT_FOUND")
     void rejectsMissingCampaign() {
         assertThatThrownBy(() -> campaignStatsService.getStats(Long.MAX_VALUE))
@@ -141,10 +184,43 @@ class CampaignStatsServiceTest {
         return id;
     }
 
+    // 수동 승격하는 비율 방식 [1, 10, 100] 정책을 주고, 비율 방식은 두 경계가 같다
+    private void insertRollout(int currentStage, int cutoff) {
+        em.createNativeQuery("UPDATE campaign SET rollout_selection = 'RATIO', rollout_promotion = 'MANUAL',"
+                        + " rollout_current_stage = :stage, rollout_stage_started_at = :startedAt,"
+                        + " rollout_priority_cutoff = :cutoff, rollout_general_cutoff = :cutoff WHERE id = :id")
+                .setParameter("stage", currentStage)
+                .setParameter("startedAt", START)
+                .setParameter("cutoff", cutoff)
+                .setParameter("id", campaignId)
+                .executeUpdate();
+        List<Integer> percents = List.of(1, 10, 100);
+        for (int order = 0; order < percents.size(); order++) {
+            em.createNativeQuery("INSERT INTO campaign_rollout_stage (campaign_id, stage_order, cumulative_percent)"
+                            + " VALUES (:id, :order, :percent)")
+                    .setParameter("id", campaignId)
+                    .setParameter("order", order)
+                    .setParameter("percent", percents.get(order))
+                    .executeUpdate();
+        }
+    }
+
+    // 이 캠페인에서 버킷이 [from, to) 에 드는 차량 식별자를 찾는다
+    private String vehicleIdInBucket(int from, int to) {
+        return IntStream.iterate(0, i -> i + 1)
+                .mapToObj("vehicle-%d"::formatted)
+                .filter(externalId -> {
+                    int bucket = RolloutBucket.of(campaignId, externalId).value();
+                    return bucket >= from && bucket < to;
+                })
+                .findFirst()
+                .orElseThrow();
+    }
+
     // 차량 등록과 같이 차량과 상태를 함께 만든다
     private Long insertVehicle(String externalId, String hwVersion, String currentVersion) {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES (:externalId, 'model-a', :hwVersion, 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES (:externalId, 'model-a', :hwVersion, 'KR', 'factory-1')")
                 .setParameter("externalId", externalId)
                 .setParameter("hwVersion", hwVersion)
                 .executeUpdate();

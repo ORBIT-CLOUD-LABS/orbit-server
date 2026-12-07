@@ -18,6 +18,8 @@ orbit:
     key: ${ENROLLMENT_KEY:local-enrollment-key}
   admin:
     token: ${ADMIN_TOKEN:local-admin-token}
+  cdn-edge:
+    token: ${CDN_EDGE_TOKEN:local-cdn-edge-token}
   cdn:
     # 로컬에는 Edge 가 없으므로 Edge 선택 확인용 임시 목록. 좌표는 flow.md 의 서울·대전·부산 Edge 와 같다
     default-edge-id: edge-seoul

@@ -1,6 +1,7 @@
 package com.orbit.server.domain.artifact.controller;
 
 import com.orbit.server.domain.artifact.dto.request.RegisterArtifactRequest;
+import com.orbit.server.domain.artifact.dto.request.RevokeArtifactRequest;
 import com.orbit.server.domain.artifact.dto.response.ArtifactDetailResponse;
 import com.orbit.server.domain.artifact.dto.response.ArtifactListResponse;
 import com.orbit.server.domain.artifact.dto.response.ArtifactRegistrationResponse;
@@ -8,6 +9,7 @@ import com.orbit.server.domain.artifact.dto.result.ArtifactRegistrationResult;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.artifact.service.ArtifactRegistrationService;
+import com.orbit.server.domain.artifact.service.ArtifactRevocationService;
 import com.orbit.server.global.error.CommonErrorCode;
 import com.orbit.server.global.openapi.ApiErrorCodes;
 import com.orbit.server.global.openapi.ApiTags;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,6 +38,7 @@ public class ArtifactAdminController {
 
     private final ArtifactRegistrationService artifactRegistrationService;
     private final ArtifactQueryService artifactQueryService;
+    private final ArtifactRevocationService artifactRevocationService;
 
     /**
      * 업데이트 파일을 Origin 에 올리고 Artifact 로 등록한다. (ORIGIN-REQ-001 / ORIGIN-POL-001)
@@ -84,5 +88,23 @@ public class ArtifactAdminController {
             codes = {"ARTIFACT_NOT_FOUND"})
     public ApiResponse<ArtifactDetailResponse> getById(@PathVariable Long artifactId) {
         return ApiResponse.success(ArtifactDetailResponse.from(artifactQueryService.getById(artifactId)));
+    }
+
+    /**
+     * 잘못 배포한 Origin 파일을 폐기한다. 폐기한 파일은 매니페스트로 내려주지 않고 새 캠페인에 쓸 수 없으며, 이 파일을 배포하던 캠페인은
+     * 비활성이 된다. 이미 폐기한 파일이면 처음 폐기 정보를 그대로 응답한다. (#220)
+     *
+     * @param artifactId Artifact ID
+     * @param request 폐기 사유
+     * @return 200 과 폐기한 파일 정보. 없으면 404 ARTIFACT_NOT_FOUND
+     */
+    @PostMapping("/{artifactId}/revoke")
+    @ApiErrorCodes(
+            type = ArtifactErrorCode.class,
+            codes = {"ARTIFACT_NOT_FOUND"})
+    public ApiResponse<ArtifactDetailResponse> revoke(
+            @PathVariable Long artifactId, @Valid @RequestBody RevokeArtifactRequest request) {
+        return ApiResponse.success(
+                ArtifactDetailResponse.from(artifactRevocationService.revoke(artifactId, request.reason())));
     }
 }

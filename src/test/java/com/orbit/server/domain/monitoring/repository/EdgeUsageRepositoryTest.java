@@ -142,8 +142,8 @@ class EdgeUsageRepositoryTest {
 
     // 차량 등록과 같이 차량과 상태를 함께 만든다
     private Long insertVehicle(String externalId, String assignedEdgeId) {
-        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region)"
-                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR')")
+        em.createNativeQuery("INSERT INTO vehicle (external_id, model, hw_version, region, factory)"
+                        + " VALUES (:externalId, 'model-a', 'hw-1', 'KR', 'factory-1')")
                 .setParameter("externalId", externalId)
                 .executeUpdate();
         Long vehicleId = lastInsertId();
