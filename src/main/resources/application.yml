@@ -13,8 +13,8 @@ spring:
     # DB_URL 은 환경마다 주입되므로 URL 파라미터가 아닌 드라이버 속성으로 고정한다.
     # 'UTC' 대신 오프셋을 쓰는 이유: 시간대 테이블이 없는 MySQL 에서도 세션 time_zone 설정이 실패하지 않게 하기 위해서다.
     hikari:
-      # 커넥션을 자동 커밋 꺼진 채로 두어 트랜잭션마다 자동 커밋을 끄고 켜는 SET 왕복 2회를 없앤다(#225). 함께 켜는 Hibernate 의
-      # provider_disables_autocommit 이 이 전제를 믿고 자동 커밋을 확인·변경하지 않는다.
+      # 커넥션을 자동 커밋 꺼진 채로 두어 트랜잭션마다 자동 커밋을 끄고 켜는 SET 왕복 2회를 없앤다(#225).
+      # 이 값이 false 이면 Spring Boot 가 Hibernate 의 provider_disables_autocommit 을 켜서 Hibernate 도 자동 커밋을 바꾸지 않는다.
       # 트랜잭션 밖에서 쓰면 커밋되지 않고 반납 때 롤백되므로, 쓰기는 반드시 트랜잭션 안에서 한다
       auto-commit: false
       data-source-properties:
@@ -34,7 +34,6 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
-      hibernate.connection.provider_disables_autocommit: true
 
 orbit:
   origin:
