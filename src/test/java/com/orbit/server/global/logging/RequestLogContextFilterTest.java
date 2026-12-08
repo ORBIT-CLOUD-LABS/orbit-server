@@ -26,7 +26,7 @@ class RequestLogContextFilterTest {
     }
 
     @Test
-    @DisplayName("요청을 처리하는 동안 요청 ID·메서드·경로를 MDC 에 넣는다")
+    @DisplayName("요청을 처리하는 동안 요청 ID·메서드를 MDC 에 넣고, 원본 경로 대신 라우트 전 표시를 넣는다")
     void putsRequestContextWhileHandling() throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/campaigns");
@@ -41,7 +41,7 @@ class RequestLogContextFilterTest {
         assertThat(captured)
                 .containsEntry(RequestLogContextFilter.REQUEST_ID, "abc-123")
                 .containsEntry(RequestLogContextFilter.METHOD, "POST")
-                .containsEntry(RequestLogContextFilter.PATH, "/api/v1/campaigns");
+                .containsEntry(RequestLogContextFilter.PATH, RequestLogContextFilter.UNROUTED_PATH);
     }
 
     @Test
