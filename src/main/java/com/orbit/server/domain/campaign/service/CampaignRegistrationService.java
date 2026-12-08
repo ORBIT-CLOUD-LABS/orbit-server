@@ -9,6 +9,7 @@ import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,13 +56,16 @@ public class CampaignRegistrationService {
         Campaign campaign = command.toCampaign(rolloutAudienceCounter::count, clock.instant());
         requireNoDuplicate(campaign, release.model());
         Long campaignId = campaignRepository.save(campaign).getId();
-        log.info(
-                "캠페인을 등록했습니다: campaignId={}, artifactId={}, model={}, version={}, canary={}",
-                campaignId,
-                artifact.artifactId(),
-                artifact.model(),
-                artifact.version(),
-                campaign.getRollout().isPresent());
+        log.atInfo()
+                .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
+                .addKeyValue(LogKeys.ARTIFACT_ID, artifact.artifactId())
+                .log(
+                        "캠페인을 등록했습니다: campaignId={}, artifactId={}, model={}, version={}, canary={}",
+                        campaignId,
+                        artifact.artifactId(),
+                        artifact.model(),
+                        artifact.version(),
+                        campaign.getRollout().isPresent());
         return campaignId;
     }
 

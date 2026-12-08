@@ -12,6 +12,7 @@ import com.orbit.server.domain.artifact.exception.OriginUploadException;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
 import com.orbit.server.domain.artifact.service.signature.FirmwareSignatureVerifier;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -53,13 +54,15 @@ public class ArtifactRegistrationService {
         signatureVerifier.verify(new FirmwareSignaturePayload(release, file), signature);
         originStorage.upload(file, command.content());
         Artifact artifact = saveOrDiscardUpload(new Artifact(release, file, signature), file);
-        log.info(
-                "업데이트 파일을 등록했습니다: artifactId={}, model={}, version={}, sizeBytes={}, keyId={}",
-                artifact.getId(),
-                release.model(),
-                release.version(),
-                file.sizeBytes(),
-                signature.keyId());
+        log.atInfo()
+                .addKeyValue(LogKeys.ARTIFACT_ID, artifact.getId())
+                .log(
+                        "업데이트 파일을 등록했습니다: artifactId={}, model={}, version={}, sizeBytes={}, keyId={}",
+                        artifact.getId(),
+                        release.model(),
+                        release.version(),
+                        file.sizeBytes(),
+                        signature.keyId());
         return ArtifactRegistrationResult.of(artifact.getId(), file, signature);
     }
 

@@ -27,6 +27,8 @@ import com.orbit.server.domain.vehicle.domain.VehicleSpec;
 import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
 import com.orbit.server.domain.vehicle.service.VehicleRegistrationService;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
+import com.orbit.server.global.logging.LogKeys;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
@@ -84,6 +86,23 @@ class ManifestServiceTest {
     void setUp() {
         registrationService.register(new RegisterVehicleCommand(
                 new VehicleExternalId(VEHICLE_ID), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"), "1.0.0"));
+    }
+
+    @Test
+    @DisplayName("매니페스트 발급 로그에 차량·캠페인·Edge ID 를 key-value 로 남겨 필드로 검색되게 한다")
+    void logsIssuedIdsAsKeyValues() {
+        Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
+
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(ManifestService.class)) {
+            service.issue(VEHICLE_ID, campaignId);
+
+            // 차량은 요청 경로의 식별자가 아니라 다른 로그와 같은 내부 ID 로 남는다
+            assertThat(captor.keyValuesOf("매니페스트를 발급했습니다"))
+                    .containsOnlyKeys(LogKeys.VEHICLE_ID, LogKeys.CAMPAIGN_ID, LogKeys.EDGE_ID)
+                    .hasEntrySatisfying(LogKeys.VEHICLE_ID, id -> assertThat(id).isInstanceOf(Long.class))
+                    .containsEntry(LogKeys.CAMPAIGN_ID, campaignId)
+                    .containsEntry(LogKeys.EDGE_ID, "edge-seoul");
+        }
     }
 
     @Test
