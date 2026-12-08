@@ -10,6 +10,10 @@ spring:
       hibernate.generate_statistics: true
 
 logging:
+  # 운영은 JSON(ECS)으로 내보내지만 테스트 실패 로그를 읽기 쉽도록 텍스트로 남긴다
+  structured:
+    format:
+      console:
   level:
     # 통계를 켜면 세션마다 Session Metrics 를 INFO 로 남겨 테스트 로그를 덮으므로 끈다
     org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: warn

@@ -50,5 +50,9 @@ springdoc:
     enabled: true
 
 logging:
+  # 운영은 JSON(ECS)으로 내보내지만 로컬에서는 사람이 읽도록 텍스트로 남긴다
+  structured:
+    format:
+      console:
   level:
     com.orbit.server: DEBUG

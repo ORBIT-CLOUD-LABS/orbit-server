@@ -113,9 +113,15 @@ springdoc:
   default-produces-media-type: application/json
 
 logging:
+  structured:
+    format:
+      # 운영 로그를 JSON(ECS)으로 내보내 Kibana 에서 요청 ID·차량·캠페인 값을 필드로 검색하게 한다(#232).
+      # MDC 값(requestId·method·path)과 로그의 key-value 는 같은 이름의 최상위 필드로 나간다.
+      # Fluent Bit 이 이 필드 이름으로 parsed.server.* 에 옮기므로(orbit-gitops) 이름을 바꾸면 그쪽 매핑도 함께 바꾼다.
+      # 로컬·테스트는 사람이 읽도록 빈 값으로 덮어 텍스트로 남긴다
+      console: ecs
   pattern:
-    # 요청 안에서 남긴 로그에 RequestLogContextFilter 가 넣은 요청 ID·메서드·경로를 붙인다(#230).
-    # Elasticsearch 템플릿이 정의한 필드만 검색하므로 JSON 필드가 아니라 message 원문에 넣어 전문 검색으로 찾게 한다.
+    # 텍스트 로그(로컬·테스트)에 RequestLogContextFilter 가 넣은 요청 ID·메서드·경로를 붙인다(#230). JSON 로그는 필드로 내보낸다.
     # 스케줄러처럼 요청 밖에서 남긴 로그에는 빈 괄호 대신 아무것도 붙이지 않는다
     correlation: '%replace([%X{requestId} %X{method} %X{path}] ){''^\[  \] $'', ''''}'
 
