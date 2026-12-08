@@ -8,6 +8,7 @@ import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,7 +48,9 @@ public class ArtifactRevocationService {
                 .orElseThrow(() -> new BusinessException(ArtifactErrorCode.ARTIFACT_NOT_FOUND));
         // 폐기 사유는 관리자가 적는 운영 메모라 로그에는 남기지 않고 DB 에만 둔다
         if (artifact.revoke(new ArtifactRevocation(clock.instant(), reason))) {
-            log.info("Origin 파일을 폐기했습니다: artifactId={}", artifactId);
+            log.atInfo()
+                    .addKeyValue(LogKeys.ARTIFACT_ID, artifactId)
+                    .log("Origin 파일을 폐기했습니다: artifactId={}", artifactId);
         }
         eventPublisher.publishEvent(new ArtifactRevoked(artifactId));
         // 조회 쿼리 전에 변경을 내보내므로 바꾼 상태가 응답에 담긴다

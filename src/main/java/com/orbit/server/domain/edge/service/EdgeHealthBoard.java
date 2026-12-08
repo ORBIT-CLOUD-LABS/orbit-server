@@ -4,6 +4,7 @@ import com.orbit.server.domain.edge.domain.Edge;
 import com.orbit.server.domain.edge.domain.EdgeHealth;
 import com.orbit.server.domain.edge.dto.result.EdgeStatus;
 import com.orbit.server.domain.edge.service.config.EdgeHealthCheckProperties;
+import com.orbit.server.global.logging.LogKeys;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -80,11 +81,11 @@ public class EdgeHealthBoard {
     private void logChange(Edge edge, boolean wasHealthy) {
         boolean healthy = isHealthy(edge);
         if (wasHealthy && !healthy) {
-            log.warn("Edge 가 비정상으로 바뀌었습니다: edgeId={}", edge.id());
+            log.atWarn().addKeyValue(LogKeys.EDGE_ID, edge.id()).log("Edge 가 비정상으로 바뀌었습니다: edgeId={}", edge.id());
             return;
         }
         if (!wasHealthy && healthy) {
-            log.info("Edge 가 복구되었습니다: edgeId={}", edge.id());
+            log.atInfo().addKeyValue(LogKeys.EDGE_ID, edge.id()).log("Edge 가 복구되었습니다: edgeId={}", edge.id());
         }
     }
 }
