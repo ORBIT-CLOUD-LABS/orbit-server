@@ -108,6 +108,13 @@ springdoc:
   # 응답 본문은 모두 JSON 이다. 지정하지 않으면 문서에 */* 로 나온다 (SSE 는 produces 로 따로 정한다)
   default-produces-media-type: application/json
 
+logging:
+  pattern:
+    # 요청 안에서 남긴 로그에 RequestLogContextFilter 가 넣은 요청 ID·메서드·경로를 붙인다(#230).
+    # Elasticsearch 템플릿이 정의한 필드만 검색하므로 JSON 필드가 아니라 message 원문에 넣어 전문 검색으로 찾게 한다.
+    # 스케줄러처럼 요청 밖에서 남긴 로그에는 빈 괄호 대신 아무것도 붙이지 않는다
+    correlation: '%replace([%X{requestId} %X{method} %X{path}] ){''^\[  \] $'', ''''}'
+
 management:
   endpoints:
     web:
