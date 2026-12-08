@@ -3,6 +3,7 @@ package com.orbit.server.domain.campaign.service;
 import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
@@ -22,6 +23,8 @@ import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
+import com.orbit.server.global.logging.LogKeys;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -82,6 +85,18 @@ class CampaignStatusChangeServiceTest {
 
         assertThat(resumed.status()).isEqualTo(CampaignStatus.ACTIVE);
         assertThat(reloadStatus(campaignId)).isEqualTo(CampaignStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("상태 변경 로그에 캠페인 ID 를 key-value 로 남겨 필드로 검색되게 한다")
+    void logsCampaignIdAsKeyValue() {
+        Long campaignId = saveAndClear(saveArtifact());
+
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(CampaignStatusChangeService.class)) {
+            service.changeStatus(campaignId, CampaignStatus.PAUSED);
+
+            assertThat(captor.keyValuesOf("캠페인 상태를 바꿨습니다")).containsExactly(entry(LogKeys.CAMPAIGN_ID, campaignId));
+        }
     }
 
     @Test

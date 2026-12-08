@@ -9,6 +9,7 @@ import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -58,14 +59,17 @@ public class RolloutPromotionService {
                 campaign.getCondition().getTarget(), rollout.getPolicy().selector());
         campaign.promote(audience, now);
         // 캠페인에는 마지막 변경만 남으므로 승격 이력은 로그로 남긴다 (#161)
-        log.info(
-                "카나리 단계를 승격했습니다: campaignId={}, fromStage={}, toStage={}, trigger={}, totalCount={}, priorityCount={}",
-                campaignId,
-                fromStage,
-                rollout.getCurrentStage(),
-                CampaignChangeTrigger.MANUAL,
-                audience.totalCount(),
-                audience.priorityCount());
+        log.atInfo()
+                .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
+                .log(
+                        "카나리 단계를 승격했습니다: campaignId={}, fromStage={}, toStage={}, trigger={}, totalCount={},"
+                                + " priorityCount={}",
+                        campaignId,
+                        fromStage,
+                        rollout.getCurrentStage(),
+                        CampaignChangeTrigger.MANUAL,
+                        audience.totalCount(),
+                        audience.priorityCount());
         return campaignDetailService.getById(campaignId);
     }
 

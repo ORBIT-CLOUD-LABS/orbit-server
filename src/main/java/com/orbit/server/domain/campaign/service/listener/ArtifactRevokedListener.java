@@ -2,6 +2,7 @@ package com.orbit.server.domain.campaign.service.listener;
 
 import com.orbit.server.domain.artifact.domain.event.ArtifactRevoked;
 import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
+import com.orbit.server.global.logging.LogKeys;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +34,10 @@ public class ArtifactRevokedListener {
             campaignIds = campaignStatusChangeService.findInProgressIdsUsing(event.artifactId());
         } catch (RuntimeException e) {
             // 커밋 뒤 예외는 Spring 이 어느 파일의 폐기였는지 없이 로그만 남기므로, 다시 폐기할 파일을 알 수 있게 직접 남긴다
-            log.error("폐기한 파일을 배포하던 캠페인을 찾지 못했습니다: artifactId={}", event.artifactId(), e);
+            log.atError()
+                    .addKeyValue(LogKeys.ARTIFACT_ID, event.artifactId())
+                    .setCause(e)
+                    .log("폐기한 파일을 배포하던 캠페인을 찾지 못했습니다: artifactId={}", event.artifactId());
             return;
         }
         for (Long campaignId : campaignIds) {
@@ -46,7 +50,11 @@ public class ArtifactRevokedListener {
         try {
             campaignStatusChangeService.deactivateForRevokedArtifact(campaignId);
         } catch (RuntimeException e) {
-            log.error("폐기한 파일을 배포하던 캠페인을 비활성으로 바꾸지 못했습니다: campaignId={}, artifactId={}", campaignId, artifactId, e);
+            log.atError()
+                    .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
+                    .addKeyValue(LogKeys.ARTIFACT_ID, artifactId)
+                    .setCause(e)
+                    .log("폐기한 파일을 배포하던 캠페인을 비활성으로 바꾸지 못했습니다: campaignId={}, artifactId={}", campaignId, artifactId);
         }
     }
 }
