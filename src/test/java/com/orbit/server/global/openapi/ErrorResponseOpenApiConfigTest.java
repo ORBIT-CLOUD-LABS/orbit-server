@@ -49,15 +49,17 @@ class ErrorResponseOpenApiConfigTest {
         "/api/v1/vehicles/{vehicleId}/check-in, post",
         "/api/v1/dashboard/vehicles, get"
     })
-    @DisplayName("모든 API 에 500 INTERNAL_SERVER_ERROR 를 실제 응답 본문 예시와 함께 표시한다")
-    void showsInternalServerErrorOnEveryApi(String path, String method) throws Exception {
+    @DisplayName("모든 API 에 500 INTERNAL_SERVER_ERROR 를 실제 응답 본문 예시와 함께, 503 SERVICE_UNAVAILABLE(#234)을 함께 표시한다")
+    void showsServerErrorsOnEveryApi(String path, String method) throws Exception {
         String example =
                 "$.paths['%s'].%s.responses['500'].content['application/json'].examples.INTERNAL_SERVER_ERROR.value"
                         .formatted(path, method);
         mockMvc.perform(get(API_DOCS_URL))
                 .andExpect(jsonPath(example + ".isSuccess").value(false))
                 .andExpect(jsonPath(example + ".code").value(CommonErrorCode.INTERNAL_SERVER_ERROR.getCode()))
-                .andExpect(jsonPath(example + ".message").value(CommonErrorCode.INTERNAL_SERVER_ERROR.getMessage()));
+                .andExpect(jsonPath(example + ".message").value(CommonErrorCode.INTERNAL_SERVER_ERROR.getMessage()))
+                .andExpect(jsonPath("$.paths['%s'].%s.responses['503'].description", path, method)
+                        .value(CommonErrorCode.SERVICE_UNAVAILABLE.getCode()));
     }
 
     @ParameterizedTest
