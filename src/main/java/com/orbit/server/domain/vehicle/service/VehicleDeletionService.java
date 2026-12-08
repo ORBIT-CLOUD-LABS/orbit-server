@@ -6,6 +6,7 @@ import com.orbit.server.domain.vehicle.exception.VehicleErrorCode;
 import com.orbit.server.domain.vehicle.repository.VehicleRepository;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,6 @@ public class VehicleDeletionService {
                 .orElseThrow(() -> new BusinessException(VehicleErrorCode.VEHICLE_NOT_FOUND));
         vehicleRepository.delete(vehicle);
         // 캠페인 집계가 소급해서 바뀌므로 원인을 찾을 수 있게 남긴다
-        log.info("차량을 삭제했습니다: vehicleId={}", vehicle.getId());
+        log.atInfo().addKeyValue(LogKeys.VEHICLE_ID, vehicle.getId()).log("차량을 삭제했습니다: vehicleId={}", vehicle.getId());
     }
 }

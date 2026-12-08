@@ -11,6 +11,7 @@ import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -93,13 +94,15 @@ public class RolloutAutoJudgeService {
         StageResults results = judged.results();
         campaign.haltAutomatically(results, now);
         // 캠페인에는 마지막 변경만 남으므로 자동 중단 이력은 로그로 남긴다 (#161)
-        log.info(
-                "카나리 캠페인을 일시 중지했습니다: campaignId={}, stage={}, trigger={}, successCount={}, failureCount={}",
-                campaign.getId(),
-                judged.stage(),
-                CampaignChangeTrigger.AUTO,
-                results.succeeded(),
-                results.failed());
+        log.atInfo()
+                .addKeyValue(LogKeys.CAMPAIGN_ID, campaign.getId())
+                .log(
+                        "카나리 캠페인을 일시 중지했습니다: campaignId={}, stage={}, trigger={}, successCount={}, failureCount={}",
+                        campaign.getId(),
+                        judged.stage(),
+                        CampaignChangeTrigger.AUTO,
+                        results.succeeded(),
+                        results.failed());
         return RolloutJudgeOutcome.HALTED;
     }
 
@@ -108,17 +111,19 @@ public class RolloutAutoJudgeService {
         StageResults results = judged.results();
         campaign.promoteAutomatically(audience, results, now);
         // 수동 승격(RolloutPromotionService)과 같은 문구로 남겨 승격 이력을 한 번에 찾게 한다 (#161)
-        log.info(
-                "카나리 단계를 승격했습니다: campaignId={}, fromStage={}, toStage={}, trigger={}, totalCount={}, priorityCount={},"
-                        + " successCount={}, failureCount={}",
-                campaign.getId(),
-                judged.stage(),
-                judged.stage() + 1,
-                CampaignChangeTrigger.AUTO,
-                audience.totalCount(),
-                audience.priorityCount(),
-                results.succeeded(),
-                results.failed());
+        log.atInfo()
+                .addKeyValue(LogKeys.CAMPAIGN_ID, campaign.getId())
+                .log(
+                        "카나리 단계를 승격했습니다: campaignId={}, fromStage={}, toStage={}, trigger={}, totalCount={},"
+                                + " priorityCount={}, successCount={}, failureCount={}",
+                        campaign.getId(),
+                        judged.stage(),
+                        judged.stage() + 1,
+                        CampaignChangeTrigger.AUTO,
+                        audience.totalCount(),
+                        audience.priorityCount(),
+                        results.succeeded(),
+                        results.failed());
         return RolloutJudgeOutcome.PROMOTED;
     }
 

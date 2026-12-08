@@ -1,6 +1,7 @@
 package com.orbit.server.domain.edge.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.orbit.server.domain.edge.domain.Coordinates;
@@ -8,6 +9,8 @@ import com.orbit.server.domain.edge.domain.Edge;
 import com.orbit.server.domain.edge.domain.Edges;
 import com.orbit.server.domain.edge.dto.result.EdgeStatus;
 import com.orbit.server.domain.edge.service.config.EdgeHealthCheckProperties;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
+import com.orbit.server.global.logging.LogKeys;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -115,6 +118,19 @@ class EdgeHealthBoardTest {
 
         assertThat(countOf(output, "Edge 가 비정상으로 바뀌었습니다: edgeId=edge-daejeon")).isEqualTo(1);
         assertThat(countOf(output, "Edge 가 복구되었습니다: edgeId=edge-daejeon")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("상태가 바뀐 로그에 Edge ID 를 key-value 로 남겨 필드로 검색되게 한다")
+    void logsEdgeIdAsKeyValue() {
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(EdgeHealthBoard.class)) {
+            failTimes(DAEJEON, THRESHOLD);
+            board.recordSuccess(DAEJEON);
+
+            assertThat(captor.keyValuesOf("Edge 가 비정상으로 바뀌었습니다"))
+                    .containsExactly(entry(LogKeys.EDGE_ID, "edge-daejeon"));
+            assertThat(captor.keyValuesOf("Edge 가 복구되었습니다")).containsExactly(entry(LogKeys.EDGE_ID, "edge-daejeon"));
+        }
     }
 
     private void failTimes(Edge edge, int times) {

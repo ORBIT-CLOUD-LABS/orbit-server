@@ -7,6 +7,7 @@ import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -83,12 +84,14 @@ public class CampaignStatusChangeService {
         campaign.changeStatus(target, clock.instant());
         // 캠페인에는 마지막 변경만 남으므로 상태 변경 이력은 로그로 남긴다 (#161)
         if (previous != target) {
-            log.info(
-                    "캠페인 상태를 바꿨습니다: campaignId={}, from={}, to={}, trigger={}",
-                    campaignId,
-                    previous,
-                    target,
-                    CampaignChangeTrigger.MANUAL);
+            log.atInfo()
+                    .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
+                    .log(
+                            "캠페인 상태를 바꿨습니다: campaignId={}, from={}, to={}, trigger={}",
+                            campaignId,
+                            previous,
+                            target,
+                            CampaignChangeTrigger.MANUAL);
         }
     }
 }

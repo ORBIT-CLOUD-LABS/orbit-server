@@ -10,6 +10,7 @@ import com.orbit.server.domain.vehicle.dto.result.VehicleRegistrationResult;
 import com.orbit.server.domain.vehicle.repository.VehicleCredentialRepository;
 import com.orbit.server.domain.vehicle.repository.VehicleRepository;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -64,7 +65,9 @@ public class VehicleRegistrationService {
         VehicleToken token = VehicleToken.issue();
         VehicleCredential credential = reissue(vehicle.getId(), token);
         boolean created = registered.isEmpty();
-        log.info("차량을 등록했습니다: vehicleId={}, created={}", vehicle.getId(), created);
+        log.atInfo()
+                .addKeyValue(LogKeys.VEHICLE_ID, vehicle.getId())
+                .log("차량을 등록했습니다: vehicleId={}, created={}", vehicle.getId(), created);
         return new VehicleRegistrationResult(created, command.externalId().value(), token, credential.getIssuedAt());
     }
 

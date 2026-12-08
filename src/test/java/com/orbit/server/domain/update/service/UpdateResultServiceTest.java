@@ -2,6 +2,7 @@ package com.orbit.server.domain.update.service;
 
 import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
@@ -20,6 +21,8 @@ import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
+import com.orbit.server.global.logging.LogKeys;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -161,6 +164,17 @@ class UpdateResultServiceTest {
 
         assertThat(output.getOut()).contains("형식이 틀린 업데이트 결과를 버립니다", field);
         assertThat(output.getOut()).doesNotContain("RAW-VEHICLE-INPUT");
+    }
+
+    @Test
+    @DisplayName("결과를 기록한 로그에 차량·캠페인 ID 를 key-value 로 남겨 필드로 검색되게 한다")
+    void logsRecordedIdsAsKeyValues() {
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(UpdateResultService.class)) {
+            service.record(vehicleId, reportOf(campaignId, UpdateStatus.SUCCEEDED, null));
+
+            assertThat(captor.keyValuesOf("업데이트 결과를 기록했습니다"))
+                    .containsExactly(entry(LogKeys.VEHICLE_ID, vehicleId), entry(LogKeys.CAMPAIGN_ID, campaignId));
+        }
     }
 
     @Test
