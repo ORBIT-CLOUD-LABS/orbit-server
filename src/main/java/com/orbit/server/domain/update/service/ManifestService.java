@@ -9,6 +9,7 @@ import com.orbit.server.domain.update.dto.result.ManifestVehicleState;
 import com.orbit.server.domain.vehicle.dto.projection.VehicleProfile;
 import com.orbit.server.domain.vehicle.service.VehicleQueryService;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -61,13 +62,17 @@ public class ManifestService {
         Instant now = clock.instant();
         ArtifactSummary artifact = campaignTargetingService.getTargetArtifact(campaignId, target, now);
         EdgeAssignment assignment = edgeAssigner.assign(state, artifact.path(), now);
-        log.info(
-                "매니페스트를 발급했습니다: vehicleId={}, campaignId={}, version={}, edgeId={}, fallbackCount={}",
-                vehicle.vehicleId(),
-                campaignId,
-                artifact.version(),
-                assignment.edge().edgeId(),
-                assignment.fallbackUrls().size());
+        log.atInfo()
+                .addKeyValue(LogKeys.VEHICLE_ID, vehicle.vehicleId())
+                .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
+                .addKeyValue(LogKeys.EDGE_ID, assignment.edge().edgeId())
+                .log(
+                        "매니페스트를 발급했습니다: vehicleId={}, campaignId={}, version={}, edgeId={}, fallbackCount={}",
+                        vehicle.vehicleId(),
+                        campaignId,
+                        artifact.version(),
+                        assignment.edge().edgeId(),
+                        assignment.fallbackUrls().size());
         return ManifestResult.of(campaignId, artifact, assignment);
     }
 }

@@ -6,6 +6,7 @@ import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
 import com.orbit.server.domain.update.repository.UpdateResultRepository;
 import com.orbit.server.domain.update.repository.VehicleEventRepository;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,12 +52,15 @@ public class UpdateResultService {
     // 실패 상세·다운로드 Edge 는 차량이 보낸 문자열을 길이만 검증해 줄바꿈으로 로그를 위조할 수 있으므로 남기지 않고,
     // 정해진 값인 결과와 실패 사유만 남긴다
     private void logRecorded(Long vehicleId, Long campaignId, UpdateOutcome outcome) {
-        log.info(
-                "업데이트 결과를 기록했습니다: vehicleId={}, campaignId={}, status={}, failureReason={}",
-                vehicleId,
-                campaignId,
-                outcome.status(),
-                outcome.failure() == null ? null : outcome.failure().reason());
+        log.atInfo()
+                .addKeyValue(LogKeys.VEHICLE_ID, vehicleId)
+                .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
+                .log(
+                        "업데이트 결과를 기록했습니다: vehicleId={}, campaignId={}, status={}, failureReason={}",
+                        vehicleId,
+                        campaignId,
+                        outcome.status(),
+                        outcome.failure() == null ? null : outcome.failure().reason());
     }
 
     // 형식이 틀린 보고는 차량 쪽 버그이므로 ERROR 로 남겨 드러낸다. 차량이 보낸 원문은 길이·내용을 검증하지 못했으므로 남기지 않는다.
@@ -65,11 +69,14 @@ public class UpdateResultService {
         try {
             return Optional.of(report.toOutcome());
         } catch (InvalidValueException e) {
-            log.error(
-                    "형식이 틀린 업데이트 결과를 버립니다: vehicleId={}, campaignId={}, reason={}",
-                    vehicleId,
-                    report.campaignId(),
-                    e.getMessage());
+            log.atError()
+                    .addKeyValue(LogKeys.VEHICLE_ID, vehicleId)
+                    .addKeyValue(LogKeys.CAMPAIGN_ID, report.campaignId())
+                    .log(
+                            "형식이 틀린 업데이트 결과를 버립니다: vehicleId={}, campaignId={}, reason={}",
+                            vehicleId,
+                            report.campaignId(),
+                            e.getMessage());
             return Optional.empty();
         }
     }
@@ -78,11 +85,14 @@ public class UpdateResultService {
         if (campaignTargetingService.exists(report.campaignId())) {
             return true;
         }
-        log.warn(
-                "없는 캠페인의 업데이트 결과를 버립니다: vehicleId={}, campaignId={}, result={}",
-                vehicleId,
-                report.campaignId(),
-                report.result());
+        log.atWarn()
+                .addKeyValue(LogKeys.VEHICLE_ID, vehicleId)
+                .addKeyValue(LogKeys.CAMPAIGN_ID, report.campaignId())
+                .log(
+                        "없는 캠페인의 업데이트 결과를 버립니다: vehicleId={}, campaignId={}, result={}",
+                        vehicleId,
+                        report.campaignId(),
+                        report.result());
         return false;
     }
 }
