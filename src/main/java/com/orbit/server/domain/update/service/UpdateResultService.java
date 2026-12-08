@@ -1,6 +1,7 @@
 package com.orbit.server.domain.update.service;
 
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
+import com.orbit.server.domain.update.domain.UpdateFailure;
 import com.orbit.server.domain.update.domain.UpdateOutcome;
 import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
 import com.orbit.server.domain.update.repository.UpdateResultRepository;
@@ -44,6 +45,20 @@ public class UpdateResultService {
         // 결과는 차량·캠페인당 하나를 덮어쓰므로, 재시도 전 실패도 남도록 시도 이력을 같은 트랜잭션에서 함께 기록한다
         updateResultRepository.record(vehicleId, report.campaignId(), outcome.get());
         vehicleEventRepository.record(vehicleId, report.campaignId(), outcome.get());
+        logRecorded(vehicleId, report.campaignId(), outcome.get());
+    }
+
+    // 실패 상세·다운로드 Edge 는 차량이 보낸 문자열을 길이만 검증해 줄바꿈으로 로그를 위조할 수 있으므로 남기지 않고,
+    // 정해진 값인 결과와 실패 사유만 남긴다
+    private void logRecorded(Long vehicleId, Long campaignId, UpdateOutcome outcome) {
+        log.info(
+                "업데이트 결과를 기록했습니다: vehicleId={}, campaignId={}, status={}, failureReason={}",
+                vehicleId,
+                campaignId,
+                outcome.status(),
+                Optional.ofNullable(outcome.failure())
+                        .map(UpdateFailure::reason)
+                        .orElse(null));
     }
 
     // 형식이 틀린 보고는 차량 쪽 버그이므로 ERROR 로 남겨 드러낸다. 차량이 보낸 원문은 길이·내용을 검증하지 못했으므로 남기지 않는다.
