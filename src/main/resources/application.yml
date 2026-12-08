@@ -17,6 +17,10 @@ spring:
       # 이 값이 false 이면 Spring Boot 가 Hibernate 의 provider_disables_autocommit 을 켜서 Hibernate 도 자동 커밋을 바꾸지 않는다.
       # 트랜잭션 밖에서 쓰면 커밋되지 않고 반납 때 롤백되므로, 쓰기는 반드시 트랜잭션 안에서 한다
       auto-commit: false
+      # 기본값(30초)만큼 기다리게 두면 과부하 때 실패할 요청이 대기열과 요청 스레드를 붙잡아 다른 API 까지 느려지므로 빨리 실패시킨다(#234).
+      # 커넥션을 받지 못한 API 는 503 으로 응답하고 스케줄러는 다음 주기에 다시 돈다. 체크인 트랜잭션 타임아웃(CheckInService)보다 짧아야 한다.
+      # HikariConfig 의 long 속성이라 Duration 형식("2s")이 아닌 밀리초로 적는다
+      connection-timeout: 2000
       data-source-properties:
         connectionTimeZone: "+00:00"
         forceConnectionTimeZoneToSession: true

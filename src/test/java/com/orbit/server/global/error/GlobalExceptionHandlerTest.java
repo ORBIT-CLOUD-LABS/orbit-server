@@ -10,10 +10,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
@@ -74,8 +80,45 @@ class GlobalExceptionHandlerTest {
         assertThat(output.getOut()).doesNotContain("예상하지 못한 서버 오류");
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/connection-unavailable",
+                "/transaction-not-created",
+                "/transaction-timed-out",
+                "/query-timed-out"
+            })
+    @DisplayName("#234: DB 커넥션을 받지 못했거나 트랜잭션 시간이 초과되면 503 으로 응답하고 서버 오류 로그를 남기지 않는다")
+    void respondsServiceUnavailableForOverload(String path, CapturedOutput output) throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.SERVICE_UNAVAILABLE.getCode()));
+
+        assertThat(output.getOut()).doesNotContain("예상하지 못한 서버 오류");
+    }
+
     @RestController
     static class ThrowingController {
+
+        @GetMapping("/connection-unavailable")
+        void throwDataAccessResourceFailure() {
+            throw new DataAccessResourceFailureException("Unable to acquire JDBC Connection");
+        }
+
+        @GetMapping("/transaction-not-created")
+        void throwCannotCreateTransaction() {
+            throw new CannotCreateTransactionException("Could not open JPA EntityManager for transaction");
+        }
+
+        @GetMapping("/transaction-timed-out")
+        void throwTransactionTimedOut() {
+            throw new TransactionTimedOutException("Transaction timed out");
+        }
+
+        @GetMapping("/query-timed-out")
+        void throwQueryTimeout() {
+            throw new QueryTimeoutException("Statement cancelled due to timeout");
+        }
 
         @GetMapping("/disconnected-client")
         void throwAsyncRequestNotUsable() throws AsyncRequestNotUsableException {
