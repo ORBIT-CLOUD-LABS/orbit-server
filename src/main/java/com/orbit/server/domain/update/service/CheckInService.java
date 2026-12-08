@@ -27,7 +27,8 @@ public class CheckInService {
     // 대시보드 SSE 는 updated_at 이 이전 기준 시각보다 겹침 시간만큼 이른 변경까지 다시 읽는다.
     // 체크인이 겹침 시간보다 늦게 커밋되면 그 변경을 놓치므로 겹침 시간(orbit.dashboard.stream.overlap)보다 짧게 둔다.
     // Spring 트랜잭션 타임아웃은 SQL 문 단위로 확인해 커밋 지연까지는 막지 못하므로 겹침 시간은 이보다 넉넉히 잡는다.
-    // 타임아웃으로 롤백된 체크인은 차량이 다음 주기에 다시 보내므로 데이터를 잃지 않는다
+    // 타임아웃으로 롤백된 체크인은 차량이 다음 주기에 다시 보내므로 데이터를 잃지 않는다.
+    // 커넥션을 기다린 시간도 이 안에 들어가므로 커넥션 대기 상한(spring.datasource.hikari.connection-timeout)은 이보다 짧게 둔다
     private static final int TRANSACTION_TIMEOUT_SECONDS = 3;
 
     private final VehicleQueryService vehicleQueryService;

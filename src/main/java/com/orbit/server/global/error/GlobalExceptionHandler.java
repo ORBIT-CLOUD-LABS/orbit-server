@@ -3,10 +3,15 @@ package com.orbit.server.global.error;
 import com.orbit.server.global.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.validation.BindException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -91,6 +96,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException e) {
         // 응답을 쓰지 않는다
+    }
+
+    // 커넥션 풀이 바닥나거나 트랜잭션 시간이 초과된 것은 코드 결함이 아니라 과부하라 503 으로 구분한다.
+    // SQL 실행 중에 남은 트랜잭션 시간이 다 되면 드라이버의 문장 타임아웃으로 끊겨 TransactionTimedOutException 이 아닌 QueryTimeoutException 이 된다.
+    // 과부하 동안 stack trace 가 로그를 덮지 않도록 예외와 근본 원인의 이름만 남긴다. 근본 원인으로 풀 고갈과 DB 장애·접속 설정 오류를 구분한다(#234)
+    @ExceptionHandler({
+        DataAccessResourceFailureException.class,
+        CannotCreateTransactionException.class,
+        TransactionTimedOutException.class,
+        QueryTimeoutException.class
+    })
+    public ResponseEntity<ApiResponse<Void>> handleServiceUnavailable(Exception e) {
+        log.warn(
+                "DB 를 쓸 수 없어 요청을 처리하지 못했습니다: exception={}, cause={}",
+                e.getClass().getSimpleName(),
+                NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName());
+        return respond(CommonErrorCode.SERVICE_UNAVAILABLE);
     }
 
     @ExceptionHandler(Exception.class)
