@@ -63,9 +63,9 @@ public class VehicleRegistrationService {
         vehicleStateService.recordCurrentVersion(vehicle.getId(), command.currentVersion());
         VehicleToken token = VehicleToken.issue();
         VehicleCredential credential = reissue(vehicle.getId(), token);
-        log.info("차량을 등록했습니다: vehicleId={}, created={}", vehicle.getId(), registered.isEmpty());
-        return new VehicleRegistrationResult(
-                registered.isEmpty(), command.externalId().value(), token, credential.getIssuedAt());
+        boolean created = registered.isEmpty();
+        log.info("차량을 등록했습니다: vehicleId={}, created={}", vehicle.getId(), created);
+        return new VehicleRegistrationResult(created, command.externalId().value(), token, credential.getIssuedAt());
     }
 
     private Vehicle reregister(Vehicle vehicle, VehicleSpec spec) {

@@ -29,11 +29,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class RequestLogContextFilter extends OncePerRequestFilter {
 
-    public static final String REQUEST_ID_HEADER = "X-Request-Id";
-    public static final String REQUEST_ID = "requestId";
-    public static final String METHOD = "method";
-    public static final String PATH = "path";
-    public static final String UNROUTED_PATH = "-";
+    // MDC 키 이름은 application.yml 의 logging.pattern.correlation 과 맞춘다
+    static final String REQUEST_ID_HEADER = "X-Request-Id";
+    static final String REQUEST_ID = "requestId";
+    static final String METHOD = "method";
+    static final String PATH = "path";
+    static final String UNROUTED_PATH = "-";
 
     // 외부에서 온 값이 그대로 로그 줄에 찍히므로 줄바꿈 등으로 로그를 위조하지 못하게 형식과 길이를 제한한다
     private static final Pattern VALID_REQUEST_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");

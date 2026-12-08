@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -26,41 +27,28 @@ class RequestLogContextFilterTest {
     }
 
     @Test
-    @DisplayName("요청을 처리하는 동안 요청 ID·메서드를 MDC 에 넣고, 원본 경로 대신 라우트 전 표시를 넣는다")
+    @DisplayName("받은 요청 ID·메서드를 처리하는 동안 MDC 에 넣고 요청 ID 를 응답 헤더로 돌려준다. 경로는 라우트 전 표시로 둔다")
     void putsRequestContextWhileHandling() throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/campaigns");
         request.addHeader(RequestLogContextFilter.REQUEST_ID_HEADER, "abc-123");
+        MockHttpServletResponse response = new MockHttpServletResponse();
         Map<String, String> captured = new HashMap<>();
 
         // when
-        filter.doFilter(
-                request, new MockHttpServletResponse(), (req, res) -> captured.putAll(MDC.getCopyOfContextMap()));
+        filter.doFilter(request, response, (req, res) -> captured.putAll(MDC.getCopyOfContextMap()));
 
         // then
         assertThat(captured)
                 .containsEntry(RequestLogContextFilter.REQUEST_ID, "abc-123")
                 .containsEntry(RequestLogContextFilter.METHOD, "POST")
                 .containsEntry(RequestLogContextFilter.PATH, RequestLogContextFilter.UNROUTED_PATH);
-    }
-
-    @Test
-    @DisplayName("받은 요청 ID 를 응답 헤더로 돌려준다")
-    void returnsReceivedRequestId() throws Exception {
-        // given
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader(RequestLogContextFilter.REQUEST_ID_HEADER, "abc-123");
-        MockHttpServletResponse response = new MockHttpServletResponse();
-
-        // when
-        filter.doFilter(request, response, (req, res) -> {});
-
-        // then
         assertThat(response.getHeader(RequestLogContextFilter.REQUEST_ID_HEADER))
                 .isEqualTo("abc-123");
     }
 
     @ParameterizedTest
+    @NullSource
     @ValueSource(
             strings = {
                 "",
@@ -68,30 +56,17 @@ class RequestLogContextFilterTest {
                 "a b",
                 "01234567890123456789012345678901234567890123456789012345678901234"
             })
-    @DisplayName("요청 ID 가 비었거나 허용하지 않는 문자가 있거나 64자를 넘으면 새로 만든다")
-    void replacesInvalidRequestId(String requestId) throws Exception {
+    @DisplayName("요청 ID 가 없거나 비었거나 허용하지 않는 문자가 있거나 64자를 넘으면 새로 만든다")
+    void createsRequestIdWhenMissingOrInvalid(String requestId) throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader(RequestLogContextFilter.REQUEST_ID_HEADER, requestId);
+        if (requestId != null) {
+            request.addHeader(RequestLogContextFilter.REQUEST_ID_HEADER, requestId);
+        }
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         // when
         filter.doFilter(request, response, (req, res) -> {});
-
-        // then
-        assertThat(response.getHeader(RequestLogContextFilter.REQUEST_ID_HEADER))
-                .isNotEqualTo(requestId)
-                .matches("[0-9a-f-]{36}");
-    }
-
-    @Test
-    @DisplayName("요청 ID 가 없으면 새로 만든다")
-    void createsRequestIdWhenMissing() throws Exception {
-        // given
-        MockHttpServletResponse response = new MockHttpServletResponse();
-
-        // when
-        filter.doFilter(new MockHttpServletRequest(), response, (req, res) -> {});
 
         // then
         assertThat(response.getHeader(RequestLogContextFilter.REQUEST_ID_HEADER))
