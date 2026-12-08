@@ -13,6 +13,7 @@ import com.orbit.server.domain.artifact.repository.ArtifactRepository;
 import com.orbit.server.domain.artifact.service.signature.FirmwareSignatureVerifier;
 import com.orbit.server.global.error.BusinessException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
  * <p>메서드 전체를 트랜잭션으로 묶지 않는다. 수백 MB 파일의 해시 계산과 업로드 동안 DB 커넥션을 붙잡지 않기 위해서다. 쓰기는
  * 마지막 저장 한 번뿐이라 Repository 의 기본 트랜잭션으로 충분하다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ArtifactRegistrationService {
@@ -51,6 +53,13 @@ public class ArtifactRegistrationService {
         signatureVerifier.verify(new FirmwareSignaturePayload(release, file), signature);
         originStorage.upload(file, command.content());
         Artifact artifact = saveOrDiscardUpload(new Artifact(release, file, signature), file);
+        log.info(
+                "업데이트 파일을 등록했습니다: artifactId={}, model={}, version={}, sizeBytes={}, keyId={}",
+                artifact.getId(),
+                release.model(),
+                release.version(),
+                file.sizeBytes(),
+                signature.keyId());
         return ArtifactRegistrationResult.of(artifact.getId(), file, signature);
     }
 

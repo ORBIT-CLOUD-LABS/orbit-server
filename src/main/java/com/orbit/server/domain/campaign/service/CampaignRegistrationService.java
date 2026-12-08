@@ -11,6 +11,7 @@ import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.error.InvalidValueException;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>다른 컨텍스트인 Artifact 는 {@link ArtifactQueryService} 로만 읽는다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CampaignRegistrationService {
@@ -52,7 +54,15 @@ public class CampaignRegistrationService {
         // 카나리 캠페인은 등록이 곧 첫 단계 시작이라, 첫 단계의 경계를 계산할 대상 수를 지금 센다 (#190)
         Campaign campaign = command.toCampaign(rolloutAudienceCounter::count, clock.instant());
         requireNoDuplicate(campaign, release.model());
-        return campaignRepository.save(campaign).getId();
+        Long campaignId = campaignRepository.save(campaign).getId();
+        log.info(
+                "캠페인을 등록했습니다: campaignId={}, artifactId={}, model={}, version={}, canary={}",
+                campaignId,
+                artifact.artifactId(),
+                artifact.model(),
+                artifact.version(),
+                campaign.getRollout().isPresent());
+        return campaignId;
     }
 
     private void requireNoDuplicate(Campaign campaign, String model) {

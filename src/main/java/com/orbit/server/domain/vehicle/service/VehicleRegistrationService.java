@@ -12,6 +12,7 @@ import com.orbit.server.domain.vehicle.repository.VehicleRepository;
 import com.orbit.server.global.error.InvalidValueException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>다른 컨텍스트인 차량 상태는 {@link VehicleStateService} 로만 기록한다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class VehicleRegistrationService {
@@ -61,8 +63,9 @@ public class VehicleRegistrationService {
         vehicleStateService.recordCurrentVersion(vehicle.getId(), command.currentVersion());
         VehicleToken token = VehicleToken.issue();
         VehicleCredential credential = reissue(vehicle.getId(), token);
-        return new VehicleRegistrationResult(
-                registered.isEmpty(), command.externalId().value(), token, credential.getIssuedAt());
+        boolean created = registered.isEmpty();
+        log.info("차량을 등록했습니다: vehicleId={}, created={}", vehicle.getId(), created);
+        return new VehicleRegistrationResult(created, command.externalId().value(), token, credential.getIssuedAt());
     }
 
     private Vehicle reregister(Vehicle vehicle, VehicleSpec spec) {

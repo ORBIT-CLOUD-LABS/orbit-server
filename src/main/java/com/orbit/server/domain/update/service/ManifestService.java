@@ -12,6 +12,7 @@ import com.orbit.server.global.error.BusinessException;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>다른 컨텍스트인 차량과 캠페인은 각 컨텍스트의 서비스로만 읽는다. 기록하는 것은 차량 상태의 배정 Edge 뿐이다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ManifestService {
@@ -59,6 +61,13 @@ public class ManifestService {
         Instant now = clock.instant();
         ArtifactSummary artifact = campaignTargetingService.getTargetArtifact(campaignId, target, now);
         EdgeAssignment assignment = edgeAssigner.assign(state, artifact.path(), now);
+        log.info(
+                "매니페스트를 발급했습니다: vehicleId={}, campaignId={}, version={}, edgeId={}, fallbackCount={}",
+                vehicle.vehicleId(),
+                campaignId,
+                artifact.version(),
+                assignment.edge().edgeId(),
+                assignment.fallbackUrls().size());
         return ManifestResult.of(campaignId, artifact, assignment);
     }
 }
