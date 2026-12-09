@@ -22,8 +22,9 @@ orbit 은 `@WebMvcTest`·`MockMvcTester`·`@DataJpaTest` 를 쓰지 않는다. �
 - 기술별 테스트 starter(`spring-boot-starter-webmvc-test`, `spring-boot-starter-data-jpa-test` 등)를 `testImplementation` 으로 둔다.
 - `@SpringBootTest` 에서 MockMvc 를 쓰려면 `@AutoConfigureMockMvc` 를 붙인다.
 - DB 는 H2 같은 다른 DB 로 대신하지 않는다. 방언·제약·함수가 달라 운영에서만 실패하는 쿼리를 놓친다.
-- Testcontainers 컨테이너는 `@ServiceConnection` 을 붙인 `@TestConfiguration` 빈으로 두고 테스트에서 `@Import` 한다.
-  같은 설정의 테스트끼리 컨텍스트 캐시를 함께 써서 컨테이너를 한 번만 띄운다.
+- Testcontainers 컨테이너는 `TestcontainersConfiguration` 의 static 필드에 하나만 띄우고, 접속 정보를 `DynamicPropertyRegistrar` 빈으로 넘긴다. 테스트에서는 이 설정을 `@Import` 한다.
+  컨테이너를 빈(`@ServiceConnection`)으로 두면 캐시 키가 다른 컨텍스트마다 컨테이너를 새로 띄우고, static 인스턴스를 빈으로 돌려줘도 컨텍스트 하나가 닫힐 때 멈춰 다른 컨텍스트가 DB 를 잃는다. (#241)
+- 모든 컨텍스트가 같은 DB 를 쓴다. `@Transactional` 롤백에 기대지 않고 커밋하는 테스트는 `@Sql(executionPhase = AFTER_TEST_METHOD)` 등으로 자기 데이터를 지운다.
 - 테스트마다 `@MockitoBean` 조합이나 설정이 다르면 컨텍스트를 새로 띄운다. 공통 조합은 기반 클래스나 설정으로 모은다.
 - 기존 위반은 ArchUnit 기준선(`src/test/resources/archunit_store`)에 두고 새 위반만 막는다. 기준선을 손으로 고치거나 지우지 않는다. (경로만 바뀐 경우 등 예외 → [../java/lint-and-ci.md](../java/lint-and-ci.md) 의 기준선)
 
@@ -49,10 +50,19 @@ orbit 은 `@WebMvcTest`·`MockMvcTester`·`@DataJpaTest` 를 쓰지 않는다. �
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
+    private static final MySQLContainer MYSQL = new MySQLContainer(DockerImageName.parse("mysql:8.4"));
+
+    static {
+        MYSQL.start();
+    }
+
     @Bean
-    @ServiceConnection
-    MySQLContainer mysqlContainer() {
-        return new MySQLContainer(DockerImageName.parse("mysql:8.4"));
+    DynamicPropertyRegistrar mysqlProperties() {
+        return registry -> {
+            registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
+            registry.add("spring.datasource.username", MYSQL::getUsername);
+            registry.add("spring.datasource.password", MYSQL::getPassword);
+        };
     }
 }
 
