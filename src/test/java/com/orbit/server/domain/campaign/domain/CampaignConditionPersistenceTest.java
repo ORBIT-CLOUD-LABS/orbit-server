@@ -1,12 +1,10 @@
 package com.orbit.server.domain.campaign.domain;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -88,10 +86,7 @@ class CampaignConditionPersistenceTest {
     }
 
     private Long persistCampaign(CampaignTarget target, VersionRange versionRange) {
-        Artifact artifact = new Artifact(
-                new ArtifactRelease("model-a", "1.0.0"),
-                new ArtifactFile("a".repeat(64), 1, "/firmware/model-a/1.0.0/firmware.bin"),
-                SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
         em.persist(artifact);
         CampaignCondition condition = new CampaignCondition(target, versionRange, PERIOD);
         Campaign campaign = new Campaign(new CampaignName("campaign"), artifact.getId(), condition);

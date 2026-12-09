@@ -1,13 +1,11 @@
 package com.orbit.server.domain.campaign.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
@@ -80,8 +78,7 @@ class CampaignListServiceTest {
     }
 
     private Long register(String model, String version) {
-        ArtifactRelease release = new ArtifactRelease(model, version);
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of(model, version);
         em.persist(artifact);
         CampaignCondition condition = new CampaignCondition(
                 new CampaignTarget(model, Set.of(), Set.of(), Set.of()), VersionRange.unbounded(), PERIOD);

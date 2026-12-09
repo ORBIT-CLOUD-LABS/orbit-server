@@ -1,21 +1,16 @@
 package com.orbit.server.domain.campaign.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeTrigger;
@@ -28,7 +23,6 @@ import com.orbit.server.global.logging.LogKeys;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -163,18 +157,14 @@ class CampaignStatusChangeServiceTest {
     }
 
     private Long saveArtifact() {
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.1.0");
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.1.0");
         em.persist(artifact);
         return artifact.getId();
     }
 
     private Long saveAndClear(Long artifactId) {
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()),
-                VersionRange.unbounded(),
-                new CampaignPeriod(START, END));
-        Campaign campaign = campaignRepository.save(new Campaign(new CampaignName("campaign"), artifactId, condition));
+        Campaign campaign =
+                campaignRepository.save(CampaignFixture.campaign(artifactId, new CampaignPeriod(START, END)));
         em.flush();
         em.clear();
         return campaign.getId();

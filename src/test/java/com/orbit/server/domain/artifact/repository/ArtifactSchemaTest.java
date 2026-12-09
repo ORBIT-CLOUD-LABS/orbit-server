@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
-import com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import java.util.Base64;
@@ -37,9 +35,7 @@ class ArtifactSchemaTest {
 
     @BeforeEach
     void setUp() {
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.0.0");
-        Artifact artifact = new Artifact(
-                release, new ArtifactFile("a".repeat(64), 1, release.originPath()), ArtifactSignatureFixture.SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
         em.persist(artifact);
         em.flush();
         artifactId = artifact.getId();

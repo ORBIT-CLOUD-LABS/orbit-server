@@ -1,13 +1,11 @@
 package com.orbit.server.domain.campaign.domain;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
@@ -51,7 +49,7 @@ class CampaignRolloutPersistenceTest {
     @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 없는 캠페인은 다시 조회해도 정책이 없다")
     void restoresCampaignWithoutRollout() {
-        Long campaignId = persist(new Campaign(new CampaignName("campaign"), persistArtifact(), conditionOf()));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD));
         em.clear();
 
         Campaign found = em.find(Campaign.class, campaignId);
@@ -67,8 +65,7 @@ class CampaignRolloutPersistenceTest {
                 new RolloutStages(List.of(5, 30, 100)),
                 new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
                 new AutoHaltCondition(5, 20));
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, policy));
         em.clear();
 
         CampaignRollout rollout =
@@ -88,13 +85,7 @@ class CampaignRolloutPersistenceTest {
     @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 수동 승격·자동 중단 없는 정책은 자동 조건 없이 복원한다")
     void restoresManualRolloutWithoutOptionalConditions() {
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"),
-                persistArtifact(),
-                conditionOf(),
-                RolloutPolicyFixture.ratio(),
-                NO_VEHICLES,
-                START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, RolloutPolicyFixture.ratio()));
         em.clear();
 
         RolloutPolicy found =
@@ -110,8 +101,7 @@ class CampaignRolloutPersistenceTest {
     void storesCaseDistinctPriorityValues() {
         RolloutPolicy policy =
                 RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "Seoul", "seoul");
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, policy));
         em.clear();
 
         RolloutPolicy found =
@@ -125,8 +115,7 @@ class CampaignRolloutPersistenceTest {
     @DisplayName("CAMPAIGN-REQ-001(#184): 끝 공백만 다른 우선 값은 서로 다른 값으로 저장한다")
     void storesTrailingSpaceDistinctPriorityValues() {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR", "KR ");
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, policy));
         em.clear();
 
         RolloutPolicy found =
@@ -138,13 +127,7 @@ class CampaignRolloutPersistenceTest {
     @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 필수 카나리 컬럼이 일부만 비면 DB 가 거부한다")
     void rejectsPartialRolloutColumns() {
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"),
-                persistArtifact(),
-                conditionOf(),
-                RolloutPolicyFixture.ratio(),
-                NO_VEHICLES,
-                START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, RolloutPolicyFixture.ratio()));
 
         assertThatThrownBy(
                         () -> em.createNativeQuery("UPDATE campaign SET rollout_stage_started_at = NULL WHERE id = :id")
@@ -161,7 +144,7 @@ class CampaignRolloutPersistenceTest {
         Long campaignId = persist(new Campaign(
                 new CampaignName("campaign"),
                 persistArtifact(),
-                conditionOf(),
+                CampaignFixture.condition(PERIOD),
                 policy,
                 new StageAudience(1000, 100),
                 START));
@@ -180,13 +163,7 @@ class CampaignRolloutPersistenceTest {
     @Test
     @DisplayName("#190: 다음 단계를 시작하면 단계·시작 시각·경계를 함께 저장한다")
     void persistsNextStage() {
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"),
-                persistArtifact(),
-                conditionOf(),
-                RolloutPolicyFixture.ratio(),
-                NO_VEHICLES,
-                START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, RolloutPolicyFixture.ratio()));
         Instant promotedAt = START.plus(Duration.ofHours(1));
 
         em.find(Campaign.class, campaignId).getRollout().orElseThrow().startNextStage(NO_VEHICLES, promotedAt);
@@ -206,8 +183,7 @@ class CampaignRolloutPersistenceTest {
     @DisplayName("#191: 바꾼 단계 비율·승격 방식·자동 중단 기준을 저장하고 선정 방식은 그대로 둔다")
     void persistsChangedPolicy() {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR");
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, policy));
         em.clear();
 
         em.find(Campaign.class, campaignId)
@@ -235,8 +211,7 @@ class CampaignRolloutPersistenceTest {
                 new RolloutStages(List.of(5, 30, 100)),
                 new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
                 new AutoHaltCondition(5, 20));
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, policy));
         em.clear();
 
         em.find(Campaign.class, campaignId)
@@ -257,13 +232,7 @@ class CampaignRolloutPersistenceTest {
     @Test
     @DisplayName("#201: 정책 캠페인의 경계 컬럼만 비면 DB 가 거부한다")
     void rejectsRolloutWithoutCutoffs() {
-        Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"),
-                persistArtifact(),
-                conditionOf(),
-                RolloutPolicyFixture.ratio(),
-                NO_VEHICLES,
-                START));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD, RolloutPolicyFixture.ratio()));
 
         assertThatThrownBy(() -> em.createNativeQuery(
                                 "UPDATE campaign SET rollout_priority_cutoff = NULL, rollout_general_cutoff = NULL"
@@ -274,10 +243,7 @@ class CampaignRolloutPersistenceTest {
     }
 
     private Long persistArtifact() {
-        Artifact artifact = new Artifact(
-                new ArtifactRelease("model-a", "1.0.0"),
-                new ArtifactFile("a".repeat(64), 1, "/firmware/model-a/1.0.0/firmware.bin"),
-                SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
         em.persist(artifact);
         return artifact.getId();
     }
@@ -286,9 +252,5 @@ class CampaignRolloutPersistenceTest {
         em.persist(campaign);
         em.flush();
         return campaign.getId();
-    }
-
-    private static CampaignCondition conditionOf() {
-        return new CampaignCondition(new CampaignTarget("model-a", null, null, null), VersionRange.unbounded(), PERIOD);
     }
 }

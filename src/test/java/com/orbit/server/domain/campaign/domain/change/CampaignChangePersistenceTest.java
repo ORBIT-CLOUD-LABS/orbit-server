@@ -1,19 +1,14 @@
 package com.orbit.server.domain.campaign.domain.change;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import java.time.Duration;
@@ -111,16 +106,9 @@ class CampaignChangePersistenceTest {
     }
 
     private Long persistCampaign() {
-        Artifact artifact = new Artifact(
-                new ArtifactRelease("model-a", "1.0.0"),
-                new ArtifactFile("a".repeat(64), 1, "/firmware/model-a/1.0.0/firmware.bin"),
-                SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
         em.persist(artifact);
-        Campaign campaign = new Campaign(
-                new CampaignName("campaign"),
-                artifact.getId(),
-                new CampaignCondition(
-                        new CampaignTarget("model-a", null, null, null), VersionRange.unbounded(), PERIOD));
+        Campaign campaign = CampaignFixture.campaign(artifact.getId(), PERIOD);
         em.persist(campaign);
         em.flush();
         return campaign.getId();
