@@ -18,6 +18,10 @@ import org.testcontainers.utility.DockerImageName;
  * 접속 정보만 {@link DynamicPropertyRegistrar} 로 넘긴다. 컨테이너는 테스트 JVM 이 끝날 때 Testcontainers(Ryuk)가 지운다.
  *
  * <p>컨텍스트가 달라도 같은 DB 를 쓰므로, 트랜잭션 롤백에 기대지 않고 커밋하는 테스트는 끝난 뒤 자기 데이터를 지워야 한다.
+ *
+ * <p>캐시에 남은 컨텍스트마다 커넥션 풀을 열어 두므로 모든 풀이 이 컨테이너 하나의 연결 상한(MySQL 기본 151)을 나눠 쓴다. 컨텍스트 종류가
+ * 크게 늘면 새 컨텍스트가 연결을 얻지 못할 수 있다. 컨테이너를 띄우지 못하면 이 클래스 초기화가 실패해, 원인은 처음 실패한 테스트에만 남고
+ * 나머지 DB 테스트는 {@code NoClassDefFoundError} 로만 실패한다.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
