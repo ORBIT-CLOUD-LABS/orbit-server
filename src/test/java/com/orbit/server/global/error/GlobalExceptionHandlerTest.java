@@ -136,25 +136,27 @@ class GlobalExceptionHandlerTest {
             throw new QueryTimeoutException("Statement cancelled due to timeout");
         }
 
-        // Hibernate 7.4 의 JdbcCoordinatorImpl 이 남은 트랜잭션 시간이 없을 때 던지는 예외다
+        private static final String TRANSACTION_TIMEOUT = "Transaction timeout expired";
+        private static final String OTHER_TRANSACTION_FAILURE = "Unable to rollback against JDBC Connection";
+
         @GetMapping("/hibernate-transaction-timed-out")
         void throwHibernateTransactionTimeout() {
-            throw new TransactionException("Transaction timeout expired");
+            throw new TransactionException(TRANSACTION_TIMEOUT);
         }
 
         @GetMapping("/wrapped-hibernate-transaction-timed-out")
         void throwWrappedHibernateTransactionTimeout() {
-            throw new JpaSystemException(new TransactionException("Transaction timeout expired"));
+            throw new JpaSystemException(new TransactionException(TRANSACTION_TIMEOUT));
         }
 
         @GetMapping("/hibernate-transaction-failed")
         void throwHibernateTransactionFailure() {
-            throw new TransactionException("Unable to rollback against JDBC Connection");
+            throw new TransactionException(OTHER_TRANSACTION_FAILURE);
         }
 
         @GetMapping("/wrapped-hibernate-transaction-failed")
         void throwWrappedHibernateTransactionFailure() {
-            throw new JpaSystemException(new TransactionException("Unable to rollback against JDBC Connection"));
+            throw new JpaSystemException(new TransactionException(OTHER_TRANSACTION_FAILURE));
         }
 
         @GetMapping("/disconnected-client")

@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -31,6 +32,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 class HibernateTransactionTimeoutTest {
 
     private static final int TIMEOUT_SECONDS = 1;
+
+    // 한 번은 트랜잭션 시간보다 짧고 두 번 합치면 넘는 길이
+    private static final double SLEEP_SECONDS = TIMEOUT_SECONDS * 0.6;
 
     // 행이 없어도 조회 SQL 은 실행되므로 데이터를 준비하지 않는다
     private static final long MISSING_ID = Long.MAX_VALUE;
@@ -79,16 +83,18 @@ class HibernateTransactionTimeoutTest {
     }
 
     // 느린 쿼리가 트랜잭션 시간을 다 쓴 상황을 만든다. 한 번에 시간 제한을 넘기면 드라이버의 문장 타임아웃(QueryTimeoutException)으로
-    // 끊기므로, 문장마다 제한(1초)보다 짧게 두 번 나눠 트랜잭션 시간만 넘긴다
+    // 끊기므로, 문장마다 제한보다 짧게 두 번 나눠 트랜잭션 시간만 넘긴다
     private void spendTransactionTime() {
-        em.createNativeQuery("SELECT SLEEP(0.6)").getSingleResult();
-        em.createNativeQuery("SELECT SLEEP(0.6)").getSingleResult();
+        for (int i = 0; i < 2; i++) {
+            em.createNativeQuery("SELECT SLEEP(:seconds)")
+                    .setParameter("seconds", SLEEP_SECONDS)
+                    .getSingleResult();
+        }
     }
 
-    private static HttpStatus handle(Exception thrown) {
-        return HttpStatus.valueOf(new GlobalExceptionHandler()
+    private static HttpStatusCode handle(Exception thrown) {
+        return new GlobalExceptionHandler()
                 .handleHibernateTransactionFailure(thrown)
-                .getStatusCode()
-                .value());
+                .getStatusCode();
     }
 }
