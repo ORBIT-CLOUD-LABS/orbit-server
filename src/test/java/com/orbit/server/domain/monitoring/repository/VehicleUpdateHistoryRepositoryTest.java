@@ -1,18 +1,13 @@
 package com.orbit.server.domain.monitoring.repository;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleUpdateAttempt;
 import com.orbit.server.domain.vehicle.domain.Vehicle;
 import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
@@ -115,14 +110,10 @@ class VehicleUpdateHistoryRepositoryTest {
     }
 
     private Long persistCampaign(String version) {
-        ArtifactRelease release = new ArtifactRelease("model-a", version);
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", version);
         em.persist(artifact);
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", null, null, null),
-                VersionRange.unbounded(),
-                new CampaignPeriod(START_AT, START_AT.plus(Duration.ofDays(7))));
-        Campaign campaign = new Campaign(new CampaignName("campaign-" + version), artifact.getId(), condition);
+        Campaign campaign = CampaignFixture.campaign(
+                artifact.getId(), new CampaignPeriod(START_AT, START_AT.plus(Duration.ofDays(7))));
         em.persist(campaign);
         return campaign.getId();
     }

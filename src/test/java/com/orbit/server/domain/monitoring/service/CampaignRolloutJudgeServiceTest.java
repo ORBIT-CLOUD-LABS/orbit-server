@@ -1,6 +1,5 @@
 package com.orbit.server.domain.monitoring.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,15 +10,12 @@ import static org.mockito.Mockito.when;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
 import com.orbit.server.domain.campaign.domain.change.CampaignChangeAction;
 import com.orbit.server.domain.campaign.domain.change.RolloutVerdict;
@@ -40,7 +36,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
@@ -237,17 +232,14 @@ class CampaignRolloutJudgeServiceTest {
     // 판정은 지금 배포 중인 캠페인만 보므로 적용 기간을 지금 시각에 걸친다
     private Long saveCampaign(RolloutPolicy policy) {
         // 한 테스트 컨텍스트에서 차종·버전이 겹치지 않게 버전을 하나씩 올린다
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.2." + savedArtifacts++);
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.2." + savedArtifacts++);
         em.persist(artifact);
         Instant now = clock.instant();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofDays(1)));
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()), VersionRange.unbounded(), period);
         Campaign campaign = campaignRepository.save(new Campaign(
                 new CampaignName("campaign"),
                 artifact.getId(),
-                condition,
+                CampaignFixture.condition(period),
                 policy,
                 new StageAudience(0, 0),
                 period.startAt()));
