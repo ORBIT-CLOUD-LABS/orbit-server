@@ -1,18 +1,13 @@
 package com.orbit.server.domain.update.repository;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.domain.update.domain.UpdateFailure;
 import com.orbit.server.domain.update.domain.UpdateOutcome;
@@ -63,14 +58,10 @@ class VehicleEventRepositoryTest {
                 new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         vehicleId = vehicle.getId();
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.0.1");
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.1");
         em.persist(artifact);
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", null, null, null),
-                VersionRange.unbounded(),
-                new CampaignPeriod(FINISHED_AT, FINISHED_AT.plus(Duration.ofDays(1))));
-        Campaign campaign = new Campaign(new CampaignName("campaign"), artifact.getId(), condition);
+        Campaign campaign = CampaignFixture.campaign(
+                artifact.getId(), new CampaignPeriod(FINISHED_AT, FINISHED_AT.plus(Duration.ofDays(1))));
         em.persist(campaign);
         campaignId = campaign.getId();
     }

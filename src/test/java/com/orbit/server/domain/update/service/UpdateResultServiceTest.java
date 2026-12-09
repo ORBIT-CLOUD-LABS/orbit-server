@@ -1,20 +1,15 @@
 package com.orbit.server.domain.update.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.shared.FailureReason;
 import com.orbit.server.domain.update.domain.UpdateStatus;
 import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
@@ -65,14 +60,10 @@ class UpdateResultServiceTest {
                 new VehicleExternalId("vehicle-001"), new VehicleSpec("model-a", "hw-1", "KR", "factory-1"));
         em.persist(vehicle);
         vehicleId = vehicle.getId();
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.0.1");
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.1");
         em.persist(artifact);
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", null, null, null),
-                VersionRange.unbounded(),
-                new CampaignPeriod(FINISHED_AT, FINISHED_AT.plus(Duration.ofDays(1))));
-        Campaign campaign = new Campaign(new CampaignName("campaign"), artifact.getId(), condition);
+        Campaign campaign = CampaignFixture.campaign(
+                artifact.getId(), new CampaignPeriod(FINISHED_AT, FINISHED_AT.plus(Duration.ofDays(1))));
         em.persist(campaign);
         campaignId = campaign.getId();
     }
@@ -175,6 +166,38 @@ class UpdateResultServiceTest {
             assertThat(captor.keyValuesOf("업데이트 결과를 기록했습니다"))
                     .containsExactly(entry(LogKeys.VEHICLE_ID, vehicleId), entry(LogKeys.CAMPAIGN_ID, campaignId));
         }
+    }
+
+    @Test
+    @DisplayName("실패 결과를 기록한 로그에 실패 사유를 key-value 로 남겨 사유별로 집계되게 한다")
+    void logsFailureReasonAsKeyValue() {
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(UpdateResultService.class)) {
+            service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, FailureReason.DOWNLOAD_FAILED));
+
+            assertThat(captor.keyValuesOf("업데이트 결과를 기록했습니다"))
+                    .contains(entry(LogKeys.FAILURE_REASON, FailureReason.DOWNLOAD_FAILED.name()));
+        }
+    }
+
+    @Test
+    @DisplayName("실패 상세는 서명 URL 의 쿼리 문자열을 가려 key-value 로만 남기고 메시지에는 넣지 않는다")
+    void logsMaskedFailureDetailOnlyAsKeyValue(CapturedOutput output) {
+        String detail =
+                "Get \"https://cdn.example.com/firmware/model-a/1.0.1/firmware.bin?md5=SIGNATURE&expires=1&kid=k1\":"
+                        + " dial tcp: lookup cdn.example.com: server misbehaving";
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(UpdateResultService.class)) {
+            service.record(
+                    vehicleId,
+                    new ReportUpdateResultCommand(
+                            campaignId, "FAILED", "DOWNLOAD_FAILED", detail, FINISHED_AT.toString(), null));
+
+            assertThat(captor.keyValuesOf("업데이트 결과를 기록했습니다"))
+                    .contains(entry(
+                            LogKeys.FAILURE_DETAIL,
+                            "Get \"https://cdn.example.com/firmware/model-a/1.0.1/firmware.bin?****\":"
+                                    + " dial tcp: lookup cdn.example.com: server misbehaving"));
+        }
+        assertThat(output.getOut()).doesNotContain("server misbehaving", "SIGNATURE");
     }
 
     @Test

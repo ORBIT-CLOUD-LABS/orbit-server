@@ -3,13 +3,13 @@ package com.orbit.server.domain.vehicle.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.vehicle.exception.VehicleErrorCode;
 import com.orbit.server.global.error.CommonErrorCode;
+import com.orbit.server.global.response.SuccessCode;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,13 +47,15 @@ class VehicleAdminControllerTest {
     private EntityManager entityManager;
 
     @Test
-    @DisplayName("#213: 관리자가 차량을 삭제하면 본문 없는 204 로 응답하고 차량을 지운다")
+    @DisplayName("#213: 관리자가 차량을 삭제하면 data 가 null 인 200 공통 응답으로 응답하고 차량을 지운다")
     void deletesVehicle() throws Exception {
         register();
 
         requestDelete("Bearer " + ADMIN_TOKEN, VEHICLE_ID)
-                .andExpect(status().isNoContent())
-                .andExpect(content().string(""));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
+                .andExpect(jsonPath("$.data").isEmpty());
 
         assertThat(countVehicles()).isZero();
     }

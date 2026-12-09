@@ -1,15 +1,14 @@
 package com.orbit.server.domain.campaign.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
@@ -22,7 +21,6 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
-import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
@@ -99,12 +97,8 @@ class CampaignDetailServiceTest {
                 new RolloutStages(List.of(5, 30, 100)),
                 new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
                 null);
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()),
-                VersionRange.unbounded(),
-                new CampaignPeriod(START, END));
-        Campaign campaign = campaignRepository.save(new Campaign(
-                new CampaignName("campaign"), artifactId, condition, policy, new StageAudience(0, 0), START));
+        Campaign campaign =
+                campaignRepository.save(CampaignFixture.campaign(artifactId, new CampaignPeriod(START, END), policy));
         em.flush();
         em.clear();
 
@@ -164,8 +158,7 @@ class CampaignDetailServiceTest {
     }
 
     private Long saveArtifact(String version) {
-        ArtifactRelease release = new ArtifactRelease("model-a", version);
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", version);
         em.persist(artifact);
         return artifact.getId();
     }

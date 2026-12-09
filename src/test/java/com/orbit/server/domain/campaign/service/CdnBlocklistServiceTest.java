@@ -1,19 +1,14 @@
 package com.orbit.server.domain.campaign.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.dto.result.CdnBlocklist;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import jakarta.persistence.EntityManager;
@@ -21,7 +16,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -103,16 +97,13 @@ class CdnBlocklistServiceTest {
     }
 
     private Artifact persistArtifact(String version) {
-        ArtifactRelease release = new ArtifactRelease("model-a", version);
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", version);
         em.persist(artifact);
         return artifact;
     }
 
     private Campaign register(Artifact artifact) {
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()), VersionRange.unbounded(), PERIOD);
-        return campaignRepository.save(new Campaign(new CampaignName("campaign"), artifact.getId(), condition));
+        return campaignRepository.save(CampaignFixture.campaign(artifact.getId(), PERIOD));
     }
 
     private static String pathOf(Artifact artifact) {

@@ -1,13 +1,11 @@
 package com.orbit.server.domain.artifact.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.artifact.domain.ArtifactStatus;
 import com.orbit.server.domain.artifact.domain.event.ArtifactRevoked;
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
@@ -82,8 +80,6 @@ class ArtifactRevocationServiceTest {
     }
 
     private Artifact save() {
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.0.0");
-        return artifactRepository.save(
-                new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE));
+        return artifactRepository.save(ArtifactFixture.of("model-a", "1.0.0"));
     }
 }

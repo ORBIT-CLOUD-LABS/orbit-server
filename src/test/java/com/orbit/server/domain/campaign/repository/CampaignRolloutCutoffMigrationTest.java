@@ -14,7 +14,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -38,8 +37,7 @@ class CampaignRolloutCutoffMigrationTest {
     private static final int MYSQL_PORT = 3306;
     private static final String SIGNATURE = "A".repeat(86) + "==";
 
-    @Autowired
-    private MySQLContainer mysql;
+    private final MySQLContainer mysql = TestcontainersConfiguration.mysql();
 
     @BeforeEach
     void createSchema() throws SQLException {

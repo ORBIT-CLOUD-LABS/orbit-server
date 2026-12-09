@@ -48,15 +48,15 @@ class ApiResponseDocsTest {
     }
 
     @Test
-    // docs/spring-java/api.md 의 DELETE → 204 규칙을 API 마다 따로 검사하지 않도록 모든 삭제 API 에 한 번에 건다
-    @DisplayName("삭제 API 는 성공 응답을 200 이 아닌 본문 없는 204 로 표시한다")
-    void showsNoContentForEveryDeletion() throws Exception {
-        String responses = "$.paths.*.delete.responses";
+    // docs/spring-java/api.md 의 "204 는 쓰지 않는다" 규칙을 API 마다 따로 검사하지 않도록 모든 API 에 한 번에 건다.
+    // 200 응답이 ApiResponse 스키마인지는 wrapsEveryJsonSuccessResponse 가 확인한다
+    @DisplayName("본문 없는 204 로 응답하는 API 가 없고, 삭제 API 는 성공 응답을 200 으로 표시한다")
+    void showsOkInsteadOfNoContent() throws Exception {
+        String deletions = "$.paths.*.delete.responses";
         mockMvc.perform(get(API_DOCS_URL))
-                .andExpect(jsonPath(responses).isNotEmpty())
-                .andExpect(jsonPath(responses).value(everyItem(hasKey("204"))))
-                .andExpect(jsonPath(responses + "['204'].content").isEmpty())
-                .andExpect(jsonPath(responses + "['200']").isEmpty());
+                .andExpect(jsonPath("$.paths.*.*.responses['204']").isEmpty())
+                .andExpect(jsonPath(deletions).isNotEmpty())
+                .andExpect(jsonPath(deletions).value(everyItem(hasKey("200"))));
     }
 
     @Test
@@ -91,7 +91,10 @@ class ApiResponseDocsTest {
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 404 | CAMPAIGN_NOT_FOUND",
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 409 | NOT_UPDATE_TARGET, CAMPAIGN_PAUSED",
                 "/api/v1/vehicles/{vehicleId}/campaigns/{campaignId}/manifest | get | 410 | CAMPAIGN_INACTIVE",
-                "/api/v1/admin/vehicles/{vehicleId} | delete | 404 | VEHICLE_NOT_FOUND"
+                "/api/v1/admin/vehicles/{vehicleId} | delete | 404 | VEHICLE_NOT_FOUND",
+                "/api/v1/admin/artifacts/{artifactId} | delete | 404 | ARTIFACT_NOT_FOUND",
+                "/api/v1/admin/artifacts/{artifactId} | delete | 409 | ARTIFACT_IN_USE",
+                "/api/v1/admin/campaigns/{campaignId} | delete | 404 | CAMPAIGN_NOT_FOUND"
             })
     @DisplayName("API 별 오류 코드를 HTTP 상태별 응답으로 표시한다")
     void showsApiErrorCodes(String path, String method, String status, String codes) throws Exception {

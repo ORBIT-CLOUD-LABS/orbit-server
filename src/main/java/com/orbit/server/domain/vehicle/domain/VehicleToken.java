@@ -1,10 +1,9 @@
 package com.orbit.server.domain.vehicle.domain;
 
+import com.orbit.server.global.crypto.Sha256;
 import com.orbit.server.global.error.InvalidValueException;
 import com.orbit.server.global.error.Preconditions;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -17,7 +16,6 @@ import java.util.HexFormat;
  */
 public record VehicleToken(String value) {
 
-    private static final String ALGORITHM = "SHA-256";
     // 256bit 난수. 추측으로 맞힐 수 없는 길이
     private static final int RANDOM_BYTES = 32;
     // 발급한 토큰은 43자다. 차량이 보낸 임의 길이의 값을 해시하지 않도록 상한을 둔다
@@ -48,7 +46,7 @@ public record VehicleToken(String value) {
      * @return 소문자 16진수 SHA-256 해시
      */
     public TokenHash hash() {
-        byte[] digest = newDigest().digest(value.getBytes(StandardCharsets.UTF_8));
+        byte[] digest = Sha256.newDigest().digest(value.getBytes(StandardCharsets.UTF_8));
         return new TokenHash(HexFormat.of().formatHex(digest));
     }
 
@@ -56,14 +54,5 @@ public record VehicleToken(String value) {
     @Override
     public String toString() {
         return "VehicleToken[****]";
-    }
-
-    // SHA-256 은 모든 Java 구현이 지원해야 하는 알고리즘이므로 실패는 실행 환경 문제다
-    private static MessageDigest newDigest() {
-        try {
-            return MessageDigest.getInstance(ALGORITHM);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(ALGORITHM + " 을 지원하지 않는 실행 환경입니다.", e);
-        }
     }
 }

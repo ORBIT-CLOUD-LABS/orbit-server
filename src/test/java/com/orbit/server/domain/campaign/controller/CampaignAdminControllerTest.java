@@ -5,9 +5,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,6 +36,7 @@ import com.orbit.server.domain.campaign.dto.result.CampaignListItem;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignTargetDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
+import com.orbit.server.domain.campaign.service.CampaignDeletionService;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
@@ -77,6 +80,7 @@ class CampaignAdminControllerTest {
     private CampaignStatusChangeService campaignStatusChangeService;
     private RolloutPromotionService rolloutPromotionService;
     private RolloutPolicyChangeService rolloutPolicyChangeService;
+    private CampaignDeletionService campaignDeletionService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -87,13 +91,15 @@ class CampaignAdminControllerTest {
         campaignStatusChangeService = mock(CampaignStatusChangeService.class);
         rolloutPromotionService = mock(RolloutPromotionService.class);
         rolloutPolicyChangeService = mock(RolloutPolicyChangeService.class);
+        campaignDeletionService = mock(CampaignDeletionService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new CampaignAdminController(
                         campaignRegistrationService,
                         campaignListService,
                         campaignDetailService,
                         campaignStatusChangeService,
                         rolloutPromotionService,
-                        rolloutPolicyChangeService))
+                        rolloutPolicyChangeService,
+                        campaignDeletionService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -633,6 +639,31 @@ class CampaignAdminControllerTest {
                         {"stages": [1, 10, 100], "promotion": "MANUAL"}""")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(errorCode.getCode()));
+    }
+
+    @Test
+    @DisplayName("#239: 캠페인 삭제: 삭제하고 data 가 null 인 200 공통 응답으로 응답한다")
+    void deletesCampaign() throws Exception {
+        mockMvc.perform(delete(URL + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        verify(campaignDeletionService).delete(1L);
+    }
+
+    @Test
+    @DisplayName("#239: 캠페인 삭제: 캠페인이 없으면 404 CAMPAIGN_NOT_FOUND 로 응답한다")
+    void respondsCampaignNotFoundOnDelete() throws Exception {
+        willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND))
+                .given(campaignDeletionService)
+                .delete(1L);
+
+        mockMvc.perform(delete(URL + "/1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_NOT_FOUND.getCode()));
     }
 
     private CampaignDetail detailWithoutRollout() {

@@ -18,7 +18,7 @@ class ArtifactTest {
     @Test
     @DisplayName("#220: 등록한 파일은 사용 가능 상태이고 폐기 정보가 없다")
     void startsAvailable() {
-        Artifact artifact = newArtifact();
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
 
         assertThat(artifact.getStatus()).isEqualTo(ArtifactStatus.AVAILABLE);
         assertThat(artifact.isRevoked()).isFalse();
@@ -28,7 +28,7 @@ class ArtifactTest {
     @Test
     @DisplayName("#220: 폐기하면 폐기 상태가 되고 시각과 사유를 남긴다")
     void revokes() {
-        Artifact artifact = newArtifact();
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
 
         artifact.revoke(REVOCATION);
 
@@ -40,7 +40,7 @@ class ArtifactTest {
     @Test
     @DisplayName("#220: 이미 폐기한 파일을 다시 폐기하면 처음 폐기 정보를 그대로 둔다")
     void keepsFirstRevocation() {
-        Artifact artifact = newArtifact();
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
         artifact.revoke(REVOCATION);
 
         artifact.revoke(new ArtifactRevocation(REVOKED_AT.plusSeconds(60), "다른 사유"));
@@ -60,11 +60,5 @@ class ArtifactTest {
     void rejectsTooLongReason() {
         assertThatThrownBy(() -> new ArtifactRevocation(REVOKED_AT, "가".repeat(201)))
                 .isInstanceOf(InvalidValueException.class);
-    }
-
-    private static Artifact newArtifact() {
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.0.0");
-        return new Artifact(
-                release, new ArtifactFile("a".repeat(64), 1, release.originPath()), ArtifactSignatureFixture.SIGNATURE);
     }
 }

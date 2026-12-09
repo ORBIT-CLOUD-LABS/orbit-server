@@ -12,6 +12,7 @@ import com.orbit.server.domain.campaign.dto.response.CampaignListResponse;
 import com.orbit.server.domain.campaign.dto.response.CampaignRegistrationResponse;
 import com.orbit.server.domain.campaign.dto.response.RolloutOptionsResponse;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
+import com.orbit.server.domain.campaign.service.CampaignDeletionService;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
@@ -26,6 +27,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,6 +50,7 @@ public class CampaignAdminController {
     private final CampaignStatusChangeService campaignStatusChangeService;
     private final RolloutPromotionService rolloutPromotionService;
     private final RolloutPolicyChangeService rolloutPolicyChangeService;
+    private final CampaignDeletionService campaignDeletionService;
 
     /**
      * 대상 조건·목표 버전·기간으로 캠페인을 등록한다. 등록 즉시 활성 상태가 된다. (CAMPAIGN-REQ-001 / CAMPAIGN-POL-001)
@@ -170,5 +173,21 @@ public class CampaignAdminController {
             @PathVariable Long campaignId, @Valid @RequestBody ChangeRolloutPolicyRequest request) {
         return ApiResponse.success(
                 CampaignDetailResponse.from(rolloutPolicyChangeService.changePolicy(campaignId, request.toCommand())));
+    }
+
+    /**
+     * 캠페인을 삭제한다. 진행 중인 캠페인도 지우며 되돌릴 수 없다. 함께 지우는 데이터는 {@link CampaignDeletionService} 를 따른다.
+     * (#239)
+     *
+     * @param campaignId 캠페인 ID
+     * @return 200 과 data 가 null 인 공통 응답
+     */
+    @DeleteMapping("/{campaignId}")
+    @ApiErrorCodes(
+            type = CampaignErrorCode.class,
+            codes = {"CAMPAIGN_NOT_FOUND"})
+    public ApiResponse<Void> delete(@PathVariable Long campaignId) {
+        campaignDeletionService.delete(campaignId);
+        return ApiResponse.success(null);
     }
 }

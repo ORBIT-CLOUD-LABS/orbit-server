@@ -8,9 +8,7 @@ import com.orbit.server.domain.campaign.domain.rollout.StageResults;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
-import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import java.time.Instant;
@@ -61,18 +59,16 @@ public class RolloutAutoJudgeService {
      *
      * @param campaignId 캠페인 ID
      * @param reported 이 캠페인에 결과를 보고한 차량. 잠금 전에 읽은 값이어도 된다. 그 사이 들어온 보고는 다음 주기에 반영한다
-     * @return 반영한 결과
-     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
+     * @return 반영한 결과. 후보를 고른 뒤 관리자가 캠페인을 삭제했으면(#239) 판정할 것이 없으므로 STAYED
      */
-    // 대상 수는 같은 DB 의 집계라 외부 호출이 아니므로 잠금 안에서 센다. 잠금 밖에서 세면 그 사이 승격된 단계의 대상 수를 쓸 수 있다
+    // 대상 수는 같은 DB 의 집계라 외부 호출이 아니므로 잠금 안에서 센다. 잠금 밖에서 세면 그 사이 승격된 단계의 대상 수를 쓸 수 있다.
+    // 삭제는 판정과 겹칠 수 있는 정상 경합이라, 실패로 던지면 판정 실패 지표가 올라 거짓 장애 알림이 된다
     @Transactional
     public RolloutJudgeOutcome judge(Long campaignId, List<ReportedVehicleCommand> reported) {
-        Campaign campaign = campaignRepository
-                .lockById(campaignId)
-                .orElseThrow(() -> new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
         Instant now = clock.instant();
-        return campaign.getRollout()
-                .map(rollout -> judge(campaign, rollout, reported, now))
+        return campaignRepository
+                .lockById(campaignId)
+                .flatMap(campaign -> campaign.getRollout().map(rollout -> judge(campaign, rollout, reported, now)))
                 .orElse(RolloutJudgeOutcome.STAYED);
     }
 
