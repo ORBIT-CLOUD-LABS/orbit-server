@@ -1,9 +1,8 @@
 package com.orbit.server.domain.campaign.domain.rollout.selection;
 
+import com.orbit.server.global.crypto.Sha256;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
 
 /**
@@ -18,8 +17,6 @@ public record RolloutBucket(int value) {
 
     /** 버킷 개수. 우선 그룹 크기에 따라 경계가 1% 단위로 떨어지지 않으므로 ppm 단위로 나눈다 */
     public static final int SIZE = 1_000_000;
-
-    private static final String ALGORITHM = "SHA-256";
 
     public RolloutBucket {
         if (value < 0 || value >= SIZE) {
@@ -36,17 +33,8 @@ public record RolloutBucket(int value) {
     public static RolloutBucket of(Long campaignId, String externalId) {
         Objects.requireNonNull(campaignId, "campaignId");
         Objects.requireNonNull(externalId, "externalId");
-        byte[] digest = sha256().digest((campaignId + ":" + externalId).getBytes(StandardCharsets.UTF_8));
+        byte[] digest = Sha256.newDigest().digest((campaignId + ":" + externalId).getBytes(StandardCharsets.UTF_8));
         long hash = ByteBuffer.wrap(digest).getLong();
         return new RolloutBucket((int) Long.remainderUnsigned(hash, SIZE));
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance(ALGORITHM);
-        } catch (NoSuchAlgorithmException e) {
-            // Java SE 명세가 모든 구현에 SHA-256 을 요구하므로 여기에 오면 런타임이 잘못된 것이다
-            throw new IllegalStateException(ALGORITHM + " 를 지원하지 않는 런타임입니다.", e);
-        }
     }
 }
