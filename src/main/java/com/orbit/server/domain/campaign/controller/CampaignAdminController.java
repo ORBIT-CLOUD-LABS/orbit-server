@@ -12,6 +12,7 @@ import com.orbit.server.domain.campaign.dto.response.CampaignListResponse;
 import com.orbit.server.domain.campaign.dto.response.CampaignRegistrationResponse;
 import com.orbit.server.domain.campaign.dto.response.RolloutOptionsResponse;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
+import com.orbit.server.domain.campaign.service.CampaignDeletionService;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
@@ -25,7 +26,9 @@ import com.orbit.server.global.response.SuccessCode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 관리자용 캠페인 API. */
@@ -48,6 +52,7 @@ public class CampaignAdminController {
     private final CampaignStatusChangeService campaignStatusChangeService;
     private final RolloutPromotionService rolloutPromotionService;
     private final RolloutPolicyChangeService rolloutPolicyChangeService;
+    private final CampaignDeletionService campaignDeletionService;
 
     /**
      * 대상 조건·목표 버전·기간으로 캠페인을 등록한다. 등록 즉시 활성 상태가 된다. (CAMPAIGN-REQ-001 / CAMPAIGN-POL-001)
@@ -170,5 +175,21 @@ public class CampaignAdminController {
             @PathVariable Long campaignId, @Valid @RequestBody ChangeRolloutPolicyRequest request) {
         return ApiResponse.success(
                 CampaignDetailResponse.from(rolloutPolicyChangeService.changePolicy(campaignId, request.toCommand())));
+    }
+
+    /**
+     * 캠페인을 삭제한다. 진행 중인 캠페인도 지우며 되돌릴 수 없다. 함께 지우는 데이터는 {@link CampaignDeletionService} 를 따른다.
+     * (#239)
+     *
+     * @param campaignId 캠페인 ID
+     */
+    // 돌려줄 값이 없어 docs/spring-java/api.md 의 DELETE 규칙대로 본문 없는 204 로 응답한다. 실패는 그대로 ApiResponse 다
+    @DeleteMapping("/{campaignId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiErrorCodes(
+            type = CampaignErrorCode.class,
+            codes = {"CAMPAIGN_NOT_FOUND"})
+    public void delete(@PathVariable Long campaignId) {
+        campaignDeletionService.delete(campaignId);
     }
 }

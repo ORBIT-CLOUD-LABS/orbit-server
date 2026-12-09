@@ -1,0 +1,46 @@
+package com.orbit.server.domain.campaign.service;
+
+import com.orbit.server.domain.campaign.domain.Campaign;
+import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
+import com.orbit.server.domain.campaign.repository.CampaignRepository;
+import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeys;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 등록한 캠페인을 삭제한다. 잘못 등록했거나 더 이상 두지 않을 캠페인을 관리자가 정리하는 데 쓴다. (#239)
+ *
+ * <p>캠페인을 끝내는 것은 비활성화이고, 삭제는 기록까지 없애는 것이다. 대상 조건·카나리 정책과 함께 이 캠페인의 업데이트 결과·업데이트 이벤트를
+ * 모두 지우므로 모니터링 집계와 차량 업데이트 이력에서도 사라진다. 진행 중인 캠페인도 지울 수 있다.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class CampaignDeletionService {
+
+    private final CampaignRepository campaignRepository;
+
+    /**
+     * 캠페인과 딸린 데이터를 함께 삭제한다.
+     *
+     * @param campaignId 캠페인 ID
+     * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
+     */
+    // 업데이트 결과·이벤트는 다른 컨텍스트의 테이블이라 여기서 지우지 않고 campaign 을 참조하는 FK 의 ON DELETE CASCADE 에 맡긴다.
+    // 승격·상태 변경·자동 판정과 겹쳐도 지운 캠페인을 다시 고치지 않도록 그들과 같은 행 잠금을 잡는다.
+    // 지운 뒤 들어오는 결과 보고는 없는 캠페인이라 버려지고(UpdateResultService), 진행 중이던 차량은 다음 체크인에서 대상이 아니게 된다
+    @Transactional
+    public void delete(Long campaignId) {
+        Campaign campaign = campaignRepository
+                .lockById(campaignId)
+                .orElseThrow(() -> new BusinessException(CampaignErrorCode.CAMPAIGN_NOT_FOUND));
+        campaignRepository.delete(campaign);
+        // 캠페인 집계와 차량 이력이 소급해서 사라지므로 원인을 찾을 수 있게 남긴다
+        log.atInfo()
+                .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
+                .log("캠페인을 삭제했습니다: campaignId={}, status={}", campaignId, campaign.getStatus());
+    }
+}
