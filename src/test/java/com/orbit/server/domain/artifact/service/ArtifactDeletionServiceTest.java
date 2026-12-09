@@ -1,22 +1,16 @@
 package com.orbit.server.domain.artifact.service;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.artifact.domain.event.ArtifactDeleted;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
-import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -108,17 +102,12 @@ class ArtifactDeletionServiceTest {
     }
 
     private Artifact save(String version) {
-        ArtifactRelease release = new ArtifactRelease("model-a", version);
-        return artifactRepository.save(
-                new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE));
+        return artifactRepository.save(ArtifactFixture.of("model-a", version));
     }
 
     private void persistCampaign(Long artifactId) {
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", null, null, null),
-                VersionRange.unbounded(),
-                new CampaignPeriod(START_AT, START_AT.plus(Duration.ofDays(7))));
-        entityManager.persist(new Campaign(new CampaignName("campaign"), artifactId, condition));
+        entityManager.persist(
+                CampaignFixture.campaign(artifactId, new CampaignPeriod(START_AT, START_AT.plus(Duration.ofDays(7)))));
         entityManager.flush();
     }
 }
