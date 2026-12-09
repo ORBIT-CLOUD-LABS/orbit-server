@@ -28,7 +28,6 @@ public class UpdateResultService {
 
     // Go 오류 메시지는 URL 을 따옴표로 감싸므로 공백·따옴표 앞까지를 쿼리 문자열로 본다
     private static final Pattern QUERY_STRING = Pattern.compile("\\?[^\\s\"']+");
-    private static final String MASKED_QUERY_STRING = "?****";
 
     private final CampaignTargetingService campaignTargetingService;
     private final UpdateResultRepository updateResultRepository;
@@ -65,9 +64,9 @@ public class UpdateResultService {
                 log.atInfo().addKeyValue(LogKeys.VEHICLE_ID, vehicleId).addKeyValue(LogKeys.CAMPAIGN_ID, campaignId);
         if (failure != null) {
             event = event.addKeyValue(LogKeys.FAILURE_REASON, failure.reason().name());
-        }
-        if (failure != null && failure.detail() != null) {
-            event = event.addKeyValue(LogKeys.FAILURE_DETAIL, maskQueryStrings(failure.detail()));
+            if (failure.detail() != null) {
+                event = event.addKeyValue(LogKeys.FAILURE_DETAIL, maskQueryStrings(failure.detail()));
+            }
         }
         event.log(
                 "업데이트 결과를 기록했습니다: vehicleId={}, campaignId={}, status={}, failureReason={}",
@@ -78,7 +77,7 @@ public class UpdateResultService {
     }
 
     private static String maskQueryStrings(String detail) {
-        return QUERY_STRING.matcher(detail).replaceAll(MASKED_QUERY_STRING);
+        return QUERY_STRING.matcher(detail).replaceAll("?****");
     }
 
     // 형식이 틀린 보고는 차량 쪽 버그이므로 ERROR 로 남겨 드러낸다. 차량이 보낸 원문은 길이·내용을 검증하지 못했으므로 남기지 않는다.
