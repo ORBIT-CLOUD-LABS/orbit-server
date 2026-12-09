@@ -5,16 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
-import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignFixture;
-import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
-import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -135,13 +132,7 @@ class RolloutAutoJudgeConcurrencyTest {
         Instant now = clock.instant();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofDays(1)));
         return campaignRepository
-                .save(new Campaign(
-                        new CampaignName("campaign"),
-                        artifactId,
-                        CampaignFixture.condition(period),
-                        policy,
-                        new StageAudience(0, 0),
-                        period.startAt()))
+                .save(CampaignFixture.campaign(artifactId, period, policy))
                 .getId();
     }
 }

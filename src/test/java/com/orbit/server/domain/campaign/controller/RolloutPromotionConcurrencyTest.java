@@ -6,12 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
-import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignFixture;
-import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
-import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -82,13 +79,7 @@ class RolloutPromotionConcurrencyTest {
         Instant now = clock.instant();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofDays(1)));
         campaignId = campaignRepository
-                .save(new Campaign(
-                        new CampaignName("campaign"),
-                        artifactId,
-                        CampaignFixture.condition(period),
-                        RolloutPolicyFixture.ratio(),
-                        new StageAudience(0, 0),
-                        period.startAt()))
+                .save(CampaignFixture.campaign(artifactId, period, RolloutPolicyFixture.ratio()))
                 .getId();
     }
 

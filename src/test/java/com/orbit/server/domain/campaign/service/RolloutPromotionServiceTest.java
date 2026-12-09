@@ -7,9 +7,7 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignFixture;
-import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
@@ -24,7 +22,6 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
-import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -56,9 +53,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Import(TestcontainersConfiguration.class)
 @Transactional
 class RolloutPromotionServiceTest {
-
-    // 대상 수가 결과에 영향을 주지 않는 테스트에서 쓴다
-    private static final StageAudience NO_VEHICLES = new StageAudience(0, 0);
 
     @Autowired
     private RolloutPromotionService service;
@@ -219,16 +213,9 @@ class RolloutPromotionServiceTest {
     private Long saveAndClear(RolloutPolicy policy, CampaignPeriod period) {
         Artifact artifact = ArtifactFixture.of("model-a", "1.1.0");
         em.persist(artifact);
-        CampaignCondition condition = CampaignFixture.condition(period);
         Campaign campaign = policy == null
-                ? new Campaign(new CampaignName("campaign"), artifact.getId(), condition)
-                : new Campaign(
-                        new CampaignName("campaign"),
-                        artifact.getId(),
-                        condition,
-                        policy,
-                        NO_VEHICLES,
-                        period.startAt());
+                ? CampaignFixture.campaign(artifact.getId(), period)
+                : CampaignFixture.campaign(artifact.getId(), period, policy);
         campaignRepository.save(campaign);
         em.flush();
         em.clear();

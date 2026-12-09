@@ -7,9 +7,7 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignFixture;
-import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
@@ -19,7 +17,6 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
-import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ChangeRolloutPolicyCommand;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -139,16 +136,9 @@ class RolloutPolicyChangeServiceTest {
     private Long saveAndClear(RolloutPolicy policy, CampaignStatus status) {
         Artifact artifact = ArtifactFixture.of("model-a", "1.1.0");
         em.persist(artifact);
-        CampaignCondition condition = CampaignFixture.condition(PERIOD);
         Campaign campaign = policy == null
-                ? new Campaign(new CampaignName("campaign"), artifact.getId(), condition)
-                : new Campaign(
-                        new CampaignName("campaign"),
-                        artifact.getId(),
-                        condition,
-                        policy,
-                        new StageAudience(0, 0),
-                        START);
+                ? CampaignFixture.campaign(artifact.getId(), PERIOD)
+                : CampaignFixture.campaign(artifact.getId(), PERIOD, policy);
         campaign.changeStatus(status, START);
         campaignRepository.save(campaign);
         em.flush();

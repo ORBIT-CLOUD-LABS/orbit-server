@@ -13,7 +13,6 @@ import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignFixture;
-import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.change.CampaignChange;
@@ -25,7 +24,6 @@ import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
-import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.domain.campaign.service.RolloutAutoJudgeService;
@@ -236,13 +234,7 @@ class CampaignRolloutJudgeServiceTest {
         em.persist(artifact);
         Instant now = clock.instant();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofDays(1)));
-        Campaign campaign = campaignRepository.save(new Campaign(
-                new CampaignName("campaign"),
-                artifact.getId(),
-                CampaignFixture.condition(period),
-                policy,
-                new StageAudience(0, 0),
-                period.startAt()));
+        Campaign campaign = campaignRepository.save(CampaignFixture.campaign(artifact.getId(), period, policy));
         em.flush();
         em.clear();
         return campaign.getId();
