@@ -19,7 +19,6 @@ import com.orbit.server.global.response.SuccessCode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,7 +29,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 관리자용 Origin 파일 API. */
@@ -118,14 +116,14 @@ public class ArtifactAdminController {
      * 삭제해야 한다. (#239)
      *
      * @param artifactId Artifact ID
+     * @return 200 과 data 가 null 인 공통 응답
      */
-    // 돌려줄 값이 없어 docs/spring-java/api.md 의 DELETE 규칙대로 본문 없는 204 로 응답한다. 실패는 그대로 ApiResponse 다
     @DeleteMapping("/{artifactId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiErrorCodes(
             type = ArtifactErrorCode.class,
             codes = {"ARTIFACT_NOT_FOUND", "ARTIFACT_IN_USE"})
-    public void delete(@PathVariable Long artifactId) {
+    public ApiResponse<Void> delete(@PathVariable Long artifactId) {
         artifactDeletionService.delete(artifactId);
+        return ApiResponse.success(null);
     }
 }

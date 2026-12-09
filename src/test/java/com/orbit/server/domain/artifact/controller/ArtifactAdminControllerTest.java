@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -311,11 +310,13 @@ class ArtifactAdminControllerTest {
     }
 
     @Test
-    @DisplayName("#239: 파일 삭제: 삭제하고 본문 없는 204 로 응답한다")
+    @DisplayName("#239: 파일 삭제: 삭제하고 data 가 null 인 200 공통 응답으로 응답한다")
     void deletesArtifact() throws Exception {
         mockMvc.perform(delete(URL + "/1"))
-                .andExpect(status().isNoContent())
-                .andExpect(content().string(""));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
+                .andExpect(jsonPath("$.data").isEmpty());
 
         verify(artifactDeletionService).delete(1L);
     }
