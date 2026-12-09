@@ -15,11 +15,8 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotion;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutPromotionMode;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutSelection;
+import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
-import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.global.error.BusinessException;
@@ -133,11 +130,7 @@ class CampaignDeletionServiceTest {
                 new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of("factory-1")),
                 VersionRange.unbounded(),
                 new CampaignPeriod(START_AT, START_AT.plus(Duration.ofDays(7))));
-        RolloutPolicy policy = new RolloutPolicy(
-                new RolloutSelection(RolloutSelectionMethod.REGION_PRIORITY, Set.of("KR")),
-                new RolloutStages(List.of(10, 50, 100)),
-                new RolloutPromotion(RolloutPromotionMode.MANUAL, null),
-                null);
+        RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR");
         Campaign campaign = new Campaign(
                 new CampaignName("campaign"), artifactId, condition, policy, new StageAudience(0, 0), START_AT);
         entityManager.persist(campaign);

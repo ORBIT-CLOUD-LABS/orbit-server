@@ -30,6 +30,10 @@ public class ArtifactDeletionService {
     /**
      * 파일을 삭제한다. 삭제한 뒤 같은 차종·버전을 다시 등록할 수 있다.
      *
+     * <p>다시 등록한 파일은 같은 Origin 경로를 쓰고, CDN Edge 는 경로로 캐시하며 삭제할 때 캐시를 비우지 않는다. 그래서 Edge 에 옛 파일이 남아
+     * 있는 동안 다른 내용으로 다시 등록해 배포하면 차량이 옛 파일을 받아 해시 검증에 실패할 수 있다. 잘못 올린 파일을 바로잡을 때는 더 높은
+     * 버전으로 등록한다.
+     *
      * @param artifactId Artifact ID
      * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND, 캠페인이 참조하면 ARTIFACT_IN_USE
      */

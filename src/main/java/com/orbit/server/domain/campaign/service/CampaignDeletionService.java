@@ -31,7 +31,9 @@ public class CampaignDeletionService {
      */
     // 업데이트 결과·이벤트는 다른 컨텍스트의 테이블이라 여기서 지우지 않고 campaign 을 참조하는 FK 의 ON DELETE CASCADE 에 맡긴다.
     // 승격·상태 변경·자동 판정과 겹쳐도 지운 캠페인을 다시 고치지 않도록 그들과 같은 행 잠금을 잡는다.
-    // 지운 뒤 들어오는 결과 보고는 없는 캠페인이라 버려지고(UpdateResultService), 진행 중이던 차량은 다음 체크인에서 대상이 아니게 된다
+    // 지운 뒤 들어오는 결과 보고는 없는 캠페인이라 버려지고(UpdateResultService), 진행 중이던 차량은 다음 체크인에서 대상이 아니게 된다.
+    // 결과 보고는 캠페인을 잠그지 않고 확인하므로, 확인과 저장 사이에 지우면 그 체크인은 FK 에 걸려 실패한다.
+    // 관리자가 드물게 하는 정리라 체크인마다 잠금을 더하지 않는다. 차량이 다음 체크인에 같은 결과를 다시 보내면 그때 버려진다
     @Transactional
     public void delete(Long campaignId) {
         Campaign campaign = campaignRepository
