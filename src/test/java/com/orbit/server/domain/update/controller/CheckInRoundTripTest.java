@@ -1,6 +1,5 @@
 package com.orbit.server.domain.update.controller;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,9 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.orbit.server.StatementCounter;
 import com.orbit.server.TestcontainersConfiguration;
-import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
@@ -107,9 +104,8 @@ class CheckInRoundTripTest {
 
     // 실제 시계로 판정하므로 지금을 포함하는 기간으로 등록한다
     private void registerCampaign() {
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.0.1");
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
-        Long artifactId = artifactRepository.save(artifact).getId();
+        Long artifactId =
+                artifactRepository.save(ArtifactFixture.of("model-a", "1.0.1")).getId();
         Instant now = Instant.now();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
         CampaignTarget target = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of());
