@@ -7,6 +7,7 @@ import com.orbit.server.domain.artifact.dto.response.ArtifactListResponse;
 import com.orbit.server.domain.artifact.dto.response.ArtifactRegistrationResponse;
 import com.orbit.server.domain.artifact.dto.result.ArtifactRegistrationResult;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
+import com.orbit.server.domain.artifact.service.ArtifactDeletionService;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.artifact.service.ArtifactRegistrationService;
 import com.orbit.server.domain.artifact.service.ArtifactRevocationService;
@@ -18,8 +19,10 @@ import com.orbit.server.global.response.SuccessCode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 관리자용 Origin 파일 API. */
@@ -39,6 +43,7 @@ public class ArtifactAdminController {
     private final ArtifactRegistrationService artifactRegistrationService;
     private final ArtifactQueryService artifactQueryService;
     private final ArtifactRevocationService artifactRevocationService;
+    private final ArtifactDeletionService artifactDeletionService;
 
     /**
      * 업데이트 파일을 Origin 에 올리고 Artifact 로 등록한다. (ORIGIN-REQ-001 / ORIGIN-POL-001)
@@ -106,5 +111,21 @@ public class ArtifactAdminController {
             @PathVariable Long artifactId, @Valid @RequestBody RevokeArtifactRequest request) {
         return ApiResponse.success(
                 ArtifactDetailResponse.from(artifactRevocationService.revoke(artifactId, request.reason())));
+    }
+
+    /**
+     * 캠페인에 쓰이지 않는 Origin 파일을 삭제한다. Origin 저장소의 파일도 함께 지우며 되돌릴 수 없다. 캠페인이 쓰는 파일은 캠페인을 먼저
+     * 삭제해야 한다. (#239)
+     *
+     * @param artifactId Artifact ID
+     */
+    // 돌려줄 값이 없어 docs/spring-java/api.md 의 DELETE 규칙대로 본문 없는 204 로 응답한다. 실패는 그대로 ApiResponse 다
+    @DeleteMapping("/{artifactId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiErrorCodes(
+            type = ArtifactErrorCode.class,
+            codes = {"ARTIFACT_NOT_FOUND", "ARTIFACT_IN_USE"})
+    public void delete(@PathVariable Long artifactId) {
+        artifactDeletionService.delete(artifactId);
     }
 }

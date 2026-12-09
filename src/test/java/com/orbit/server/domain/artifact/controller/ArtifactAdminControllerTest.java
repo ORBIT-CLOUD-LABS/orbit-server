@@ -3,12 +3,15 @@ package com.orbit.server.domain.artifact.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,6 +22,7 @@ import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.dto.result.ArtifactRegistrationResult;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.artifact.exception.OriginUploadException;
+import com.orbit.server.domain.artifact.service.ArtifactDeletionService;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.artifact.service.ArtifactRegistrationService;
 import com.orbit.server.domain.artifact.service.ArtifactRevocationService;
@@ -58,6 +62,7 @@ class ArtifactAdminControllerTest {
     private ArtifactRegistrationService artifactRegistrationService;
     private ArtifactQueryService artifactQueryService;
     private ArtifactRevocationService artifactRevocationService;
+    private ArtifactDeletionService artifactDeletionService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -65,8 +70,12 @@ class ArtifactAdminControllerTest {
         artifactRegistrationService = mock(ArtifactRegistrationService.class);
         artifactQueryService = mock(ArtifactQueryService.class);
         artifactRevocationService = mock(ArtifactRevocationService.class);
+        artifactDeletionService = mock(ArtifactDeletionService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new ArtifactAdminController(
-                        artifactRegistrationService, artifactQueryService, artifactRevocationService))
+                        artifactRegistrationService,
+                        artifactQueryService,
+                        artifactRevocationService,
+                        artifactDeletionService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -299,6 +308,41 @@ class ArtifactAdminControllerTest {
         mockMvc.perform(validRequest())
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value(ArtifactErrorCode.ORIGIN_UPLOAD_FAILED.getCode()));
+    }
+
+    @Test
+    @DisplayName("#239: 파일 삭제: 삭제하고 본문 없는 204 로 응답한다")
+    void deletesArtifact() throws Exception {
+        mockMvc.perform(delete(URL + "/1"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(artifactDeletionService).delete(1L);
+    }
+
+    @Test
+    @DisplayName("#239: 파일 삭제: 없는 파일이면 404 ARTIFACT_NOT_FOUND 로 응답한다")
+    void respondsArtifactNotFoundOnDelete() throws Exception {
+        willThrow(new BusinessException(ArtifactErrorCode.ARTIFACT_NOT_FOUND))
+                .given(artifactDeletionService)
+                .delete(1L);
+
+        mockMvc.perform(delete(URL + "/1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ArtifactErrorCode.ARTIFACT_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    @DisplayName("#239: 파일 삭제: 캠페인이 쓰는 파일이면 409 ARTIFACT_IN_USE 로 응답한다")
+    void respondsArtifactInUseOnDelete() throws Exception {
+        willThrow(new BusinessException(ArtifactErrorCode.ARTIFACT_IN_USE))
+                .given(artifactDeletionService)
+                .delete(1L);
+
+        mockMvc.perform(delete(URL + "/1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value(ArtifactErrorCode.ARTIFACT_IN_USE.getCode()));
     }
 
     private static ArtifactSummary summary() {
