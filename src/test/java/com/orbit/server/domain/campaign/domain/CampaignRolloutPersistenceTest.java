@@ -1,13 +1,11 @@
 package com.orbit.server.domain.campaign.domain;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionCondition;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
@@ -51,7 +49,7 @@ class CampaignRolloutPersistenceTest {
     @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 없는 캠페인은 다시 조회해도 정책이 없다")
     void restoresCampaignWithoutRollout() {
-        Long campaignId = persist(new Campaign(new CampaignName("campaign"), persistArtifact(), conditionOf()));
+        Long campaignId = persist(CampaignFixture.campaign(persistArtifact(), PERIOD));
         em.clear();
 
         Campaign found = em.find(Campaign.class, campaignId);
@@ -68,7 +66,12 @@ class CampaignRolloutPersistenceTest {
                 new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
                 new AutoHaltCondition(5, 20));
         Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+                new CampaignName("campaign"),
+                persistArtifact(),
+                CampaignFixture.condition(PERIOD),
+                policy,
+                NO_VEHICLES,
+                START));
         em.clear();
 
         CampaignRollout rollout =
@@ -91,7 +94,7 @@ class CampaignRolloutPersistenceTest {
         Long campaignId = persist(new Campaign(
                 new CampaignName("campaign"),
                 persistArtifact(),
-                conditionOf(),
+                CampaignFixture.condition(PERIOD),
                 RolloutPolicyFixture.ratio(),
                 NO_VEHICLES,
                 START));
@@ -111,7 +114,12 @@ class CampaignRolloutPersistenceTest {
         RolloutPolicy policy =
                 RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "Seoul", "seoul");
         Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+                new CampaignName("campaign"),
+                persistArtifact(),
+                CampaignFixture.condition(PERIOD),
+                policy,
+                NO_VEHICLES,
+                START));
         em.clear();
 
         RolloutPolicy found =
@@ -126,7 +134,12 @@ class CampaignRolloutPersistenceTest {
     void storesTrailingSpaceDistinctPriorityValues() {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR", "KR ");
         Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+                new CampaignName("campaign"),
+                persistArtifact(),
+                CampaignFixture.condition(PERIOD),
+                policy,
+                NO_VEHICLES,
+                START));
         em.clear();
 
         RolloutPolicy found =
@@ -141,7 +154,7 @@ class CampaignRolloutPersistenceTest {
         Long campaignId = persist(new Campaign(
                 new CampaignName("campaign"),
                 persistArtifact(),
-                conditionOf(),
+                CampaignFixture.condition(PERIOD),
                 RolloutPolicyFixture.ratio(),
                 NO_VEHICLES,
                 START));
@@ -161,7 +174,7 @@ class CampaignRolloutPersistenceTest {
         Long campaignId = persist(new Campaign(
                 new CampaignName("campaign"),
                 persistArtifact(),
-                conditionOf(),
+                CampaignFixture.condition(PERIOD),
                 policy,
                 new StageAudience(1000, 100),
                 START));
@@ -183,7 +196,7 @@ class CampaignRolloutPersistenceTest {
         Long campaignId = persist(new Campaign(
                 new CampaignName("campaign"),
                 persistArtifact(),
-                conditionOf(),
+                CampaignFixture.condition(PERIOD),
                 RolloutPolicyFixture.ratio(),
                 NO_VEHICLES,
                 START));
@@ -207,7 +220,12 @@ class CampaignRolloutPersistenceTest {
     void persistsChangedPolicy() {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR");
         Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+                new CampaignName("campaign"),
+                persistArtifact(),
+                CampaignFixture.condition(PERIOD),
+                policy,
+                NO_VEHICLES,
+                START));
         em.clear();
 
         em.find(Campaign.class, campaignId)
@@ -236,7 +254,12 @@ class CampaignRolloutPersistenceTest {
                 new RolloutPromotion(RolloutPromotionMode.AUTO, new AutoPromotionCondition(95, 10, 60)),
                 new AutoHaltCondition(5, 20));
         Long campaignId = persist(new Campaign(
-                new CampaignName("campaign"), persistArtifact(), conditionOf(), policy, NO_VEHICLES, START));
+                new CampaignName("campaign"),
+                persistArtifact(),
+                CampaignFixture.condition(PERIOD),
+                policy,
+                NO_VEHICLES,
+                START));
         em.clear();
 
         em.find(Campaign.class, campaignId)
@@ -260,7 +283,7 @@ class CampaignRolloutPersistenceTest {
         Long campaignId = persist(new Campaign(
                 new CampaignName("campaign"),
                 persistArtifact(),
-                conditionOf(),
+                CampaignFixture.condition(PERIOD),
                 RolloutPolicyFixture.ratio(),
                 NO_VEHICLES,
                 START));
@@ -274,10 +297,7 @@ class CampaignRolloutPersistenceTest {
     }
 
     private Long persistArtifact() {
-        Artifact artifact = new Artifact(
-                new ArtifactRelease("model-a", "1.0.0"),
-                new ArtifactFile("a".repeat(64), 1, "/firmware/model-a/1.0.0/firmware.bin"),
-                SIGNATURE);
+        Artifact artifact = ArtifactFixture.of("model-a", "1.0.0");
         em.persist(artifact);
         return artifact.getId();
     }
@@ -286,9 +306,5 @@ class CampaignRolloutPersistenceTest {
         em.persist(campaign);
         em.flush();
         return campaign.getId();
-    }
-
-    private static CampaignCondition conditionOf() {
-        return new CampaignCondition(new CampaignTarget("model-a", null, null, null), VersionRange.unbounded(), PERIOD);
     }
 }
