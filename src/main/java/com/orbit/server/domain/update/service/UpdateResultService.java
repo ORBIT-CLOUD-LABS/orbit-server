@@ -10,6 +10,7 @@ import com.orbit.server.global.logging.LogKeys;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,15 +53,18 @@ public class UpdateResultService {
     // 실패 상세·다운로드 Edge 는 차량이 보낸 문자열을 길이만 검증해 줄바꿈으로 로그를 위조할 수 있으므로 남기지 않고,
     // 정해진 값인 결과와 실패 사유만 남긴다
     private void logRecorded(Long vehicleId, Long campaignId, UpdateOutcome outcome) {
-        log.atInfo()
-                .addKeyValue(LogKeys.VEHICLE_ID, vehicleId)
-                .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
-                .log(
-                        "업데이트 결과를 기록했습니다: vehicleId={}, campaignId={}, status={}, failureReason={}",
-                        vehicleId,
-                        campaignId,
-                        outcome.status(),
-                        outcome.failure() == null ? null : outcome.failure().reason());
+        LoggingEventBuilder event =
+                log.atInfo().addKeyValue(LogKeys.VEHICLE_ID, vehicleId).addKeyValue(LogKeys.CAMPAIGN_ID, campaignId);
+        if (outcome.failure() != null) {
+            event = event.addKeyValue(
+                    LogKeys.FAILURE_REASON, outcome.failure().reason().name());
+        }
+        event.log(
+                "업데이트 결과를 기록했습니다: vehicleId={}, campaignId={}, status={}, failureReason={}",
+                vehicleId,
+                campaignId,
+                outcome.status(),
+                outcome.failure() == null ? null : outcome.failure().reason());
     }
 
     // 형식이 틀린 보고는 차량 쪽 버그이므로 ERROR 로 남겨 드러낸다. 차량이 보낸 원문은 길이·내용을 검증하지 못했으므로 남기지 않는다.

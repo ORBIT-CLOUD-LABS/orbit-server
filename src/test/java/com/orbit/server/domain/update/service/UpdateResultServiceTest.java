@@ -169,6 +169,17 @@ class UpdateResultServiceTest {
     }
 
     @Test
+    @DisplayName("실패 결과를 기록한 로그에 실패 사유를 key-value 로 남겨 사유별로 집계되게 한다")
+    void logsFailureReasonAsKeyValue() {
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(UpdateResultService.class)) {
+            service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, FailureReason.DOWNLOAD_FAILED));
+
+            assertThat(captor.keyValuesOf("업데이트 결과를 기록했습니다"))
+                    .contains(entry(LogKeys.FAILURE_REASON, FailureReason.DOWNLOAD_FAILED.name()));
+        }
+    }
+
+    @Test
     @DisplayName("결과를 기록하면 업데이트 시도 이력도 남긴다")
     void recordsAttemptHistory() {
         service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, FailureReason.HASH_MISMATCH));
