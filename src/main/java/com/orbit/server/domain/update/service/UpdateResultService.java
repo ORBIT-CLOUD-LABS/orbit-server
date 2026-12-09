@@ -15,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 차량이 체크인으로 보고한 업데이트 결과를 기록한다. 같은 결과가 다시 와도 결과는 같다. (UPDATE-REQ-001 / UPDATE-POL-001)
@@ -32,6 +34,7 @@ public class UpdateResultService {
     private final CampaignTargetingService campaignTargetingService;
     private final UpdateResultRepository updateResultRepository;
     private final VehicleEventRepository vehicleEventRepository;
+    private final UpdateResultMetrics updateResultMetrics;
 
     /**
      * 보고 검증 → 캠페인 확인 → 결과·시도 이력 기록 순서로 처리한다.
@@ -52,7 +55,19 @@ public class UpdateResultService {
         UpdateOutcome recorded = outcome.get();
         updateResultRepository.record(vehicleId, report.campaignId(), recorded);
         vehicleEventRepository.record(vehicleId, report.campaignId(), recorded);
+        countAfterCommit(recorded);
         logRecorded(vehicleId, report.campaignId(), recorded);
+    }
+
+    // 바깥 트랜잭션에 참여하므로 이 기록 뒤에 롤백될 수 있다. 롤백된 결과는 차량이 다시 보내므로, 기록 시점에 세면 남지 않은
+    // 결과까지 세어 같은 결과가 두 번 잡힌다. 커밋된 결과만 센다
+    private void countAfterCommit(UpdateOutcome recorded) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                updateResultMetrics.count(recorded);
+            }
+        });
     }
 
     // 실패 상세는 차량이 보낸 문자열을 길이만 검증했으므로 메시지에 넣지 않는다. 텍스트 로그에서는 줄바꿈으로 로그 줄을 위조할 수 있지만,
