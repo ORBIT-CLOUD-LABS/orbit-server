@@ -1,20 +1,15 @@
 package com.orbit.server.domain.campaign.controller;
 
-import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.orbit.server.TestcontainersConfiguration;
-import com.orbit.server.domain.artifact.domain.Artifact;
-import com.orbit.server.domain.artifact.domain.ArtifactFile;
-import com.orbit.server.domain.artifact.domain.ArtifactRelease;
+import com.orbit.server.domain.artifact.domain.ArtifactFixture;
 import com.orbit.server.domain.artifact.repository.ArtifactRepository;
 import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -23,7 +18,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -83,18 +77,15 @@ class RolloutPromotionConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        ArtifactRelease release = new ArtifactRelease("model-a", "1.0.1");
-        Artifact artifact = new Artifact(release, new ArtifactFile("a".repeat(64), 1, release.originPath()), SIGNATURE);
-        Long artifactId = artifactRepository.save(artifact).getId();
+        Long artifactId =
+                artifactRepository.save(ArtifactFixture.of("model-a", "1.0.1")).getId();
         Instant now = clock.instant();
         CampaignPeriod period = new CampaignPeriod(now.minus(Duration.ofHours(1)), now.plus(Duration.ofDays(1)));
-        CampaignCondition condition = new CampaignCondition(
-                new CampaignTarget("model-a", Set.of(), Set.of(), Set.of()), VersionRange.unbounded(), period);
         campaignId = campaignRepository
                 .save(new Campaign(
                         new CampaignName("campaign"),
                         artifactId,
-                        condition,
+                        CampaignFixture.condition(period),
                         RolloutPolicyFixture.ratio(),
                         new StageAudience(0, 0),
                         period.startAt()))
