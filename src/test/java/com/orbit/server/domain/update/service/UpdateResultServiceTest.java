@@ -38,6 +38,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -144,7 +146,8 @@ class UpdateResultServiceTest {
         assertThat(allResults()).isEmpty();
     }
 
-    // 지표는 컨텍스트를 함께 쓰는 다른 테스트의 기록도 세므로, 기록 전후의 차이로 확인한다
+    // 지표는 컨텍스트를 함께 쓰는 다른 테스트의 기록도 세므로, 기록 전후의 차이로 확인한다.
+    // 테스트 트랜잭션은 롤백되어 커밋 후 콜백이 불리지 않으므로, 커밋은 등록된 콜백을 직접 불러 흉내 낸다
     @Nested
     @DisplayName("업데이트 결과 지표")
     class Metrics {
@@ -153,27 +156,39 @@ class UpdateResultServiceTest {
         private MeterRegistry registry;
 
         @Test
-        @DisplayName("성공을 기록하면 succeeded·none 시계열만 1 늘어난다")
+        @DisplayName("성공을 기록하고 커밋하면 succeeded·none 시계열만 1 늘어난다")
         void countsSucceeded() {
             double succeededBefore = count("succeeded", "none");
             double totalBefore = totalCount();
 
             service.record(vehicleId, reportOf(campaignId, UpdateStatus.SUCCEEDED, null));
+            commit();
 
             assertThat(count("succeeded", "none")).isEqualTo(succeededBefore + 1);
             assertThat(totalCount()).isEqualTo(totalBefore + 1);
         }
 
         @Test
-        @DisplayName("실패를 기록하면 그 실패 사유의 시계열만 1 늘어난다")
+        @DisplayName("실패를 기록하고 커밋하면 그 실패 사유의 시계열만 1 늘어난다")
         void countsFailedByReason() {
             double failedBefore = count("failed", "download_failed");
             double totalBefore = totalCount();
 
             service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, FailureReason.DOWNLOAD_FAILED));
+            commit();
 
             assertThat(count("failed", "download_failed")).isEqualTo(failedBefore + 1);
             assertThat(totalCount()).isEqualTo(totalBefore + 1);
+        }
+
+        @Test
+        @DisplayName("커밋 전에는 세지 않는다. 롤백된 결과는 차량이 다시 보내므로 두 번 세지 않기 위해서다")
+        void doesNotCountBeforeCommit() {
+            double totalBefore = totalCount();
+
+            service.record(vehicleId, reportOf(campaignId, UpdateStatus.SUCCEEDED, null));
+
+            assertThat(totalCount()).isEqualTo(totalBefore);
         }
 
         @Test
@@ -183,8 +198,13 @@ class UpdateResultServiceTest {
 
             service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, null));
             service.record(vehicleId, reportOf(Long.MAX_VALUE, UpdateStatus.SUCCEEDED, null));
+            commit();
 
             assertThat(totalCount()).isEqualTo(totalBefore);
+        }
+
+        private void commit() {
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
         }
 
         private double count(String result, String failureReason) {
