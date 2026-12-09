@@ -9,11 +9,10 @@ import com.orbit.server.domain.update.domain.UpdateStatus;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
-import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class UpdateResultMetricsTest {
 
@@ -35,32 +34,31 @@ class UpdateResultMetricsTest {
     void countsSucceeded() {
         metrics.count(new UpdateOutcome(UpdateStatus.SUCCEEDED, null, FINISHED_AT, null));
 
-        assertThat(succeeded()).isEqualTo(1);
+        assertThat(count("succeeded", "none")).isEqualTo(1);
         assertThat(totalCount()).isEqualTo(1);
     }
 
+    // 태그 값은 Grafana 쿼리가 그대로 쓰므로 변환 규칙을 다시 구현하지 않고 기대값을 적어 둔다
     @ParameterizedTest
-    @EnumSource(FailureReason.class)
+    @CsvSource({
+        "DOWNLOAD_FAILED, download_failed",
+        "HASH_MISMATCH, hash_mismatch",
+        "SIGNATURE_INVALID, signature_invalid",
+        "DOWNGRADE_REJECTED, downgrade_rejected",
+        "INSTALL_FAILED, install_failed"
+    })
     @DisplayName("실패를 세면 그 실패 사유의 시계열만 1 늘어난다")
-    void countsFailedByReason(FailureReason reason) {
+    void countsFailedByReason(FailureReason reason, String failureReasonTag) {
         metrics.count(new UpdateOutcome(UpdateStatus.FAILED, new UpdateFailure(reason, null), FINISHED_AT, null));
 
-        assertThat(failed(reason)).isEqualTo(1);
+        assertThat(count("failed", failureReasonTag)).isEqualTo(1);
         assertThat(totalCount()).isEqualTo(1);
     }
 
-    private double succeeded() {
+    private double count(String result, String failureReason) {
         return registry.get(UpdateResultMetrics.RESULTS)
-                .tag(UpdateResultMetrics.RESULT_TAG, "succeeded")
-                .tag(UpdateResultMetrics.FAILURE_REASON_TAG, UpdateResultMetrics.NO_FAILURE_REASON)
-                .counter()
-                .count();
-    }
-
-    private double failed(FailureReason reason) {
-        return registry.get(UpdateResultMetrics.RESULTS)
-                .tag(UpdateResultMetrics.RESULT_TAG, "failed")
-                .tag(UpdateResultMetrics.FAILURE_REASON_TAG, reason.name().toLowerCase(Locale.ROOT))
+                .tag(UpdateResultMetrics.RESULT_TAG, result)
+                .tag(UpdateResultMetrics.FAILURE_REASON_TAG, failureReason)
                 .counter()
                 .count();
     }

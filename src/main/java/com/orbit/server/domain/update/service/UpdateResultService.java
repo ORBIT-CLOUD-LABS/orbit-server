@@ -59,8 +59,8 @@ public class UpdateResultService {
         logRecorded(vehicleId, report.campaignId(), recorded);
     }
 
-    // 체크인 트랜잭션은 이 기록 뒤에도 이어지고 타임아웃·커밋 실패로 롤백될 수 있다. 롤백된 결과는 차량이 다시 보내므로,
-    // 기록 시점에 세면 남지 않은 결과까지 세어 같은 결과가 두 번 잡힌다. 커밋된 결과만 센다
+    // 바깥 트랜잭션에 참여하므로 이 기록 뒤에 롤백될 수 있다. 롤백된 결과는 차량이 다시 보내므로, 기록 시점에 세면 남지 않은
+    // 결과까지 세어 같은 결과가 두 번 잡힌다. 커밋된 결과만 센다
     private void countAfterCommit(UpdateOutcome recorded) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
