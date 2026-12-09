@@ -2,7 +2,6 @@ package com.orbit.server.domain.campaign.service;
 
 import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
@@ -27,9 +26,7 @@ import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
-import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
@@ -175,12 +172,9 @@ class RolloutAutoJudgeServiceTest {
     }
 
     @Test
-    @DisplayName("#193: 없는 캠페인은 CAMPAIGN_NOT_FOUND 로 거부한다")
-    void rejectsUnknownCampaign() {
-        assertThatThrownBy(() -> service.judge(Long.MAX_VALUE, List.of()))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(CampaignErrorCode.CAMPAIGN_NOT_FOUND);
+    @DisplayName("#239: 후보를 고른 뒤 삭제돼 없는 캠페인은 실패로 던지지 않고 STAYED 다")
+    void staysWhenCampaignDeleted() {
+        assertThat(service.judge(Long.MAX_VALUE, List.of())).isEqualTo(RolloutJudgeOutcome.STAYED);
     }
 
     @Test

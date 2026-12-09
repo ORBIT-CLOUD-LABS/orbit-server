@@ -23,9 +23,9 @@ public interface OriginStorage {
     void upload(ArtifactFile file, InputStreamSource content);
 
     /**
-     * 올린 파일을 지운다. 등록을 마치지 못했을 때 정리하는 데만 쓴다.
+     * 올린 파일을 지운다. 등록을 마치지 못했을 때와 관리자가 파일을 삭제한 뒤(#239) 정리하는 데 쓴다.
      *
-     * <p>정리는 원래 오류를 처리하는 도중에 하므로, 실패해도 예외를 던지지 않고 기록만 남긴다.
+     * <p>정리는 원래 오류를 처리하는 도중이나 DB 삭제가 커밋된 뒤에 하므로, 실패해도 예외를 던지지 않고 기록만 남긴다.
      *
      * @param file 지울 파일의 위치
      */

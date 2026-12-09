@@ -7,6 +7,7 @@ import com.orbit.server.domain.artifact.dto.response.ArtifactListResponse;
 import com.orbit.server.domain.artifact.dto.response.ArtifactRegistrationResponse;
 import com.orbit.server.domain.artifact.dto.result.ArtifactRegistrationResult;
 import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
+import com.orbit.server.domain.artifact.service.ArtifactDeletionService;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.artifact.service.ArtifactRegistrationService;
 import com.orbit.server.domain.artifact.service.ArtifactRevocationService;
@@ -20,6 +21,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,6 +41,7 @@ public class ArtifactAdminController {
     private final ArtifactRegistrationService artifactRegistrationService;
     private final ArtifactQueryService artifactQueryService;
     private final ArtifactRevocationService artifactRevocationService;
+    private final ArtifactDeletionService artifactDeletionService;
 
     /**
      * 업데이트 파일을 Origin 에 올리고 Artifact 로 등록한다. (ORIGIN-REQ-001 / ORIGIN-POL-001)
@@ -106,5 +109,21 @@ public class ArtifactAdminController {
             @PathVariable Long artifactId, @Valid @RequestBody RevokeArtifactRequest request) {
         return ApiResponse.success(
                 ArtifactDetailResponse.from(artifactRevocationService.revoke(artifactId, request.reason())));
+    }
+
+    /**
+     * 캠페인에 쓰이지 않는 Origin 파일을 삭제한다. Origin 저장소의 파일도 함께 지우며 되돌릴 수 없다. 캠페인이 쓰는 파일은 캠페인을 먼저
+     * 삭제해야 한다. (#239)
+     *
+     * @param artifactId Artifact ID
+     * @return 200 과 data 가 null 인 공통 응답
+     */
+    @DeleteMapping("/{artifactId}")
+    @ApiErrorCodes(
+            type = ArtifactErrorCode.class,
+            codes = {"ARTIFACT_NOT_FOUND", "ARTIFACT_IN_USE"})
+    public ApiResponse<Void> delete(@PathVariable Long artifactId) {
+        artifactDeletionService.delete(artifactId);
+        return ApiResponse.success(null);
     }
 }
