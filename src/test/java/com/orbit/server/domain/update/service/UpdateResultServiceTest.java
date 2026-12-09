@@ -180,6 +180,27 @@ class UpdateResultServiceTest {
     }
 
     @Test
+    @DisplayName("실패 상세는 서명 URL 의 쿼리 문자열을 가려 key-value 로만 남기고 메시지에는 넣지 않는다")
+    void logsMaskedFailureDetailOnlyAsKeyValue(CapturedOutput output) {
+        String detail =
+                "Get \"https://cdn.example.com/firmware/model-a/1.0.1/firmware.bin?md5=SIGNATURE&expires=1&kid=k1\":"
+                        + " dial tcp: lookup cdn.example.com: server misbehaving";
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(UpdateResultService.class)) {
+            service.record(
+                    vehicleId,
+                    new ReportUpdateResultCommand(
+                            campaignId, "FAILED", "DOWNLOAD_FAILED", detail, FINISHED_AT.toString(), null));
+
+            assertThat(captor.keyValuesOf("업데이트 결과를 기록했습니다"))
+                    .contains(entry(
+                            LogKeys.FAILURE_DETAIL,
+                            "Get \"https://cdn.example.com/firmware/model-a/1.0.1/firmware.bin?****\":"
+                                    + " dial tcp: lookup cdn.example.com: server misbehaving"));
+        }
+        assertThat(output.getOut()).doesNotContain("server misbehaving", "SIGNATURE");
+    }
+
+    @Test
     @DisplayName("결과를 기록하면 업데이트 시도 이력도 남긴다")
     void recordsAttemptHistory() {
         service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, FailureReason.HASH_MISMATCH));

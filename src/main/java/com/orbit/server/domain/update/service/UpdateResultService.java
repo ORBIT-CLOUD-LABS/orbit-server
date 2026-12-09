@@ -1,6 +1,7 @@
 package com.orbit.server.domain.update.service;
 
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
+import com.orbit.server.domain.update.domain.UpdateFailure;
 import com.orbit.server.domain.update.domain.UpdateOutcome;
 import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
 import com.orbit.server.domain.update.repository.UpdateResultRepository;
@@ -8,6 +9,7 @@ import com.orbit.server.domain.update.repository.VehicleEventRepository;
 import com.orbit.server.global.error.InvalidValueException;
 import com.orbit.server.global.logging.LogKeys;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.spi.LoggingEventBuilder;
@@ -23,6 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class UpdateResultService {
+
+    // Go 오류 메시지는 URL 을 따옴표로 감싸므로 공백·따옴표 앞까지를 쿼리 문자열로 본다
+    private static final Pattern QUERY_STRING = Pattern.compile("\\?[^\\s\"']+");
+    private static final String MASKED_QUERY_STRING = "?****";
 
     private final CampaignTargetingService campaignTargetingService;
     private final UpdateResultRepository updateResultRepository;
@@ -50,21 +56,29 @@ public class UpdateResultService {
         logRecorded(vehicleId, report.campaignId(), recorded);
     }
 
-    // 실패 상세·다운로드 Edge 는 차량이 보낸 문자열을 길이만 검증해 줄바꿈으로 로그를 위조할 수 있으므로 남기지 않고,
-    // 정해진 값인 결과와 실패 사유만 남긴다
+    // 실패 상세는 차량이 보낸 문자열을 길이만 검증했으므로 메시지에 넣지 않는다. 텍스트 로그에서는 줄바꿈으로 로그 줄을 위조할 수 있지만,
+    // key-value 는 JSON(ECS) 로그에서 JSON 문자열로 이스케이프되므로 필드로만 남긴다.
+    // 상세에는 서명된 다운로드 URL 이 들어갈 수 있고 만료 전에는 그 URL 로 펌웨어를 받을 수 있으므로 쿼리 문자열을 가린다
     private void logRecorded(Long vehicleId, Long campaignId, UpdateOutcome outcome) {
+        UpdateFailure failure = outcome.failure();
         LoggingEventBuilder event =
                 log.atInfo().addKeyValue(LogKeys.VEHICLE_ID, vehicleId).addKeyValue(LogKeys.CAMPAIGN_ID, campaignId);
-        if (outcome.failure() != null) {
-            event = event.addKeyValue(
-                    LogKeys.FAILURE_REASON, outcome.failure().reason().name());
+        if (failure != null) {
+            event = event.addKeyValue(LogKeys.FAILURE_REASON, failure.reason().name());
+        }
+        if (failure != null && failure.detail() != null) {
+            event = event.addKeyValue(LogKeys.FAILURE_DETAIL, maskQueryStrings(failure.detail()));
         }
         event.log(
                 "업데이트 결과를 기록했습니다: vehicleId={}, campaignId={}, status={}, failureReason={}",
                 vehicleId,
                 campaignId,
                 outcome.status(),
-                outcome.failure() == null ? null : outcome.failure().reason());
+                failure == null ? null : failure.reason());
+    }
+
+    private static String maskQueryStrings(String detail) {
+        return QUERY_STRING.matcher(detail).replaceAll(MASKED_QUERY_STRING);
     }
 
     // 형식이 틀린 보고는 차량 쪽 버그이므로 ERROR 로 남겨 드러낸다. 차량이 보낸 원문은 길이·내용을 검증하지 못했으므로 남기지 않는다.

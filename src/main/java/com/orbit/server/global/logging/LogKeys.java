@@ -13,6 +13,7 @@ public final class LogKeys {
     public static final String ARTIFACT_ID = "artifactId";
     public static final String EDGE_ID = "edgeId";
     public static final String FAILURE_REASON = "failureReason";
+    public static final String FAILURE_DETAIL = "failureDetail";
 
     private LogKeys() {}
 }
