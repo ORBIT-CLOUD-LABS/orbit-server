@@ -3,6 +3,7 @@ package com.orbit.server.global.error;
 import com.orbit.server.global.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.TransactionException;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -10,6 +11,7 @@ import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.validation.BindException;
@@ -29,6 +31,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    // Hibernate 7.4 JdbcCoordinatorImpl.determineRemainingTransactionTimeOutPeriod 의 예외 문장
+    private static final String HIBERNATE_TRANSACTION_TIMEOUT = "Transaction timeout expired";
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException e) {
@@ -113,6 +118,26 @@ public class GlobalExceptionHandler {
                 e.getClass().getSimpleName(),
                 NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName());
         return respond(CommonErrorCode.SERVICE_UNAVAILABLE);
+    }
+
+    // Hibernate 는 SQL 을 준비할 때 남은 트랜잭션 시간이 없으면 전용 하위 타입 없이 TransactionException 을 던져, 시간 초과는 문장으로만 구분된다.
+    // 엔티티 지연 로딩처럼 Repository 프록시를 거치지 않으면 그대로, 거치면 JpaSystemException 에 감싸여 온다.
+    // 시간 초과가 아닌 트랜잭션 오류는 코드·설정 결함일 수 있어 500 으로 둔다(#246)
+    @ExceptionHandler({TransactionException.class, JpaSystemException.class})
+    public ResponseEntity<ApiResponse<Void>> handleHibernateTransactionFailure(Exception e) {
+        if (isHibernateTransactionTimeout(e)) {
+            return handleServiceUnavailable(e);
+        }
+        return handleUnexpected(e);
+    }
+
+    private static boolean isHibernateTransactionTimeout(Throwable e) {
+        for (Throwable current = e; current != null; current = current.getCause()) {
+            if (current instanceof TransactionException && HIBERNATE_TRANSACTION_TIMEOUT.equals(current.getMessage())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @ExceptionHandler(Exception.class)

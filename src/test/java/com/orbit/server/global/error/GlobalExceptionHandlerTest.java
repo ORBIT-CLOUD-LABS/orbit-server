@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.hibernate.TransactionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -86,15 +88,29 @@ class GlobalExceptionHandlerTest {
                 "/connection-unavailable",
                 "/transaction-not-created",
                 "/transaction-timed-out",
-                "/query-timed-out"
+                "/query-timed-out",
+                "/hibernate-transaction-timed-out",
+                "/wrapped-hibernate-transaction-timed-out"
             })
-    @DisplayName("#234: DB 커넥션을 받지 못했거나 트랜잭션 시간이 초과되면 503 으로 응답하고 서버 오류 로그를 남기지 않는다")
+    @DisplayName("#234·#246: DB 커넥션을 받지 못했거나 트랜잭션 시간이 초과되면 503 으로 응답하고 서버 오류 로그를 남기지 않는다")
     void respondsServiceUnavailableForOverload(String path, CapturedOutput output) throws Exception {
         mockMvc.perform(get(path))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.SERVICE_UNAVAILABLE.getCode()));
 
         assertThat(output.getOut()).doesNotContain("예상하지 못한 서버 오류");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/hibernate-transaction-failed", "/wrapped-hibernate-transaction-failed"})
+    @DisplayName("#246: 트랜잭션 시간 초과가 아닌 Hibernate 트랜잭션 오류는 500 으로 응답하고 서버 오류 로그를 남긴다")
+    void respondsInternalServerErrorForOtherHibernateTransactionFailure(String path, CapturedOutput output)
+            throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INTERNAL_SERVER_ERROR.getCode()));
+
+        assertThat(output.getOut()).contains("예상하지 못한 서버 오류");
     }
 
     @RestController
@@ -118,6 +134,27 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/query-timed-out")
         void throwQueryTimeout() {
             throw new QueryTimeoutException("Statement cancelled due to timeout");
+        }
+
+        // Hibernate 7.4 의 JdbcCoordinatorImpl 이 남은 트랜잭션 시간이 없을 때 던지는 예외다
+        @GetMapping("/hibernate-transaction-timed-out")
+        void throwHibernateTransactionTimeout() {
+            throw new TransactionException("Transaction timeout expired");
+        }
+
+        @GetMapping("/wrapped-hibernate-transaction-timed-out")
+        void throwWrappedHibernateTransactionTimeout() {
+            throw new JpaSystemException(new TransactionException("Transaction timeout expired"));
+        }
+
+        @GetMapping("/hibernate-transaction-failed")
+        void throwHibernateTransactionFailure() {
+            throw new TransactionException("Unable to rollback against JDBC Connection");
+        }
+
+        @GetMapping("/wrapped-hibernate-transaction-failed")
+        void throwWrappedHibernateTransactionFailure() {
+            throw new JpaSystemException(new TransactionException("Unable to rollback against JDBC Connection"));
         }
 
         @GetMapping("/disconnected-client")
