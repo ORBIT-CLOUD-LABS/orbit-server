@@ -18,12 +18,15 @@ import com.orbit.server.domain.vehicle.domain.VehicleExternalId;
 import com.orbit.server.domain.vehicle.domain.VehicleSpec;
 import com.orbit.server.global.logging.LogKeyValueCaptor;
 import com.orbit.server.global.logging.LogKeys;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -139,6 +142,64 @@ class UpdateResultServiceTest {
                 new ReportUpdateResultCommand(campaignId, "SUCCEEDED", null, "detail", FINISHED_AT.toString(), null));
 
         assertThat(allResults()).isEmpty();
+    }
+
+    // 지표는 컨텍스트를 함께 쓰는 다른 테스트의 기록도 세므로, 기록 전후의 차이로 확인한다
+    @Nested
+    @DisplayName("업데이트 결과 지표")
+    class Metrics {
+
+        @Autowired
+        private MeterRegistry registry;
+
+        @Test
+        @DisplayName("성공을 기록하면 succeeded·none 시계열만 1 늘어난다")
+        void countsSucceeded() {
+            double succeededBefore = count("succeeded", "none");
+            double totalBefore = totalCount();
+
+            service.record(vehicleId, reportOf(campaignId, UpdateStatus.SUCCEEDED, null));
+
+            assertThat(count("succeeded", "none")).isEqualTo(succeededBefore + 1);
+            assertThat(totalCount()).isEqualTo(totalBefore + 1);
+        }
+
+        @Test
+        @DisplayName("실패를 기록하면 그 실패 사유의 시계열만 1 늘어난다")
+        void countsFailedByReason() {
+            double failedBefore = count("failed", "download_failed");
+            double totalBefore = totalCount();
+
+            service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, FailureReason.DOWNLOAD_FAILED));
+
+            assertThat(count("failed", "download_failed")).isEqualTo(failedBefore + 1);
+            assertThat(totalCount()).isEqualTo(totalBefore + 1);
+        }
+
+        @Test
+        @DisplayName("형식이 틀렸거나 캠페인이 없어 버린 보고는 세지 않는다")
+        void doesNotCountDiscardedReports() {
+            double totalBefore = totalCount();
+
+            service.record(vehicleId, reportOf(campaignId, UpdateStatus.FAILED, null));
+            service.record(vehicleId, reportOf(Long.MAX_VALUE, UpdateStatus.SUCCEEDED, null));
+
+            assertThat(totalCount()).isEqualTo(totalBefore);
+        }
+
+        private double count(String result, String failureReason) {
+            return registry.get(UpdateResultMetrics.RESULTS)
+                    .tag(UpdateResultMetrics.RESULT_TAG, result)
+                    .tag(UpdateResultMetrics.FAILURE_REASON_TAG, failureReason)
+                    .counter()
+                    .count();
+        }
+
+        private double totalCount() {
+            return registry.get(UpdateResultMetrics.RESULTS).counters().stream()
+                    .mapToDouble(Counter::count)
+                    .sum();
+        }
     }
 
     @ParameterizedTest

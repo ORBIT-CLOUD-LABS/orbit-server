@@ -32,6 +32,7 @@ public class UpdateResultService {
     private final CampaignTargetingService campaignTargetingService;
     private final UpdateResultRepository updateResultRepository;
     private final VehicleEventRepository vehicleEventRepository;
+    private final UpdateResultMetrics updateResultMetrics;
 
     /**
      * 보고 검증 → 캠페인 확인 → 결과·시도 이력 기록 순서로 처리한다.
@@ -52,6 +53,7 @@ public class UpdateResultService {
         UpdateOutcome recorded = outcome.get();
         updateResultRepository.record(vehicleId, report.campaignId(), recorded);
         vehicleEventRepository.record(vehicleId, report.campaignId(), recorded);
+        updateResultMetrics.count(recorded);
         logRecorded(vehicleId, report.campaignId(), recorded);
     }
 
