@@ -32,7 +32,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // Hibernate 7.4 JdbcCoordinatorImpl.determineRemainingTransactionTimeOutPeriod 의 예외 문장
+    // Hibernate 7.4 JdbcCoordinatorImpl.determineRemainingTransactionTimeOutPeriod 의 예외 문장.
+    // 버전을 올려 문장이 바뀌면 HibernateTransactionTimeoutTest 가 실패한다
     private static final String HIBERNATE_TRANSACTION_TIMEOUT = "Transaction timeout expired";
 
     @ExceptionHandler(BusinessException.class)
