@@ -1,13 +1,13 @@
 package com.orbit.server.domain.artifact.service;
 
 import com.orbit.server.domain.artifact.domain.ArtifactFile;
+import com.orbit.server.global.crypto.Sha256;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import org.springframework.core.io.InputStreamSource;
 
@@ -19,8 +19,6 @@ import org.springframework.core.io.InputStreamSource;
  */
 record FileDigest(String sha256, long sizeBytes) {
 
-    private static final String ALGORITHM = "SHA-256";
-
     /**
      * 파일을 끝까지 한 번 읽어 해시와 크기를 함께 구한다. 펌웨어는 수백 MB 일 수 있어 메모리에 올리지 않고 스트림으로 읽는다.
      *
@@ -29,7 +27,7 @@ record FileDigest(String sha256, long sizeBytes) {
      * @throws UncheckedIOException 파일을 읽지 못한 경우
      */
     static FileDigest of(InputStreamSource content) {
-        MessageDigest digest = newDigest();
+        MessageDigest digest = Sha256.newDigest();
         try (InputStream in = new DigestInputStream(content.getInputStream(), digest)) {
             // 내용은 저장할 필요 없이 읽는 동안 해시만 계산되면 되므로 버린다
             long sizeBytes = in.transferTo(OutputStream.nullOutputStream());
@@ -48,14 +46,5 @@ record FileDigest(String sha256, long sizeBytes) {
      */
     ArtifactFile toArtifactFile(String path) {
         return new ArtifactFile(sha256, sizeBytes, path);
-    }
-
-    // SHA-256 은 모든 Java 구현이 지원해야 하는 알고리즘이므로 실패는 실행 환경 문제다
-    private static MessageDigest newDigest() {
-        try {
-            return MessageDigest.getInstance(ALGORITHM);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(ALGORITHM + " 을 지원하지 않는 실행 환경입니다.", e);
-        }
     }
 }
