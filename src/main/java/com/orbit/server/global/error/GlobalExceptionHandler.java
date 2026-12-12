@@ -11,6 +11,7 @@ import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionTimedOutException;
@@ -27,6 +28,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 @Slf4j
 @RestControllerAdvice
@@ -35,6 +37,9 @@ public class GlobalExceptionHandler {
     // 출처: Hibernate 7.4 JdbcCoordinatorImpl.determineRemainingTransactionTimeOutPeriod. 문장이 바뀌면
     // HibernateTransactionTimeoutTest 가 실패한다
     private static final String HIBERNATE_TRANSACTION_TIMEOUT = "Transaction timeout expired";
+
+    private static final DisconnectedClientHelper DISCONNECTED_CLIENT_HELPER =
+            new DisconnectedClientHelper("com.orbit.server.global.error.DisconnectedClient");
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException e) {
@@ -97,13 +102,6 @@ public class GlobalExceptionHandler {
         return respond(CommonErrorCode.CONFLICT);
     }
 
-    // SSE 같은 비동기 응답 중 클라이언트가 연결을 끊은 것은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않는다.
-    // Spring 의 ResponseEntityExceptionHandler 와 같은 처리다. 정상적인 끊김이 에러·경고 로그 집계에 잡히지 않도록 로그도 남기지 않는다(#227)
-    @ExceptionHandler(AsyncRequestNotUsableException.class)
-    public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException e) {
-        // 응답을 쓰지 않는다
-    }
-
     // 커넥션 풀이 바닥나거나 트랜잭션 시간이 초과된 것은 코드 결함이 아니라 과부하라 503 으로 구분한다.
     // SQL 실행 중에 남은 트랜잭션 시간이 다 되면 드라이버의 문장 타임아웃으로 끊겨 TransactionTimedOutException 이 아닌 QueryTimeoutException 이 된다.
     // 과부하 동안 stack trace 가 로그를 덮지 않도록 예외와 근본 원인의 이름만 남긴다. 근본 원인으로 풀 고갈과 DB 장애·접속 설정 오류를 구분한다(#234)
@@ -129,6 +127,19 @@ public class GlobalExceptionHandler {
         if (NestedExceptionUtils.getMostSpecificCause(e) instanceof TransactionException cause
                 && HIBERNATE_TRANSACTION_TIMEOUT.equals(cause.getMessage())) {
             return handleServiceUnavailable(e);
+        }
+        return handleUnexpected(e);
+    }
+
+    // 응답을 쓰는 중 클라이언트가 연결을 끊은 것은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않고,
+    // 에러 로그 집계에 잡히지 않도록 전용 로거에 DEBUG 로만 남긴다. 동기 요청은 Broken pipe 가 HttpMessageNotWritableException 에 감싸여 오고,
+    // SSE 같은 비동기 요청은 AsyncRequestNotUsableException 으로 온다(#227·#253).
+    // 판별 기준(원인 체인의 EOFException, "connection reset by peer" 등)은 DB 연결 장애에도 맞으므로 응답을 쓰다 난 예외에만 적용한다.
+    // 모든 예외에 적용하면 Spring 이 변환하지 않은 Hibernate JDBCConnectionException 이 끊김으로 숨겨져 200 빈 응답이 나간다
+    @ExceptionHandler({HttpMessageNotWritableException.class, AsyncRequestNotUsableException.class})
+    public ResponseEntity<ApiResponse<Void>> handleResponseWriteFailure(Exception e) {
+        if (DISCONNECTED_CLIENT_HELPER.checkAndLogClientDisconnectedException(e)) {
+            return null;
         }
         return handleUnexpected(e);
     }
