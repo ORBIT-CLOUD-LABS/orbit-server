@@ -2,6 +2,7 @@ package com.orbit.server.domain.campaign.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
@@ -11,6 +12,7 @@ import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.dto.result.CdnBlocklist;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,6 +34,7 @@ class CdnBlocklistServiceTest {
 
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final CampaignPeriod PERIOD = new CampaignPeriod(START, START.plus(Duration.ofDays(1)));
+    private static final String BLOCKLIST_LOG = "CDN 차단 목록을 만들었습니다";
 
     @Autowired
     private CdnBlocklistService service;
@@ -58,6 +61,23 @@ class CdnBlocklistServiceTest {
         CdnBlocklist blocklist = service.getBlocklist();
 
         assertThat(blocklist.blockedPaths()).containsExactlyInAnyOrder(pathOf(paused), pathOf(unused));
+    }
+
+    @Test
+    @DisplayName("#255: 내려준 목록의 version 과 차단 경로 수를 DEBUG 로 남긴다")
+    void logsVersionAndBlockedPathCountAtDebug() {
+        persistArtifact("1.0.1");
+        persistArtifact("1.0.2");
+        em.flush();
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(CdnBlocklistService.class)) {
+            CdnBlocklist blocklist = service.getBlocklist();
+
+            assertThat(logs.levelOf(BLOCKLIST_LOG)).isEqualTo(Level.DEBUG);
+            assertThat(blocklist.blockedPaths()).hasSize(2);
+            assertThat(logs.formattedMessageOf(BLOCKLIST_LOG))
+                    .endsWith("version=" + blocklist.version() + ", 차단 경로=2건");
+        }
     }
 
     @Test
