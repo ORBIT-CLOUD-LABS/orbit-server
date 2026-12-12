@@ -8,9 +8,12 @@ import com.orbit.server.domain.update.service.config.CheckInProperties;
 import com.orbit.server.domain.vehicle.dto.projection.VehicleProfile;
 import com.orbit.server.domain.vehicle.service.VehicleQueryService;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Clock;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>다른 컨텍스트인 차량과 캠페인은 각 컨텍스트의 서비스로만 읽는다. 차량({@code vehicle})에는 쓰지 않는다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CheckInService {
@@ -58,6 +62,20 @@ public class CheckInService {
                 vehicle.factory(),
                 command.currentVersion());
         Optional<Long> campaignId = campaignTargetingService.findTargetCampaignId(target, clock.instant());
-        return new CheckInResult(campaignId, checkInProperties.intervalSeconds());
+        CheckInResult result = new CheckInResult(campaignId, checkInProperties.intervalSeconds());
+        logCheckIn(vehicle.vehicleId(), command.currentVersion(), result);
+        return result;
+    }
+
+    // 차량 수에 비례해 불리므로 DEBUG 로만 남기고, 장애 분석 때 레벨을 올려 본다.
+    // 현재 버전은 기록하면서 형식을 검사한 값이고, 외부 차량 식별자는 남기지 않는다(RequestLogContextFilter)
+    private static void logCheckIn(Long vehicleId, String currentVersion, CheckInResult result) {
+        LoggingEventBuilder event = log.atDebug().addKeyValue(LogKeys.VEHICLE_ID, vehicleId);
+        if (result.targetCampaignId().isPresent()) {
+            event = event.addKeyValue(
+                    LogKeys.CAMPAIGN_ID, result.targetCampaignId().get());
+        }
+        event.log(
+                "체크인을 처리했습니다: vehicleId={}, 현재 버전={}, 대상 캠페인 있음={}", vehicleId, currentVersion, result.updateTarget());
     }
 }
