@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.http.MediaType;
@@ -22,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>보내기는 연결마다 따로 돌아 이 클래스의 메서드는 전송을 기다리지 않는다. 스케줄러 스레드가 이벤트를 넣는 동안 요청 스레드가
  * 연결을 더하고 빼므로 동시성 맵에 담는다.
  */
+@Slf4j
 @Component
 public class VehicleStatusSubscribers {
 
@@ -60,7 +62,8 @@ public class VehicleStatusSubscribers {
         emitter.onCompletion(() -> remove(emitter));
         emitter.onTimeout(() -> remove(emitter));
         emitter.onError(error -> remove(emitter));
-        connections.put(emitter, new DashboardConnection(emitter, senderExecutor, () -> connections.remove(emitter)));
+        connections.put(emitter, new DashboardConnection(emitter, senderExecutor, () -> disconnect(emitter)));
+        log.info("대시보드 SSE 가 연결되었습니다: 이 pod 연결 수={}", connections.size());
     }
 
     /**
@@ -74,6 +77,13 @@ public class VehicleStatusSubscribers {
         if (connection != null) {
             connection.close();
         }
+    }
+
+    // 연결을 닫는 정리 작업은 연결마다 한 번만 돌므로, 완료·시간 초과·오류·전송 실패 중 무엇으로 끊겨도 해제 로그는 한 번 남는다.
+    // 대시보드는 몇 개뿐이라 INFO 로 남겨도 로그가 많지 않다
+    private void disconnect(SseEmitter emitter) {
+        connections.remove(emitter);
+        log.info("대시보드 SSE 연결이 끊겼습니다: 이 pod 연결 수={}", connections.size());
     }
 
     /** @return 이 pod 에 연결된 대시보드가 없으면 true */

@@ -3,6 +3,7 @@ package com.orbit.server.domain.monitoring.service.stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import ch.qos.logback.classic.Level;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleLastLocation;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatus;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusChanges;
@@ -10,6 +11,7 @@ import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusFixture;
 import com.orbit.server.domain.monitoring.dto.projection.VehicleStatusSnapshot;
 import com.orbit.server.domain.monitoring.dto.response.VehicleStatusResponse;
 import com.orbit.server.domain.monitoring.dto.response.VehicleStatusSnapshotResponse;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -39,6 +41,8 @@ class VehicleStatusSubscribersTest {
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
     private static final String VEHICLE_JSON =
             JSON_MAPPER.writeValueAsString(List.of(VehicleStatusResponse.from(VEHICLE)));
+    private static final String CONNECTED_LOG = "대시보드 SSE 가 연결되었습니다";
+    private static final String DISCONNECTED_LOG = "대시보드 SSE 연결이 끊겼습니다";
 
     // 보내기를 호출한 스레드에서 바로 돌려 이벤트를 넣은 직후 보낸 내용을 확인한다
     private final VehicleStatusSubscribers subscribers = new VehicleStatusSubscribers(JSON_MAPPER, Runnable::run);
@@ -296,6 +300,48 @@ class VehicleStatusSubscribersTest {
         assertThat(emitter.texts).hasSize(2);
         assertThat(emitter.texts.get(0)).contains("event:vehicles\n");
         assertThat(emitter.texts.get(1)).isEqualTo(":keep-alive\n\n");
+    }
+
+    @Test
+    @DisplayName("#255: 대시보드가 연결되면 이 pod 의 연결 수를 INFO 로 남긴다")
+    void logsConnectionAtInfo() {
+        subscribe();
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(VehicleStatusSubscribers.class)) {
+            subscribe();
+
+            assertThat(logs.levelOf(CONNECTED_LOG)).isEqualTo(Level.INFO);
+            assertThat(logs.formattedMessageOf(CONNECTED_LOG)).endsWith("연결 수=2");
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 종료 콜백이 여러 번 와도 연결 해제는 남은 연결 수와 함께 INFO 로 한 번만 남긴다")
+    void logsDisconnectionOnceAtInfo() {
+        RecordingEmitter emitter = subscribe();
+        subscribe();
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(VehicleStatusSubscribers.class)) {
+            emitter.errorCallback.accept(new IOException("broken pipe"));
+            emitter.completionCallback.run();
+            subscribers.remove(emitter);
+
+            assertThat(logs.levelOf(DISCONNECTED_LOG)).isEqualTo(Level.INFO);
+            assertThat(logs.formattedMessageOf(DISCONNECTED_LOG)).endsWith("연결 수=1");
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 보내지 못해 구독자에서 뺀 연결도 해제로 남긴다")
+    void logsDisconnectionOnSendFailure() {
+        RecordingEmitter broken = subscribe();
+        broken.failOnSend = true;
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(VehicleStatusSubscribers.class)) {
+            subscribers.broadcast(CHANGES);
+
+            assertThat(logs.formattedMessageOf(DISCONNECTED_LOG)).endsWith("연결 수=0");
+        }
     }
 
     private RecordingEmitter subscribe() {
