@@ -1,7 +1,7 @@
 package com.orbit.server.domain.update.service;
 
+import com.orbit.server.domain.campaign.dto.command.TargetVehicleCommand;
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
-import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
 import com.orbit.server.domain.update.dto.command.CheckInCommand;
 import com.orbit.server.domain.update.dto.result.CheckInResult;
 import com.orbit.server.domain.update.service.config.CheckInProperties;
@@ -54,7 +54,7 @@ public class CheckInService {
     public CheckInResult checkIn(CheckInCommand command) {
         VehicleProfile vehicle = vehicleQueryService.getProfile(command.vehicleId());
         checkInRecorder.record(vehicle.vehicleId(), command);
-        TargetVehicleCriteria target = new TargetVehicleCriteria(
+        TargetVehicleCommand target = new TargetVehicleCommand(
                 vehicle.externalId(),
                 vehicle.model(),
                 vehicle.hwVersion(),

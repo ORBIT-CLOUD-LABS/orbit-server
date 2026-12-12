@@ -1,4 +1,4 @@
-package com.orbit.server.domain.campaign.service;
+package com.orbit.server.domain.campaign.dto.command;
 
 import com.orbit.server.domain.campaign.domain.TargetVehicle;
 import java.util.Objects;
@@ -14,10 +14,10 @@ import java.util.Objects;
  * @param factory 생산 공장. null 불가
  * @param currentVersion 현재 소프트웨어 버전. null 불가
  */
-public record TargetVehicleCriteria(
+public record TargetVehicleCommand(
         String externalId, String model, String hwVersion, String region, String factory, String currentVersion) {
 
-    public TargetVehicleCriteria {
+    public TargetVehicleCommand {
         Objects.requireNonNull(externalId, "externalId");
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(hwVersion, "hwVersion");

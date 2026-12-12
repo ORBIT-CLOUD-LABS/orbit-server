@@ -1,8 +1,8 @@
 package com.orbit.server.domain.update.service;
 
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
+import com.orbit.server.domain.campaign.dto.command.TargetVehicleCommand;
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
-import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
 import com.orbit.server.domain.update.dto.result.EdgeAssignment;
 import com.orbit.server.domain.update.dto.result.ManifestResult;
 import com.orbit.server.domain.update.dto.result.ManifestVehicleState;
@@ -51,7 +51,7 @@ public class ManifestService {
     public ManifestResult issue(String vehicleId, Long campaignId) {
         VehicleProfile vehicle = vehicleQueryService.getProfile(vehicleId);
         ManifestVehicleState state = vehicleStateService.getManifestState(vehicle.vehicleId());
-        TargetVehicleCriteria target = new TargetVehicleCriteria(
+        TargetVehicleCommand target = new TargetVehicleCommand(
                 vehicle.externalId(),
                 vehicle.model(),
                 vehicle.hwVersion(),
