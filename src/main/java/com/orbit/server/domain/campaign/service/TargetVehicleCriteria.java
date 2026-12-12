@@ -26,8 +26,13 @@ public record TargetVehicleCriteria(
         Objects.requireNonNull(currentVersion, "currentVersion");
     }
 
+    /**
+     * 캠페인 domain 이 대상 조건과 비교할 차량으로 바꾼다.
+     *
+     * @return 이 조건의 스펙과 현재 버전을 담은 차량
+     */
     // 카나리 단계 판정은 차량 스펙과 바뀌는 이유가 달라 externalId 는 TargetVehicle 에 넣지 않는다
-    TargetVehicle toTargetVehicle() {
+    public TargetVehicle toTargetVehicle() {
         return new TargetVehicle(model, hwVersion, region, factory, currentVersion);
     }
 }
