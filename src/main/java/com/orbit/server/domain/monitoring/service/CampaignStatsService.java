@@ -1,11 +1,11 @@
 package com.orbit.server.domain.monitoring.service;
 
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
+import com.orbit.server.domain.campaign.dto.command.TargetVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.CampaignDetail;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
-import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
 import com.orbit.server.domain.monitoring.dto.projection.ReportedVehicle;
 import com.orbit.server.domain.monitoring.dto.projection.UnreportedVehicle;
 import com.orbit.server.domain.monitoring.dto.result.CampaignResultCounts;
@@ -47,11 +47,11 @@ public class CampaignStatsService {
         CampaignDetail campaign = campaignDetailService.getById(campaignId);
         CampaignResultCounts results =
                 new CampaignResultCounts(campaignProgressRepository.findResultCounts(campaignId));
-        List<TargetVehicleCriteria> unreported =
+        List<TargetVehicleCommand> unreported =
                 campaignProgressRepository
                         .findUnreportedVehicles(campaignId, campaign.target().model())
                         .stream()
-                        .map(CampaignStatsService::toCriteria)
+                        .map(CampaignStatsService::toCommand)
                         .toList();
         CampaignRolloutProgress rollout = rolloutProgressOf(campaign, unreported);
         // 카나리 캠페인은 단계별 집계가 같은 기준으로 진행 중 차량을 이미 걸렀으므로 다시 거르지 않는다
@@ -62,7 +62,7 @@ public class CampaignStatsService {
     }
 
     // 카나리 정책이 없는 캠페인은 단계별 집계에 쓸 조회를 하지 않아 지금과 같은 쿼리로 끝낸다 (#192)
-    private CampaignRolloutProgress rolloutProgressOf(CampaignDetail campaign, List<TargetVehicleCriteria> unreported) {
+    private CampaignRolloutProgress rolloutProgressOf(CampaignDetail campaign, List<TargetVehicleCommand> unreported) {
         if (campaign.rollout() == null) {
             return null;
         }
@@ -75,13 +75,7 @@ public class CampaignStatsService {
                 .orElse(null);
     }
 
-    private static TargetVehicleCriteria toCriteria(UnreportedVehicle vehicle) {
-        return new TargetVehicleCriteria(
-                vehicle.externalId(),
-                vehicle.model(),
-                vehicle.hwVersion(),
-                vehicle.region(),
-                vehicle.factory(),
-                vehicle.currentVersion());
+    private static TargetVehicleCommand toCommand(UnreportedVehicle vehicle) {
+        return new TargetVehicleCommand(vehicle.externalId(), vehicle.attributes(), vehicle.currentVersion());
     }
 }

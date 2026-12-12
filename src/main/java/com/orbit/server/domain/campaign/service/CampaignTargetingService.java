@@ -10,6 +10,7 @@ import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutStageTally;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.dto.command.ReportedVehicleCommand;
+import com.orbit.server.domain.campaign.dto.command.TargetVehicleCommand;
 import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
@@ -51,17 +52,19 @@ public class CampaignTargetingService {
      * <p>카나리 캠페인은 차량이 현재 단계에 포함될 때만 후보가 된다. 포함되지 않으면 같은 차량에 걸린 다른 캠페인이 대상이 될 수 있다.
      * 폐기한 파일을 배포하는 캠페인은 후보에서 뺀다. (#220)
      *
-     * @param criteria 판정할 차량
+     * @param command 판정할 차량
      * @param now 판정 시각
      * @return 대상 캠페인 ID. 대상이 아니면 빈 값
      */
     // 대상 컬렉션을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다.
     // 단계 판정은 저장해 둔 경계와 해시만 비교해 집계 쿼리를 더하지 않는다. 우선 선정 방식만 우선 값 컬렉션을 한 번에 읽는다 (#155, #190)
-    public Optional<Long> findTargetCampaignId(TargetVehicleCriteria criteria, Instant now) {
-        TargetVehicle vehicle = criteria.toTargetVehicle();
-        List<Campaign> matched = campaignRepository.findAllActiveByModel(vehicle.model()).stream()
+    public Optional<Long> findTargetCampaignId(TargetVehicleCommand command, Instant now) {
+        TargetVehicle vehicle = command.toTargetVehicle();
+        List<Campaign> matched = campaignRepository
+                .findAllActiveByModel(vehicle.attributes().model())
+                .stream()
                 .filter(campaign -> campaign.targets(vehicle, now))
-                .filter(campaign -> campaign.includesAtCurrentStage(criteria.externalId(), vehicle))
+                .filter(campaign -> campaign.includesAtCurrentStage(command.externalId(), vehicle))
                 .toList();
         Map<Long, String> targetVersions = deployableTargetVersionsOf(matched);
         return matched.stream()
@@ -92,18 +95,18 @@ public class CampaignTargetingService {
      * 조건을 통과한 차량만 읽는다.
      *
      * @param campaignId 차량이 요청한 캠페인 ID
-     * @param criteria 판정할 차량. 현재 버전은 마지막 체크인 때 기록한 값
+     * @param command 판정할 차량. 현재 버전은 마지막 체크인 때 기록한 값
      * @param now 판정 시각
      * @return 캠페인이 배포하는 파일
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND, 비활성이거나 적용 기간 밖이거나 배포할 파일을 폐기했으면
      *     CAMPAIGN_INACTIVE, 적용 기간 안에서 일시 중지했으면 CAMPAIGN_PAUSED, 대상 조건이 맞지 않거나 카나리 현재 단계에 포함되지
      *     않거나 현재 버전이 목표 버전 이상이면 NOT_UPDATE_TARGET
      */
-    public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCriteria criteria, Instant now) {
-        TargetVehicle vehicle = criteria.toTargetVehicle();
+    public ArtifactSummary getTargetArtifact(Long campaignId, TargetVehicleCommand command, Instant now) {
+        TargetVehicle vehicle = command.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
         // 단계 밖 차량도 대상 조건이 안 맞는 차량과 같게 거부한다. 차량은 이 응답을 받으면 체크인으로 돌아간다
-        if (!campaign.targets(vehicle, now) || !campaign.includesAtCurrentStage(criteria.externalId(), vehicle)) {
+        if (!campaign.targets(vehicle, now) || !campaign.includesAtCurrentStage(command.externalId(), vehicle)) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
         ArtifactSummary artifact = artifactQueryService.getById(campaign.getArtifactId());
@@ -131,7 +134,7 @@ public class CampaignTargetingService {
      * @return 진행 중 차량 수
      * @throws BusinessException 캠페인이 없으면 CAMPAIGN_NOT_FOUND
      */
-    public long countPendingTargets(Long campaignId, List<TargetVehicleCriteria> candidates) {
+    public long countPendingTargets(Long campaignId, List<TargetVehicleCommand> candidates) {
         return pendingTargets(getCampaign(campaignId), candidates).size();
     }
 
@@ -154,7 +157,7 @@ public class CampaignTargetingService {
     public Optional<CampaignRolloutProgress> getRolloutProgress(
             Long campaignId,
             List<ReportedVehicleCommand> reported,
-            List<TargetVehicleCriteria> unreported,
+            List<TargetVehicleCommand> unreported,
             Instant now) {
         Campaign campaign = getCampaign(campaignId);
         return campaign.getRollout().map(rollout -> rolloutProgressOf(campaign, rollout, reported, unreported, now));
@@ -164,14 +167,16 @@ public class CampaignTargetingService {
             Campaign campaign,
             CampaignRollout rollout,
             List<ReportedVehicleCommand> reported,
-            List<TargetVehicleCriteria> unreported,
+            List<TargetVehicleCommand> unreported,
             Instant now) {
         StageAudience audience = rolloutAudienceCounter.count(
                 campaign.getCondition().getTarget(), rollout.getPolicy().selector());
         RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, audience, reported);
         pendingTargets(campaign, unreported)
                 .forEach(vehicle -> tally.addPending(
-                        campaign.rolloutBucketOf(vehicle.externalId()), vehicle.region(), vehicle.factory()));
+                        campaign.rolloutBucketOf(vehicle.externalId()),
+                        vehicle.attributes().region(),
+                        vehicle.attributes().factory()));
         List<StageProgress> stages = IntStream.rangeClosed(1, tally.stageCount())
                 .mapToObj(stage -> StageProgress.of(
                         stage,
@@ -185,11 +190,11 @@ public class CampaignTargetingService {
     }
 
     // 진행 중 기준은 전체 진행 중 수와 단계별 진행 중 수가 이 한 곳을 같이 쓴다
-    private List<TargetVehicleCriteria> pendingTargets(Campaign campaign, List<TargetVehicleCriteria> candidates) {
+    private List<TargetVehicleCommand> pendingTargets(Campaign campaign, List<TargetVehicleCommand> candidates) {
         TargetCampaign target = toTargetCampaign(
                 campaign, artifactQueryService.getById(campaign.getArtifactId()).version());
         return candidates.stream()
-                .filter(criteria -> awaitsUpdate(campaign, target, criteria.toTargetVehicle()))
+                .filter(command -> awaitsUpdate(campaign, target, command.toTargetVehicle()))
                 .toList();
     }
 
