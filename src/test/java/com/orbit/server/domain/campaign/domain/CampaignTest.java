@@ -20,6 +20,7 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.domain.rollout.StageResults;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
+import com.orbit.server.domain.shared.VehicleAttributes;
 import com.orbit.server.global.error.InvalidValueException;
 import java.time.Duration;
 import java.time.Instant;
@@ -599,7 +600,7 @@ class CampaignTest {
     }
 
     private static TargetVehicle vehicleOf(String hwVersion, String currentVersion) {
-        return new TargetVehicle("model-a", hwVersion, "KR", "factory-1", currentVersion);
+        return new TargetVehicle(new VehicleAttributes("model-a", hwVersion, "KR", "factory-1"), currentVersion);
     }
 
     private static CampaignCondition conditionOf(CampaignTarget target, VersionRange range) {

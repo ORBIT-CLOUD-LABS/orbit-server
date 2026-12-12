@@ -1,6 +1,7 @@
 package com.orbit.server.domain.campaign.dto.command;
 
 import com.orbit.server.domain.campaign.domain.TargetVehicle;
+import com.orbit.server.domain.shared.VehicleAttributes;
 import java.util.Objects;
 
 /**
@@ -33,6 +34,6 @@ public record TargetVehicleCommand(
      */
     // 카나리 단계 판정은 차량 스펙과 바뀌는 이유가 달라 externalId 는 TargetVehicle 에 넣지 않는다
     public TargetVehicle toTargetVehicle() {
-        return new TargetVehicle(model, hwVersion, region, factory, currentVersion);
+        return new TargetVehicle(new VehicleAttributes(model, hwVersion, region, factory), currentVersion);
     }
 }

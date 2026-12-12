@@ -33,7 +33,7 @@ public class RolloutAudienceCounter {
     // 되도록 SQL 이 아닌 CampaignTarget 과 선정기로 판정한다 (#184)
     public StageAudience count(CampaignTarget target, RolloutSelector selector) {
         List<VehicleSpecCount> targets = vehicleQueryService.countBySpecOfModel(target.getModel()).stream()
-                .filter(spec -> target.includes(spec.model(), spec.hwVersion(), spec.region(), spec.factory()))
+                .filter(spec -> target.includes(spec.attributes()))
                 .toList();
         long total = targets.stream().mapToLong(VehicleSpecCount::count).sum();
         long priority = targets.stream()

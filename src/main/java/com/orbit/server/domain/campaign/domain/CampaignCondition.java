@@ -69,7 +69,7 @@ public class CampaignCondition {
      * @return 대상 차량·현재 버전 범위를 모두 만족하면 true
      */
     boolean includes(TargetVehicle vehicle) {
-        return target.includes(vehicle) && getCurrentVersionRange().contains(vehicle.currentVersion());
+        return target.includes(vehicle.attributes()) && getCurrentVersionRange().contains(vehicle.currentVersion());
     }
 
     /**

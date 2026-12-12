@@ -60,7 +60,9 @@ public class CampaignTargetingService {
     // 단계 판정은 저장해 둔 경계와 해시만 비교해 집계 쿼리를 더하지 않는다. 우선 선정 방식만 우선 값 컬렉션을 한 번에 읽는다 (#155, #190)
     public Optional<Long> findTargetCampaignId(TargetVehicleCommand command, Instant now) {
         TargetVehicle vehicle = command.toTargetVehicle();
-        List<Campaign> matched = campaignRepository.findAllActiveByModel(vehicle.model()).stream()
+        List<Campaign> matched = campaignRepository
+                .findAllActiveByModel(vehicle.attributes().model())
+                .stream()
                 .filter(campaign -> campaign.targets(vehicle, now))
                 .filter(campaign -> campaign.includesAtCurrentStage(command.externalId(), vehicle))
                 .toList();
