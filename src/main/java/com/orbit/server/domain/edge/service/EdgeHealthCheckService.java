@@ -1,6 +1,8 @@
 package com.orbit.server.domain.edge.service;
 
 import com.orbit.server.domain.edge.domain.Edge;
+import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -8,6 +10,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>Edge Deployment 를 0 으로 줄이는 것처럼 운영 중에 Edge 를 빼는 일은 설정 변경 없이 이 확인이 처리한다.
  */
+@Slf4j
 @Service
 public class EdgeHealthCheckService {
 
@@ -22,7 +25,9 @@ public class EdgeHealthCheckService {
     }
 
     public void checkAll() {
-        catalog.edges().all().forEach(this::check);
+        List<Edge> edges = catalog.edges().all();
+        edges.forEach(this::check);
+        logSummary(edges);
     }
 
     private void check(Edge edge) {
@@ -31,5 +36,15 @@ public class EdgeHealthCheckService {
             return;
         }
         board.recordFailure(edge);
+    }
+
+    // EdgeHealthBoard 는 판정이 바뀔 때만 남겨 지금 몇 개가 정상인지는 알 수 없으므로 주기마다 남긴다.
+    // 운영에서 볼 정상↔비정상 전환은 EdgeHealthBoard 가 WARN·INFO 로 남기므로, 주기마다 쌓이는 이 요약은 DEBUG 로 둔다
+    private void logSummary(List<Edge> edges) {
+        List<String> unhealthyIds = edges.stream()
+                .filter(edge -> !board.isHealthy(edge))
+                .map(Edge::id)
+                .toList();
+        log.debug("Edge 헬스체크를 마쳤습니다: 정상={}/{}, 비정상={}", edges.size() - unhealthyIds.size(), edges.size(), unhealthyIds);
     }
 }
