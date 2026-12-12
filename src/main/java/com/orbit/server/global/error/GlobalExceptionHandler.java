@@ -22,7 +22,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -101,13 +100,6 @@ public class GlobalExceptionHandler {
         return respond(CommonErrorCode.CONFLICT);
     }
 
-    // SSE 같은 비동기 응답 중 클라이언트가 연결을 끊은 것은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않는다.
-    // Spring 의 ResponseEntityExceptionHandler 와 같은 처리다. 정상적인 끊김이 에러·경고 로그 집계에 잡히지 않도록 로그도 남기지 않는다(#227)
-    @ExceptionHandler(AsyncRequestNotUsableException.class)
-    public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException e) {
-        // 응답을 쓰지 않는다
-    }
-
     // 커넥션 풀이 바닥나거나 트랜잭션 시간이 초과된 것은 코드 결함이 아니라 과부하라 503 으로 구분한다.
     // SQL 실행 중에 남은 트랜잭션 시간이 다 되면 드라이버의 문장 타임아웃으로 끊겨 TransactionTimedOutException 이 아닌 QueryTimeoutException 이 된다.
     // 과부하 동안 stack trace 가 로그를 덮지 않도록 예외와 근본 원인의 이름만 남긴다. 근본 원인으로 풀 고갈과 DB 장애·접속 설정 오류를 구분한다(#234)
@@ -137,9 +129,11 @@ public class GlobalExceptionHandler {
         return handleUnexpected(e);
     }
 
-    // 응답을 쓰는 중 클라이언트가 연결을 끊은 것(Broken pipe 등)은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않는다.
-    // 감싸는 예외(HttpMessageNotWritableException 등)가 정해져 있지 않아 Spring 의 ResponseEntityExceptionHandler 처럼 원인 체인으로 판별하고,
-    // 에러 로그 집계에 잡히지 않도록 전용 로거에 DEBUG 로만 남긴다(#253)
+    // 응답을 쓰는 중 클라이언트가 연결을 끊은 것은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않는다.
+    // 동기 요청은 Broken pipe 가 HttpMessageNotWritableException 등에 감싸여 오고,
+    // SSE 같은 비동기 요청은 AsyncRequestNotUsableException 으로 온다.
+    // 감싸는 예외가 정해져 있지 않아 Spring 의 ResponseEntityExceptionHandler 처럼 원인 체인으로 한 번에 판별하고,
+    // 에러 로그 집계에 잡히지 않도록 전용 로거에 DEBUG 로만 남긴다(#227·#253)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
         if (DISCONNECTED_CLIENT_HELPER.checkAndLogClientDisconnectedException(e)) {
