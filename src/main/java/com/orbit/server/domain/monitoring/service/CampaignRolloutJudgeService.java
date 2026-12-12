@@ -5,7 +5,6 @@ import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
 import com.orbit.server.domain.campaign.service.RolloutAutoJudgeService;
 import com.orbit.server.domain.monitoring.dto.projection.ReportedVehicle;
 import com.orbit.server.domain.monitoring.repository.CampaignProgressRepository;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +51,9 @@ public class CampaignRolloutJudgeService {
 
     private void judgeEach(List<Long> campaignIds, BooleanSupplier stopRequested) {
         Map<RolloutJudgeOutcome, Integer> outcomes = new EnumMap<>(RolloutJudgeOutcome.class);
-        Arrays.stream(RolloutJudgeOutcome.values()).forEach(outcome -> outcomes.put(outcome, 0));
+        for (RolloutJudgeOutcome outcome : RolloutJudgeOutcome.values()) {
+            outcomes.put(outcome, 0);
+        }
         int failures = 0;
         for (Long campaignId : campaignIds) {
             // 닫히는 커넥션 풀에 계속 시도해 실패를 쌓지 않는다

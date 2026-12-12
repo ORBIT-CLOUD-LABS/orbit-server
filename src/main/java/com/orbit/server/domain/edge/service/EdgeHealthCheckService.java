@@ -1,6 +1,7 @@
 package com.orbit.server.domain.edge.service;
 
 import com.orbit.server.domain.edge.domain.Edge;
+import com.orbit.server.domain.edge.dto.result.EdgeStatus;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,9 +26,8 @@ public class EdgeHealthCheckService {
     }
 
     public void checkAll() {
-        List<Edge> edges = catalog.edges().all();
-        edges.forEach(this::check);
-        logSummary(edges);
+        catalog.edges().all().forEach(this::check);
+        logSummary();
     }
 
     private void check(Edge edge) {
@@ -40,11 +40,16 @@ public class EdgeHealthCheckService {
 
     // EdgeHealthBoard 는 판정이 바뀔 때만 남겨 지금 몇 개가 정상인지는 알 수 없으므로 주기마다 남긴다.
     // 운영에서 볼 정상↔비정상 전환은 EdgeHealthBoard 가 WARN·INFO 로 남기므로, 주기마다 쌓이는 이 요약은 DEBUG 로 둔다
-    private void logSummary(List<Edge> edges) {
-        List<String> unhealthyIds = edges.stream()
-                .filter(edge -> !board.isHealthy(edge))
-                .map(Edge::id)
+    private void logSummary() {
+        List<EdgeStatus> statuses = board.statuses();
+        List<String> unhealthyIds = statuses.stream()
+                .filter(status -> !status.healthy())
+                .map(EdgeStatus::edgeId)
                 .toList();
-        log.debug("Edge 헬스체크를 마쳤습니다: 정상={}/{}, 비정상={}", edges.size() - unhealthyIds.size(), edges.size(), unhealthyIds);
+        log.debug(
+                "Edge 헬스체크를 마쳤습니다: 정상={}/{}, 비정상={}",
+                statuses.size() - unhealthyIds.size(),
+                statuses.size(),
+                unhealthyIds);
     }
 }

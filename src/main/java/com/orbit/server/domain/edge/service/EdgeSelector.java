@@ -24,10 +24,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class EdgeSelector {
 
-    private static final String NEAREST = "위치에서 가까운 순";
-    private static final String NO_LOCATION = "위치를 몰라 기본 Edge 우선";
-    private static final String STALE_LOCATION = "위치가 유효 시간보다 오래돼 기본 Edge 우선";
-
     private final EdgeHealthBoard healthBoard;
     private final EdgeCatalog catalog;
     private final EdgeSelectionProperties properties;
@@ -48,9 +44,9 @@ public class EdgeSelector {
     // 차량이 움직이므로 오래된 위치로 고르면 가까운 Edge 가 아닐 수 있다
     public EdgeSelection select(ObservedLocation location) {
         if (location.age().compareTo(properties.locationMaxAge()) > 0) {
-            return logged(selectDefaultFirst(), STALE_LOCATION);
+            return logged(selectDefaultFirst(), "위치가 유효 시간보다 오래돼 기본 Edge 우선");
         }
-        return logged(selectNearest(new Coordinates(location.latitude(), location.longitude())), NEAREST);
+        return logged(selectNearest(new Coordinates(location.latitude(), location.longitude())), "위치에서 가까운 순");
     }
 
     /**
@@ -62,7 +58,7 @@ public class EdgeSelector {
      * @throws BusinessException 정상인 Edge 가 하나도 없으면 NO_AVAILABLE_EDGE
      */
     public EdgeSelection selectDefault() {
-        return logged(selectDefaultFirst(), NO_LOCATION);
+        return logged(selectDefaultFirst(), "위치를 몰라 기본 Edge 우선");
     }
 
     // 위치를 모를 때와 오래됐을 때 고르는 방법은 같고 남길 근거만 달라, 로그는 부르는 쪽이 남긴다
