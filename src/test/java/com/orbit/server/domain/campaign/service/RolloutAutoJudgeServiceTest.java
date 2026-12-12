@@ -26,6 +26,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -124,7 +125,8 @@ class RolloutAutoJudgeServiceTest {
         // 성공률 70% ≥ 50% 라 승격 조건도 충족한다
         RolloutPolicy policy = RolloutPolicyFixture.judgedBy(new AutoPromotionCondition(50, 10, 0), AUTO_HALT);
         Long campaignId = saveAndClear(policy, currentPeriod());
-        Instant before = clock.instant();
+        // 저장 컬럼(DATETIME(3))은 밀리초까지만 남으므로 기준도 밀리초로 맞춘다. 그대로 두면 같은 밀리초 안에서 저장값이 앞서 보인다 (#259)
+        Instant before = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 
         RolloutJudgeOutcome outcome = service.judge(campaignId, stage1Results(campaignId, 7, 3));
 
