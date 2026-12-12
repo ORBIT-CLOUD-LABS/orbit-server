@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
@@ -28,6 +29,7 @@ import com.orbit.server.domain.campaign.dto.result.RolloutJudgeOutcome;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.domain.campaign.service.RolloutAutoJudgeService;
 import com.orbit.server.domain.monitoring.repository.CampaignProgressRepository;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
@@ -55,6 +57,7 @@ class CampaignRolloutJudgeServiceTest {
     private static final int STAGE_1_CUTOFF = 10_000;
     private static final int REPORT_COUNT = 10;
     private static final BooleanSupplier NOT_STOPPING = () -> false;
+    private static final String SUMMARY_LOG = "카나리 자동 판정 주기를 마쳤습니다";
 
     @Autowired
     private CampaignRolloutJudgeService service;
@@ -189,6 +192,81 @@ class CampaignRolloutJudgeServiceTest {
                 .judgeAll(() -> true);
 
         assertThat(judgements(registry, RolloutJudgeMetrics.FAILED)).isZero();
+    }
+
+    @Test
+    @DisplayName("#255: 판정 후보가 있던 주기는 후보 수와 결과별·실패 건수를 INFO 로 요약한다")
+    void logsSummaryAtInfoWhenCandidatesExist() {
+        RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
+        CampaignProgressRepository progressRepository = mock(CampaignProgressRepository.class);
+        when(autoJudgeService.findCandidateIds()).thenReturn(List.of(1L, 2L, 3L));
+        when(progressRepository.findReportedVehicles(1L)).thenThrow(new IllegalStateException("조회 실패"));
+        when(progressRepository.findReportedVehicles(2L)).thenReturn(List.of());
+        when(progressRepository.findReportedVehicles(3L)).thenReturn(List.of());
+        when(autoJudgeService.judge(2L, List.of())).thenReturn(RolloutJudgeOutcome.PROMOTED);
+        when(autoJudgeService.judge(3L, List.of())).thenReturn(RolloutJudgeOutcome.STAYED);
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(CampaignRolloutJudgeService.class)) {
+            serviceWith(autoJudgeService, progressRepository).judgeAll(NOT_STOPPING);
+
+            assertThat(logs.levelOf(SUMMARY_LOG)).isEqualTo(Level.INFO);
+            assertThat(logs.formattedMessageOf(SUMMARY_LOG))
+                    .endsWith("후보=3건, 결과={PROMOTED=1, HALTED=0, STAYED=1}, 실패=1건");
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 판정 후보가 없던 주기는 요약을 DEBUG 로 남긴다")
+    void logsSummaryAtDebugWithoutCandidates() {
+        RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
+        when(autoJudgeService.findCandidateIds()).thenReturn(List.of());
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(CampaignRolloutJudgeService.class)) {
+            serviceWith(autoJudgeService, mock(CampaignProgressRepository.class))
+                    .judgeAll(NOT_STOPPING);
+
+            assertThat(logs.levelOf(SUMMARY_LOG)).isEqualTo(Level.DEBUG);
+            assertThat(logs.formattedMessageOf(SUMMARY_LOG)).contains("후보=0건");
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 후보를 읽지 못한 주기는 후보가 없던 것처럼 보이지 않도록 요약을 남기지 않는다")
+    void skipsSummaryWhenCandidatesCannotBeRead() {
+        RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
+        when(autoJudgeService.findCandidateIds()).thenThrow(new IllegalStateException("조회 실패"));
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(CampaignRolloutJudgeService.class)) {
+            serviceWith(autoJudgeService, mock(CampaignProgressRepository.class))
+                    .judgeAll(NOT_STOPPING);
+
+            assertThat(logs.countOf(SUMMARY_LOG)).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 종료로 끊긴 판정이 실패 수에 섞이지 않도록 종료 중인 주기는 요약을 남기지 않는다")
+    void skipsSummaryWhenStopRequested() {
+        RolloutAutoJudgeService autoJudgeService = mock(RolloutAutoJudgeService.class);
+        CampaignProgressRepository progressRepository = mock(CampaignProgressRepository.class);
+        AtomicBoolean stopping = new AtomicBoolean();
+        when(autoJudgeService.findCandidateIds()).thenReturn(List.of(1L));
+        when(progressRepository.findReportedVehicles(1L)).thenAnswer(invocation -> {
+            stopping.set(true);
+            throw new IllegalStateException("종료로 끊긴 조회");
+        });
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(CampaignRolloutJudgeService.class)) {
+            serviceWith(autoJudgeService, progressRepository).judgeAll(stopping::get);
+
+            assertThat(logs.countOf(SUMMARY_LOG)).isZero();
+        }
+    }
+
+    private static CampaignRolloutJudgeService serviceWith(
+            RolloutAutoJudgeService autoJudgeService, CampaignProgressRepository progressRepository) {
+        return new CampaignRolloutJudgeService(
+                autoJudgeService, progressRepository, new RolloutJudgeMetrics(new SimpleMeterRegistry()));
     }
 
     private static double judgements(SimpleMeterRegistry registry, String outcome) {
