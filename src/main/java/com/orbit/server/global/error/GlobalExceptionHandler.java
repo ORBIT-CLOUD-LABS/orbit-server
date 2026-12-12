@@ -11,6 +11,7 @@ import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionTimedOutException;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -129,16 +131,21 @@ public class GlobalExceptionHandler {
         return handleUnexpected(e);
     }
 
-    // 응답을 쓰는 중 클라이언트가 연결을 끊은 것은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않는다.
-    // 동기 요청은 Broken pipe 가 HttpMessageNotWritableException 등에 감싸여 오고,
-    // SSE 같은 비동기 요청은 AsyncRequestNotUsableException 으로 온다.
-    // 감싸는 예외가 정해져 있지 않아 Spring 의 ResponseEntityExceptionHandler 처럼 원인 체인으로 한 번에 판별하고,
-    // 에러 로그 집계에 잡히지 않도록 전용 로거에 DEBUG 로만 남긴다(#227·#253)
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
+    // 응답을 쓰는 중 클라이언트가 연결을 끊은 것은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않고,
+    // 에러 로그 집계에 잡히지 않도록 전용 로거에 DEBUG 로만 남긴다. 동기 요청은 Broken pipe 가 HttpMessageNotWritableException 에 감싸여 오고,
+    // SSE 같은 비동기 요청은 AsyncRequestNotUsableException 으로 온다(#227·#253).
+    // 판별 기준(원인 체인의 EOFException, "connection reset by peer" 등)은 DB 연결 장애에도 맞으므로 응답을 쓰다 난 예외에만 적용한다.
+    // 모든 예외에 적용하면 Spring 이 변환하지 않은 Hibernate JDBCConnectionException 이 끊김으로 숨겨져 200 빈 응답이 나간다
+    @ExceptionHandler({HttpMessageNotWritableException.class, AsyncRequestNotUsableException.class})
+    public ResponseEntity<ApiResponse<Void>> handleResponseWriteFailure(Exception e) {
         if (DISCONNECTED_CLIENT_HELPER.checkAndLogClientDisconnectedException(e)) {
             return null;
         }
+        return handleUnexpected(e);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
         log.error("예상하지 못한 서버 오류가 발생했습니다.", e);
         return respond(CommonErrorCode.INTERNAL_SERVER_ERROR);
     }

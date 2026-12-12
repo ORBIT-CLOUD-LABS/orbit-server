@@ -6,8 +6,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.EOFException;
 import java.io.IOException;
+import java.sql.SQLException;
 import org.hibernate.TransactionException;
+import org.hibernate.exception.JDBCConnectionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -96,6 +99,16 @@ class GlobalExceptionHandlerTest {
     @DisplayName("#253: 클라이언트 끊김이 아닌 응답 쓰기 실패는 500 으로 응답하고 서버 오류 로그를 남긴다")
     void respondsInternalServerErrorForOtherWriteFailure(CapturedOutput output) throws Exception {
         mockMvc.perform(get("/serialization-failed"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INTERNAL_SERVER_ERROR.getCode()));
+
+        assertThat(output.getOut()).contains("예상하지 못한 서버 오류");
+    }
+
+    @Test
+    @DisplayName("#253: 응답을 쓰다 난 예외가 아니면 원인이 끊김처럼 보여도(DB 연결 EOF) 500 으로 응답하고 서버 오류 로그를 남긴다")
+    void respondsInternalServerErrorForDbConnectionLostOutsideResponseWriting(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/db-connection-lost"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INTERNAL_SERVER_ERROR.getCode()));
 
@@ -194,6 +207,15 @@ class GlobalExceptionHandlerTest {
         void throwSerializationFailure() {
             throw new HttpMessageNotWritableException(
                     "Could not write JSON", new IllegalStateException("No serializer found"));
+        }
+
+        // Repository 프록시를 거치지 않은 지연 로딩 중 MySQL 연결이 끊기면 Spring 이 변환하지 않은 Hibernate 예외로 온다
+        @GetMapping("/db-connection-lost")
+        void throwDbConnectionLost() {
+            throw new JDBCConnectionException(
+                    "Unable to acquire JDBC Connection",
+                    new SQLException(
+                            "Communications link failure", new EOFException("Can not read response from server")));
         }
 
         @GetMapping("/max-upload-size-exceeded")
