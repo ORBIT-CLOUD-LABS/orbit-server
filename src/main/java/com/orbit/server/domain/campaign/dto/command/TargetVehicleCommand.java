@@ -9,31 +9,24 @@ import java.util.Objects;
  * 서비스 경계에서 받는다.
  *
  * @param externalId 차량이 보낸 식별자. 카나리 단계 포함 여부를 정하는 해시에 쓴다. null 불가
- * @param model 차종. null 불가
- * @param hwVersion HW 버전. null 불가
- * @param region 지역. null 불가
- * @param factory 생산 공장. null 불가
+ * @param attributes 차종·HW 버전·지역·생산 공장. null 불가
  * @param currentVersion 현재 소프트웨어 버전. null 불가
  */
-public record TargetVehicleCommand(
-        String externalId, String model, String hwVersion, String region, String factory, String currentVersion) {
+public record TargetVehicleCommand(String externalId, VehicleAttributes attributes, String currentVersion) {
 
     public TargetVehicleCommand {
         Objects.requireNonNull(externalId, "externalId");
-        Objects.requireNonNull(model, "model");
-        Objects.requireNonNull(hwVersion, "hwVersion");
-        Objects.requireNonNull(region, "region");
-        Objects.requireNonNull(factory, "factory");
+        Objects.requireNonNull(attributes, "attributes");
         Objects.requireNonNull(currentVersion, "currentVersion");
     }
 
     /**
      * 캠페인 domain 이 대상 조건과 비교할 차량으로 바꾼다.
      *
-     * @return 이 조건의 스펙과 현재 버전을 담은 차량
+     * @return 이 조건의 차량 속성과 현재 버전을 담은 차량
      */
-    // 카나리 단계 판정은 차량 스펙과 바뀌는 이유가 달라 externalId 는 TargetVehicle 에 넣지 않는다
+    // 카나리 단계 판정은 차량 속성과 바뀌는 이유가 달라 externalId 는 TargetVehicle 에 넣지 않는다
     public TargetVehicle toTargetVehicle() {
-        return new TargetVehicle(new VehicleAttributes(model, hwVersion, region, factory), currentVersion);
+        return new TargetVehicle(attributes, currentVersion);
     }
 }

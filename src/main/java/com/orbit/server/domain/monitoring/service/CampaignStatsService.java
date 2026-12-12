@@ -76,12 +76,6 @@ public class CampaignStatsService {
     }
 
     private static TargetVehicleCommand toCommand(UnreportedVehicle vehicle) {
-        return new TargetVehicleCommand(
-                vehicle.externalId(),
-                vehicle.model(),
-                vehicle.hwVersion(),
-                vehicle.region(),
-                vehicle.factory(),
-                vehicle.currentVersion());
+        return new TargetVehicleCommand(vehicle.externalId(), vehicle.attributes(), vehicle.currentVersion());
     }
 }

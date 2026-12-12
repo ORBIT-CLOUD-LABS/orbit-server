@@ -1,5 +1,7 @@
 package com.orbit.server.domain.vehicle.dto.projection;
 
+import com.orbit.server.domain.shared.VehicleAttributes;
+
 /**
  * 체크인에서 쓰는 차량 정보. 상태를 기록할 차량 ID 와 캠페인 대상 판정에 쓸 차종·HW 버전·지역·생산 공장을 담는다. (VEHICLE-REQ-001)
  *
@@ -13,5 +15,16 @@ package com.orbit.server.domain.vehicle.dto.projection;
  * @param region 지역
  * @param factory 생산 공장
  */
+// JPQL 생성자 표현식의 중첩 new 는 JPA 표준이 아니라 컬럼을 평평하게 받고 attributes() 로 묶는다
 public record VehicleProfile(
-        Long vehicleId, String externalId, String model, String hwVersion, String region, String factory) {}
+        Long vehicleId, String externalId, String model, String hwVersion, String region, String factory) {
+
+    /**
+     * 캠페인 대상 판정에 넘길 차량 속성으로 묶는다.
+     *
+     * @return 이 차량의 차종·HW 버전·지역·생산 공장
+     */
+    public VehicleAttributes attributes() {
+        return new VehicleAttributes(model, hwVersion, region, factory);
+    }
+}

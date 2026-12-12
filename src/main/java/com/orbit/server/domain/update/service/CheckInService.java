@@ -54,13 +54,8 @@ public class CheckInService {
     public CheckInResult checkIn(CheckInCommand command) {
         VehicleProfile vehicle = vehicleQueryService.getProfile(command.vehicleId());
         checkInRecorder.record(vehicle.vehicleId(), command);
-        TargetVehicleCommand target = new TargetVehicleCommand(
-                vehicle.externalId(),
-                vehicle.model(),
-                vehicle.hwVersion(),
-                vehicle.region(),
-                vehicle.factory(),
-                command.currentVersion());
+        TargetVehicleCommand target =
+                new TargetVehicleCommand(vehicle.externalId(), vehicle.attributes(), command.currentVersion());
         Optional<Long> campaignId = campaignTargetingService.findTargetCampaignId(target, clock.instant());
         CheckInResult result = new CheckInResult(campaignId, checkInProperties.intervalSeconds());
         logCheckIn(vehicle.vehicleId(), command.currentVersion(), result);

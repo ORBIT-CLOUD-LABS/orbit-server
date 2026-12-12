@@ -174,7 +174,9 @@ public class CampaignTargetingService {
         RolloutStageTally tally = rolloutResultCounter.count(campaign, rollout, audience, reported);
         pendingTargets(campaign, unreported)
                 .forEach(vehicle -> tally.addPending(
-                        campaign.rolloutBucketOf(vehicle.externalId()), vehicle.region(), vehicle.factory()));
+                        campaign.rolloutBucketOf(vehicle.externalId()),
+                        vehicle.attributes().region(),
+                        vehicle.attributes().factory()));
         List<StageProgress> stages = IntStream.rangeClosed(1, tally.stageCount())
                 .mapToObj(stage -> StageProgress.of(
                         stage,
