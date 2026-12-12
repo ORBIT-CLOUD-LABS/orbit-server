@@ -19,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
@@ -146,8 +147,23 @@ class GlobalExceptionHandlerTest {
         assertThat(output.getOut()).contains("예상하지 못한 서버 오류");
     }
 
+    @Test
+    @DisplayName("#261: 다시 시도해도 데드락으로 롤백되면 409 CONFLICT 로 응답하고 서버 오류 로그를 남기지 않는다")
+    void respondsConflictForDeadlock(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/deadlock"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.CONFLICT.getCode()));
+
+        assertThat(output.getOut()).doesNotContain("예상하지 못한 서버 오류");
+    }
+
     @RestController
     static class ThrowingController {
+
+        @GetMapping("/deadlock")
+        void throwDeadlock() {
+            throw new CannotAcquireLockException("Deadlock found when trying to get lock; try restarting transaction");
+        }
 
         @GetMapping("/connection-unavailable")
         void throwDataAccessResourceFailure() {

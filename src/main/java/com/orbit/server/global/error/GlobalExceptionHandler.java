@@ -5,6 +5,7 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.TransactionException;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
@@ -99,6 +100,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(DataIntegrityViolationException e) {
         log.warn("데이터 무결성 제약 위반으로 요청이 충돌했습니다: exception={}", e.getClass().getSimpleName());
+        return respond(CommonErrorCode.CONFLICT);
+    }
+
+    // 데드락은 코드 결함이 아니라 동시 요청끼리의 충돌이라, 같은 요청을 다시 보내면 되는 409 로 구분한다.
+    // 다시 시도하는 서비스(차량 등록)는 재시도 후에도 남은 데드락만 여기로 온다. 잠금 대기 시간 초과(PessimisticLockingFailureException)는
+    // 다른 원인일 수 있어 지금처럼 500 으로 둔다 (#261)
+    @ExceptionHandler(CannotAcquireLockException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDeadlock(CannotAcquireLockException e) {
+        log.warn("동시 요청과 데드락이 나 요청을 처리하지 못했습니다: exception={}", e.getClass().getSimpleName());
         return respond(CommonErrorCode.CONFLICT);
     }
 
