@@ -27,6 +27,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 @Slf4j
 @RestControllerAdvice
@@ -35,6 +36,9 @@ public class GlobalExceptionHandler {
     // 출처: Hibernate 7.4 JdbcCoordinatorImpl.determineRemainingTransactionTimeOutPeriod. 문장이 바뀌면
     // HibernateTransactionTimeoutTest 가 실패한다
     private static final String HIBERNATE_TRANSACTION_TIMEOUT = "Transaction timeout expired";
+
+    private static final DisconnectedClientHelper DISCONNECTED_CLIENT_HELPER =
+            new DisconnectedClientHelper("com.orbit.server.global.error.DisconnectedClient");
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException e) {
@@ -133,8 +137,14 @@ public class GlobalExceptionHandler {
         return handleUnexpected(e);
     }
 
+    // 응답을 쓰는 중 클라이언트가 연결을 끊은 것(Broken pipe 등)은 서버 오류가 아니다. 끊긴 연결에 본문을 쓰면 다시 실패하므로 응답을 쓰지 않는다.
+    // 감싸는 예외(HttpMessageNotWritableException 등)가 정해져 있지 않아 Spring 의 ResponseEntityExceptionHandler 처럼 원인 체인으로 판별하고,
+    // 에러 로그 집계에 잡히지 않도록 전용 로거에 DEBUG 로만 남긴다(#253)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
+        if (DISCONNECTED_CLIENT_HELPER.checkAndLogClientDisconnectedException(e)) {
+            return null;
+        }
         log.error("예상하지 못한 서버 오류가 발생했습니다.", e);
         return respond(CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
