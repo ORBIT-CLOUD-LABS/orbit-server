@@ -11,6 +11,7 @@ import com.orbit.server.global.error.InvalidValueException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -143,9 +144,12 @@ class VehicleRegistrationConcurrencyTest {
                 .isZero();
     }
 
+    // 지운 차량의 식별자를 다시 쓰면 아직 정리(purge)되지 않은 삭제 표시 레코드 때문에 처음 등록이 아닌 경합을 검증하게 되므로,
+    // 테스트마다 새 식별자를 쓴다. 식별자끼리는 이웃하게 두어 같은 인덱스 gap 을 두고 겹치게 한다 (#261)
     private List<RegisterVehicleCommand> differentVehicles() {
+        String prefix = "new-vehicle-" + UUID.randomUUID() + "-";
         return IntStream.range(0, VEHICLE_COUNT)
-                .mapToObj(i -> new RegisterVehicleCommand(new VehicleExternalId("new-vehicle-" + i), SPEC, "1.0.0"))
+                .mapToObj(i -> new RegisterVehicleCommand(new VehicleExternalId(prefix + i), SPEC, "1.0.0"))
                 .toList();
     }
 
