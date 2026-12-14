@@ -2,6 +2,8 @@ package com.orbit.server.domain.update.infra.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,21 @@ class UrlSigningPropertiesTest {
                 .withPropertyValues(KEY_ID + "v1", SECRET + VALID_SECRET)
                 .run(context -> assertThat(context.getBean(UrlSigningProperties.class))
                         .isEqualTo(new UrlSigningProperties("v1", VALID_SECRET)));
+    }
+
+    @Test
+    @DisplayName("서버가 시작될 때 서명 키 버전을 INFO 로 남기고 비밀 값은 남기지 않는다")
+    void logsKeyIdWithoutSecretOnStartup() {
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(UrlSigningConfig.class)) {
+            contextRunner
+                    .withPropertyValues(KEY_ID + "v1", SECRET + VALID_SECRET)
+                    .run(context -> assertThat(context).hasNotFailed());
+
+            assertThat(captor.levelOf("다운로드 URL 서명 키를 읽었습니다")).isEqualTo(Level.INFO);
+            assertThat(captor.formattedMessageOf("다운로드 URL 서명 키를 읽었습니다"))
+                    .contains("keyId=v1")
+                    .doesNotContain(VALID_SECRET);
+        }
     }
 
     @Test

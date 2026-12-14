@@ -35,6 +35,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -72,7 +73,8 @@ class RolloutPromotionServiceTest {
     @Test
     @DisplayName("#191: 승격하면 다음 단계·시작 시각·마지막 변경 사유를 저장하고 상세를 돌려준다")
     void promotesToNextStage() {
-        Instant before = clock.instant();
+        // 저장 컬럼(DATETIME(3))은 밀리초까지만 남으므로 기준도 밀리초로 맞춘다. 그대로 두면 같은 밀리초 안에서 저장값이 앞서 보인다 (#259)
+        Instant before = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         Long campaignId = saveAndClear(RolloutPolicyFixture.ratio(), currentPeriod());
 
         CampaignDetail detail = service.promote(campaignId, 1);

@@ -150,7 +150,10 @@ public class Campaign {
      */
     public boolean includesAtCurrentStage(String externalId, TargetVehicle vehicle) {
         return getRollout()
-                .map(rollout -> rollout.includes(rolloutBucketOf(externalId), vehicle.region(), vehicle.factory()))
+                .map(rollout -> rollout.includes(
+                        rolloutBucketOf(externalId),
+                        vehicle.attributes().region(),
+                        vehicle.attributes().factory()))
                 .orElse(true);
     }
 

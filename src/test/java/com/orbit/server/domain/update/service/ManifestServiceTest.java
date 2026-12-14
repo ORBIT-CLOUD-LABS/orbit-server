@@ -106,6 +106,19 @@ class ManifestServiceTest {
     }
 
     @Test
+    @DisplayName("매니페스트 발급 로그에 다운로드 URL 만료 시각을 남겨 Edge 의 410 원인을 가릴 수 있게 한다")
+    void logsUrlExpiresAt() {
+        Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
+
+        try (LogKeyValueCaptor captor = LogKeyValueCaptor.of(ManifestService.class)) {
+            service.issue(VEHICLE_ID, campaignId);
+
+            assertThat(captor.formattedMessageOf("매니페스트를 발급했습니다"))
+                    .contains("urlExpiresAt=" + NOW.plus(Duration.ofHours(1)));
+        }
+    }
+
+    @Test
     @DisplayName("MANIFEST-REQ-001: 대상 차량에 파일 정보와 Edge 다운로드 URL 을 발급한다")
     void issuesManifest() {
         Long campaignId = registerCampaign("1.0.1", periodAround(NOW));

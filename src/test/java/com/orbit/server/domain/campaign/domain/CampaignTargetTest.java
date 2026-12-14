@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.orbit.server.domain.shared.VehicleAttributes;
 import com.orbit.server.global.error.InvalidValueException;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -99,7 +100,7 @@ class CampaignTargetTest {
         assertThat(target.includes(vehicle("model-a", "hw-1", "KR", "UNKNOWN"))).isFalse();
     }
 
-    private TargetVehicle vehicle(String model, String hwVersion, String region, String factory) {
-        return new TargetVehicle(model, hwVersion, region, factory, "1.0.0");
+    private VehicleAttributes vehicle(String model, String hwVersion, String region, String factory) {
+        return new VehicleAttributes(model, hwVersion, region, factory);
     }
 }

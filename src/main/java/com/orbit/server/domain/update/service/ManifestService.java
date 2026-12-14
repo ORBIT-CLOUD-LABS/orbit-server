@@ -1,8 +1,8 @@
 package com.orbit.server.domain.update.service;
 
 import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
+import com.orbit.server.domain.campaign.dto.command.TargetVehicleCommand;
 import com.orbit.server.domain.campaign.service.CampaignTargetingService;
-import com.orbit.server.domain.campaign.service.TargetVehicleCriteria;
 import com.orbit.server.domain.update.dto.result.EdgeAssignment;
 import com.orbit.server.domain.update.dto.result.ManifestResult;
 import com.orbit.server.domain.update.dto.result.ManifestVehicleState;
@@ -51,28 +51,28 @@ public class ManifestService {
     public ManifestResult issue(String vehicleId, Long campaignId) {
         VehicleProfile vehicle = vehicleQueryService.getProfile(vehicleId);
         ManifestVehicleState state = vehicleStateService.getManifestState(vehicle.vehicleId());
-        TargetVehicleCriteria target = new TargetVehicleCriteria(
+        TargetVehicleCommand target = new TargetVehicleCommand(
                 vehicle.externalId(),
-                vehicle.model(),
-                vehicle.hwVersion(),
-                vehicle.region(),
-                vehicle.factory(),
+                vehicle.attributes(),
                 state.currentVersion().value());
         // 적용 기간 판정과 URL 만료 시각이 같은 시각을 기준으로 하도록 한 번만 읽는다
         Instant now = clock.instant();
         ArtifactSummary artifact = campaignTargetingService.getTargetArtifact(campaignId, target, now);
         EdgeAssignment assignment = edgeAssigner.assign(state, artifact.path(), now);
+        // Edge 가 410 을 돌려줄 때 TTL 설정 때문인지 차량이 늦게 받아서인지 가릴 수 있게 URL 만료 시각을 함께 남긴다
         log.atInfo()
                 .addKeyValue(LogKeys.VEHICLE_ID, vehicle.vehicleId())
                 .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
                 .addKeyValue(LogKeys.EDGE_ID, assignment.edge().edgeId())
                 .log(
-                        "매니페스트를 발급했습니다: vehicleId={}, campaignId={}, version={}, edgeId={}, fallbackCount={}",
+                        "매니페스트를 발급했습니다: vehicleId={}, campaignId={}, version={}, edgeId={}, fallbackCount={},"
+                                + " urlExpiresAt={}",
                         vehicle.vehicleId(),
                         campaignId,
                         artifact.version(),
                         assignment.edge().edgeId(),
-                        assignment.fallbackUrls().size());
+                        assignment.fallbackUrls().size(),
+                        assignment.urlExpiresAt());
         return ManifestResult.of(campaignId, artifact, assignment);
     }
 }

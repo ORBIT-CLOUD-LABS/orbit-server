@@ -2,8 +2,10 @@ package com.orbit.server.domain.edge.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.within;
 
+import ch.qos.logback.classic.Level;
 import com.orbit.server.domain.edge.domain.Coordinates;
 import com.orbit.server.domain.edge.domain.Edge;
 import com.orbit.server.domain.edge.domain.Edges;
@@ -13,6 +15,8 @@ import com.orbit.server.domain.edge.exception.EdgeErrorCode;
 import com.orbit.server.domain.edge.service.config.EdgeHealthCheckProperties;
 import com.orbit.server.domain.edge.service.config.EdgeSelectionProperties;
 import com.orbit.server.global.error.BusinessException;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
+import com.orbit.server.global.logging.LogKeys;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -23,6 +27,8 @@ class EdgeSelectorTest {
 
     private static final int THRESHOLD = 3;
     private static final int FALLBACK_COUNT = 2;
+    private static final String SELECTION_LOG = "Edge 를 골랐습니다";
+    private static final String NO_HEALTHY_EDGE_LOG = "정상인 Edge 가 없어";
 
     private static final Edge SEOUL =
             new Edge("edge-seoul", "서울", URI.create("http://cdn.test:30081"), new Coordinates(37.5665, 126.9780));
@@ -127,6 +133,59 @@ class EdgeSelectorTest {
         assertThatThrownBy(selector::selectDefault)
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", EdgeErrorCode.NO_AVAILABLE_EDGE);
+    }
+
+    @Test
+    @DisplayName("#255: 위치로 고르면 고른 Edge 와 위치 기준이라는 근거를 DEBUG 로 남긴다")
+    void logsNearestBasisAtDebug() {
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(EdgeSelector.class)) {
+            selector.select(NEAR_BUSAN);
+
+            assertSelectionLog(logs, "edge-busan", "위치에서 가까운 순");
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 위치를 몰라 기본 Edge 로 고르면 그 근거를 DEBUG 로 남긴다")
+    void logsNoLocationBasisAtDebug() {
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(EdgeSelector.class)) {
+            selector.selectDefault();
+
+            assertSelectionLog(logs, "edge-daejeon", "위치를 몰라 기본 Edge 우선");
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 위치가 오래돼 기본 Edge 로 고르면 위치를 모를 때와 다른 근거를 DEBUG 로 남긴다")
+    void logsStaleLocationBasisAtDebug() {
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(EdgeSelector.class)) {
+            selector.select(nearBusan(LOCATION_MAX_AGE.plusMillis(1)));
+
+            assertSelectionLog(logs, "edge-daejeon", "위치가 유효 시간보다 오래돼 기본 Edge 우선");
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 정상 Edge 가 없어 고르지 못하면 Edge 별 상태를 WARN 으로 남긴다")
+    void logsEdgeStatesAtWarnWhenNoHealthyEdge() {
+        failTimes(SEOUL, THRESHOLD);
+        failTimes(DAEJEON, THRESHOLD);
+        failTimes(BUSAN, THRESHOLD);
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(EdgeSelector.class)) {
+            assertThatThrownBy(selector::selectDefault).isInstanceOf(BusinessException.class);
+
+            assertThat(logs.levelOf(NO_HEALTHY_EDGE_LOG)).isEqualTo(Level.WARN);
+            assertThat(logs.formattedMessageOf(NO_HEALTHY_EDGE_LOG))
+                    .endsWith("상태=[edge-seoul=비정상, edge-daejeon=비정상, edge-busan=비정상]");
+            assertThat(logs.countOf(SELECTION_LOG)).isZero();
+        }
+    }
+
+    private static void assertSelectionLog(LogKeyValueCaptor logs, String edgeId, String basis) {
+        assertThat(logs.levelOf(SELECTION_LOG)).isEqualTo(Level.DEBUG);
+        assertThat(logs.keyValuesOf(SELECTION_LOG)).containsExactly(entry(LogKeys.EDGE_ID, edgeId));
+        assertThat(logs.formattedMessageOf(SELECTION_LOG)).endsWith("근거=" + basis);
     }
 
     private static ObservedLocation nearBusan(Duration age) {

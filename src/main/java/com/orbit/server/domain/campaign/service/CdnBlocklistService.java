@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 쓰는 활성 캠페인이 하나라도 있으면 빠진다. 파일은 Artifact 에 있으므로 다른 컨텍스트인 Artifact 를 {@link ArtifactQueryService} 로
  * 읽는다. 파일은 차종×버전 수만큼만 쌓여 전체를 읽어 메모리에서 거른다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -42,7 +44,13 @@ public class CdnBlocklistService {
                 .filter(artifact -> !activeArtifactIds.contains(artifact.artifactId()))
                 .map(ArtifactSummary::path)
                 .toList();
-        return new CdnBlocklist(versionOf(artifacts), blockedPaths);
+        CdnBlocklist blocklist = new CdnBlocklist(versionOf(artifacts), blockedPaths);
+        // Edge Pod 수에 비례해 5초마다 불리므로 DEBUG 로만 남긴다. Edge 로그의 version 과 맞춰 같은 목록을 받았는지 본다
+        log.debug(
+                "CDN 차단 목록을 만들었습니다: version={}, 차단 경로={}건",
+                blocklist.version(),
+                blocklist.blockedPaths().size());
+        return blocklist;
     }
 
     // 차단 목록은 파일 등록과 캠페인 등록·상태 변경으로만 바뀌므로 그 시각들 중 가장 늦은 시각을 version 으로 쓴다.

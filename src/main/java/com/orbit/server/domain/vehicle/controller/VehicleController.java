@@ -4,6 +4,8 @@ import com.orbit.server.domain.vehicle.dto.request.RegisterVehicleRequest;
 import com.orbit.server.domain.vehicle.dto.response.VehicleRegistrationResponse;
 import com.orbit.server.domain.vehicle.dto.result.VehicleRegistrationResult;
 import com.orbit.server.domain.vehicle.service.VehicleRegistrationService;
+import com.orbit.server.global.error.CommonErrorCode;
+import com.orbit.server.global.openapi.ApiErrorCodes;
 import com.orbit.server.global.openapi.ApiTags;
 import com.orbit.server.global.response.ApiResponse;
 import com.orbit.server.global.response.SuccessCode;
@@ -43,6 +45,10 @@ public class VehicleController {
             responseCode = "200",
             description = "재등록. 기존 토큰은 폐기된다",
             useReturnTypeSchema = true)
+    // 같은 차량의 최초 등록이 동시에 왔거나, 다시 시도해도 동시 등록과 데드락이 난 경우. 차량은 같은 요청을 다시 보내면 된다 (#261)
+    @ApiErrorCodes(
+            type = CommonErrorCode.class,
+            codes = {"CONFLICT"})
     public ResponseEntity<ApiResponse<VehicleRegistrationResponse>> register(
             @Valid @RequestBody RegisterVehicleRequest request) {
         VehicleRegistrationResult result = vehicleRegistrationService.register(request.toCommand());

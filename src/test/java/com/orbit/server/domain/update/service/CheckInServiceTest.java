@@ -3,6 +3,7 @@ package com.orbit.server.domain.update.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
@@ -24,6 +25,8 @@ import com.orbit.server.domain.vehicle.domain.VehicleSpec;
 import com.orbit.server.domain.vehicle.dto.command.RegisterVehicleCommand;
 import com.orbit.server.domain.vehicle.service.VehicleRegistrationService;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
+import com.orbit.server.global.logging.LogKeys;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
@@ -52,6 +55,7 @@ class CheckInServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-10-01T12:00:00Z");
     private static final String VEHICLE_ID = "vehicle-001";
+    private static final String CHECK_IN_LOG = "체크인을 처리했습니다";
     private static final VehicleLocation SEOUL = new VehicleLocation(37.5665, 126.978);
     private static final VehicleLocation BUSAN = new VehicleLocation(35.1796, 129.0756);
 
@@ -277,6 +281,37 @@ class CheckInServiceTest {
                                 + " FROM vehicle_state s JOIN vehicle v ON v.id = s.vehicle_id WHERE v.external_id = :vehicleId")
                 .setParameter("vehicleId", VEHICLE_ID)
                 .getResultList();
+    }
+
+    @Test
+    @DisplayName("#255: 대상 캠페인이 있는 체크인은 차량·캠페인 ID 와 현재 버전을 DEBUG 로 남긴다")
+    void logsCheckInWithTargetCampaignAtDebug() {
+        Long campaignId = registerCampaign("1.0.1", periodAround(NOW));
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(CheckInService.class)) {
+            service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
+
+            assertThat(logs.levelOf(CHECK_IN_LOG)).isEqualTo(Level.DEBUG);
+            // 차량은 요청 경로의 외부 식별자가 아니라 다른 로그와 같은 내부 ID 로 남는다
+            assertThat(logs.keyValuesOf(CHECK_IN_LOG))
+                    .containsOnlyKeys(LogKeys.VEHICLE_ID, LogKeys.CAMPAIGN_ID)
+                    .hasEntrySatisfying(LogKeys.VEHICLE_ID, id -> assertThat(id).isInstanceOf(Long.class))
+                    .containsEntry(LogKeys.CAMPAIGN_ID, campaignId);
+            assertThat(logs.formattedMessageOf(CHECK_IN_LOG))
+                    .endsWith("현재 버전=1.0.0, 대상 캠페인 있음=true")
+                    .doesNotContain(VEHICLE_ID);
+        }
+    }
+
+    @Test
+    @DisplayName("#255: 대상 캠페인이 없는 체크인은 캠페인 ID 없이 대상 없음으로 남긴다")
+    void logsCheckInWithoutTargetCampaign() {
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(CheckInService.class)) {
+            service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0"));
+
+            assertThat(logs.keyValuesOf(CHECK_IN_LOG)).containsOnlyKeys(LogKeys.VEHICLE_ID);
+            assertThat(logs.formattedMessageOf(CHECK_IN_LOG)).endsWith("대상 캠페인 있음=false");
+        }
     }
 
     // 영속성 컨텍스트가 아닌 DB 에 실제로 저장된 상태를 확인한다

@@ -2,10 +2,12 @@ package com.orbit.server.domain.edge.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
 import com.orbit.server.domain.edge.domain.Coordinates;
 import com.orbit.server.domain.edge.domain.Edge;
 import com.orbit.server.domain.edge.domain.Edges;
 import com.orbit.server.domain.edge.service.config.EdgeHealthCheckProperties;
+import com.orbit.server.global.logging.LogKeyValueCaptor;
 import java.net.URI;
 import java.time.Duration;
 import java.util.HashSet;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test;
 class EdgeHealthCheckServiceTest {
 
     private static final int THRESHOLD = 3;
+    private static final String SUMMARY_LOG = "Edge 헬스체크를 마쳤습니다";
 
     private static final Edge SEOUL =
             new Edge("edge-seoul", "서울", URI.create("http://cdn.test:30081"), new Coordinates(37.5665, 126.9780));
@@ -60,6 +63,20 @@ class EdgeHealthCheckServiceTest {
         checkTimes(1);
 
         assertThat(board.healthyEdges()).containsExactly(SEOUL, BUSAN);
+    }
+
+    @Test
+    @DisplayName("#255: 확인을 마칠 때마다 정상 Edge 수와 비정상 Edge ID 를 DEBUG 로 요약한다")
+    void logsSummaryAtDebug() {
+        downEdges.add(BUSAN);
+        checkTimes(THRESHOLD - 1);
+
+        try (LogKeyValueCaptor logs = LogKeyValueCaptor.of(EdgeHealthCheckService.class)) {
+            checkTimes(1);
+
+            assertThat(logs.levelOf(SUMMARY_LOG)).isEqualTo(Level.DEBUG);
+            assertThat(logs.formattedMessageOf(SUMMARY_LOG)).endsWith("정상=1/2, 비정상=[edge-busan]");
+        }
     }
 
     private void checkTimes(int times) {
