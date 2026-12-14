@@ -59,17 +59,20 @@ public class ManifestService {
         Instant now = clock.instant();
         ArtifactSummary artifact = campaignTargetingService.getTargetArtifact(campaignId, target, now);
         EdgeAssignment assignment = edgeAssigner.assign(state, artifact.path(), now);
+        // Edge 가 410 을 돌려줄 때 TTL 설정 때문인지 차량이 늦게 받아서인지 가릴 수 있게 URL 만료 시각을 함께 남긴다
         log.atInfo()
                 .addKeyValue(LogKeys.VEHICLE_ID, vehicle.vehicleId())
                 .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
                 .addKeyValue(LogKeys.EDGE_ID, assignment.edge().edgeId())
                 .log(
-                        "매니페스트를 발급했습니다: vehicleId={}, campaignId={}, version={}, edgeId={}, fallbackCount={}",
+                        "매니페스트를 발급했습니다: vehicleId={}, campaignId={}, version={}, edgeId={}, fallbackCount={},"
+                                + " urlExpiresAt={}",
                         vehicle.vehicleId(),
                         campaignId,
                         artifact.version(),
                         assignment.edge().edgeId(),
-                        assignment.fallbackUrls().size());
+                        assignment.fallbackUrls().size(),
+                        assignment.urlExpiresAt());
         return ManifestResult.of(campaignId, artifact, assignment);
     }
 }
