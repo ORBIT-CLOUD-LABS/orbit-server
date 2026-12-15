@@ -186,6 +186,48 @@ class VehicleStatusViewRepositoryTest {
     }
 
     @Test
+    @DisplayName("MONITORING-REQ-004: 차량이 알려 준 업데이트 진행 단계와 받는 중인 캠페인을 응답한다")
+    void returnsUpdateProgress() {
+        Long vehicleId = insertVehicle("vehicle-001");
+        reportProgress(vehicleId, "DOWNLOADING", firstCampaignId);
+
+        VehicleStatusSnapshot snapshot = vehicleStatusViewRepository.findSnapshot();
+
+        assertThat(snapshot.vehicles()).singleElement().satisfies(status -> {
+            assertThat(status.updateProgress()).isEqualTo("DOWNLOADING");
+            assertThat(status.progressCampaignId()).isEqualTo(firstCampaignId);
+        });
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-004: 진행 상태를 알 수 없는 차량은 진행 단계와 캠페인을 비워서 응답한다")
+    void returnsVehicleWithoutUpdateProgress() {
+        insertVehicle("vehicle-001");
+
+        VehicleStatusSnapshot snapshot = vehicleStatusViewRepository.findSnapshot();
+
+        assertThat(snapshot.vehicles()).singleElement().satisfies(status -> {
+            assertThat(status.updateProgress()).isNull();
+            assertThat(status.progressCampaignId()).isNull();
+        });
+    }
+
+    @Test
+    @DisplayName("MONITORING-REQ-001: 변경분도 업데이트 진행 단계와 받는 중인 캠페인을 응답한다")
+    void returnsChangesWithUpdateProgress() {
+        Long vehicleId = insertVehicle("vehicle-001");
+        reportProgress(vehicleId, "INSTALLING", firstCampaignId);
+        changeStateAt(vehicleId, LATER);
+
+        VehicleStatusChanges changes = vehicleStatusViewRepository.findChangesSince(EARLIER);
+
+        assertThat(changes.vehicles()).singleElement().satisfies(status -> {
+            assertThat(status.updateProgress()).isEqualTo("INSTALLING");
+            assertThat(status.progressCampaignId()).isEqualTo(firstCampaignId);
+        });
+    }
+
+    @Test
     @DisplayName("MONITORING-REQ-004: 전체 차량을 vehicleId 오름차순으로 응답한다")
     void returnsAllVehiclesOrderedByVehicleId() {
         insertVehicle("vehicle-002");
@@ -408,6 +450,15 @@ class VehicleStatusViewRepositoryTest {
                 .setParameter("vehicleId", vehicleId)
                 .setParameter("campaignId", campaignId)
                 .setParameter("reportedAt", reportedAt)
+                .executeUpdate();
+    }
+
+    private void reportProgress(Long vehicleId, String stage, Long campaignId) {
+        em.createNativeQuery("UPDATE vehicle_state SET update_progress = :stage, progress_campaign_id = :campaignId"
+                        + " WHERE vehicle_id = :vehicleId")
+                .setParameter("stage", stage)
+                .setParameter("campaignId", campaignId)
+                .setParameter("vehicleId", vehicleId)
                 .executeUpdate();
     }
 

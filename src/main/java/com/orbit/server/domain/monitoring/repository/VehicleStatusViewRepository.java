@@ -88,7 +88,8 @@ public interface VehicleStatusViewRepository extends Repository<VehicleStatusVie
             select new com.orbit.server.domain.monitoring.dto.projection.VehicleStatus(
                 s.vehicleId, s.model, s.currentVersion, s.lastSeenAt, s.updatedAt,
                 s.campaignId, s.lastResult, s.failureReason,
-                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId)
+                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId,
+                s.updateProgress, s.progressCampaignId)
             from VehicleStatusView s
             order by s.vehicleId
             """)
@@ -102,7 +103,8 @@ public interface VehicleStatusViewRepository extends Repository<VehicleStatusVie
             select new com.orbit.server.domain.monitoring.dto.projection.VehicleStatus(
                 s.vehicleId, s.model, s.currentVersion, s.lastSeenAt, s.updatedAt,
                 s.campaignId, s.lastResult, s.failureReason,
-                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId)
+                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId,
+                s.updateProgress, s.progressCampaignId)
             from VehicleStatusView s
             where s.updatedAt > :since
             order by s.vehicleId

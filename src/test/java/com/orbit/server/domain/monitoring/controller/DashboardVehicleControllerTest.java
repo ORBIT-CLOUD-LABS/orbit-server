@@ -77,7 +77,9 @@ class DashboardVehicleControllerTest {
                 "HASH_MISMATCH",
                 new VehicleLastLocation(37.5665, 126.978, Instant.parse(LAST_SEEN_AT)),
                 "edge-seoul",
-                "edge-daejeon");
+                "edge-daejeon",
+                "DOWNLOADING",
+                2L);
         given(vehicleStatusQueryService.getSnapshot())
                 .willReturn(new VehicleStatusSnapshot(Instant.parse(AS_OF), List.of(vehicle)));
 
@@ -99,14 +101,28 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.vehicles[0].location.longitude").value(126.978))
                 .andExpect(jsonPath("$.data.vehicles[0].location.updatedAt").value(LAST_SEEN_AT))
                 .andExpect(jsonPath("$.data.vehicles[0].assignedEdgeId").value("edge-seoul"))
-                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value("edge-daejeon"));
+                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value("edge-daejeon"))
+                .andExpect(jsonPath("$.data.vehicles[0].updateProgress").value("DOWNLOADING"))
+                .andExpect(jsonPath("$.data.vehicles[0].progressCampaignId").value(2));
     }
 
     @Test
     @DisplayName("MONITORING-REQ-004: 업데이트 결과·위치·Edge 가 없는 차량은 해당 필드를 null 로 응답한다")
     void respondsNullFieldsWithoutUpdateResultAndLocation() throws Exception {
         VehicleStatus vehicle = new VehicleStatus(
-                "vehicle-001", "model-a", "1.0.0", null, Instant.parse(UPDATED_AT), null, null, null, null, null, null);
+                "vehicle-001",
+                "model-a",
+                "1.0.0",
+                null,
+                Instant.parse(UPDATED_AT),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         given(vehicleStatusQueryService.getSnapshot())
                 .willReturn(new VehicleStatusSnapshot(Instant.parse(AS_OF), List.of(vehicle)));
 
@@ -118,7 +134,9 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.vehicles[0].failureReason").value(nullValue()))
                 .andExpect(jsonPath("$.data.vehicles[0].location").value(nullValue()))
                 .andExpect(jsonPath("$.data.vehicles[0].assignedEdgeId").value(nullValue()))
-                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value(nullValue()));
+                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value(nullValue()))
+                .andExpect(jsonPath("$.data.vehicles[0].updateProgress").value(nullValue()))
+                .andExpect(jsonPath("$.data.vehicles[0].progressCampaignId").value(nullValue()));
     }
 
     @Test
