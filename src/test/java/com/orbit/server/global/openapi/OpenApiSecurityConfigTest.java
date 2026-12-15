@@ -72,6 +72,7 @@ class OpenApiSecurityConfigTest {
     @ParameterizedTest
     @CsvSource({
         "/api/v1/internal/cdn/blocklist, get, cdnEdgeToken",
+        "/api/v1/internal/cdn/purges, get, cdnEdgeToken",
         "/api/v1/admin/artifacts, post, adminToken",
         "/api/v1/admin/artifacts/{artifactId}, get, adminToken",
         "/api/v1/admin/campaigns, get, adminToken",
@@ -94,6 +95,7 @@ class OpenApiSecurityConfigTest {
     @ParameterizedTest
     @CsvSource({
         "/api/v1/internal/cdn/blocklist, get, UNAUTHORIZED",
+        "/api/v1/internal/cdn/purges, get, UNAUTHORIZED",
         "/api/v1/admin/artifacts, post, AUTHENTICATION_REQUIRED",
         "/api/v1/dashboard/vehicles, get, AUTHENTICATION_REQUIRED",
         "/api/v1/vehicles/register, post, INVALID_ENROLLMENT_KEY",
