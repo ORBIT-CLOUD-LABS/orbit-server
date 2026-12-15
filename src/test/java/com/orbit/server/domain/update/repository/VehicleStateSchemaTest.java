@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-/** [Phase2] 위치·배정 Edge 컬럼의 DB 제약을 엔티티 검증을 거치지 않고 SQL 로 검증한다. */
+/** [Phase2] 위치·배정 Edge 컬럼과 업데이트 진행 상태 컬럼의 DB 제약을 엔티티 검증을 거치지 않고 SQL 로 검증한다. */
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
@@ -77,6 +77,47 @@ class VehicleStateSchemaTest {
     void rejectsPartialLocation() {
         assertThatThrownBy(() -> update("latitude = 37.5665, longitude = 126.978"))
                 .isInstanceOf(PersistenceException.class);
+    }
+
+    @Test
+    @DisplayName("기존 상태 행은 업데이트 진행 상태 없이 그대로 쓸 수 있다")
+    void allowsStateWithoutUpdateProgress() {
+        assertThat(progress()).isEqualTo("null:null");
+    }
+
+    @Test
+    @DisplayName("업데이트 중이면 진행 단계와 캠페인을 함께 저장한다")
+    void storesUpdateProgressWithCampaign() {
+        update("update_progress = 'DOWNLOADING', progress_campaign_id = 7");
+
+        assertThat(progress()).isEqualTo("DOWNLOADING:7");
+    }
+
+    @Test
+    @DisplayName("정의하지 않은 진행 단계는 저장하지 않는다")
+    void rejectsUndefinedUpdateProgress() {
+        assertThatThrownBy(() -> update("update_progress = 'REBOOTING'")).isInstanceOf(PersistenceException.class);
+    }
+
+    @Test
+    @DisplayName("대기 중인 차량에는 진행 중인 캠페인을 저장하지 않는다")
+    void rejectsCampaignWhenIdle() {
+        assertThatThrownBy(() -> update("update_progress = 'IDLE', progress_campaign_id = 7"))
+                .isInstanceOf(PersistenceException.class);
+    }
+
+    @Test
+    @DisplayName("진행 단계를 알 수 없는 차량에는 진행 중인 캠페인을 저장하지 않는다")
+    void rejectsCampaignWhenProgressUnknown() {
+        assertThatThrownBy(() -> update("progress_campaign_id = 7")).isInstanceOf(PersistenceException.class);
+    }
+
+    private String progress() {
+        Object[] row = (Object[]) em.createNativeQuery(
+                        "SELECT update_progress, progress_campaign_id FROM vehicle_state WHERE vehicle_id = :id")
+                .setParameter("id", vehicleId)
+                .getSingleResult();
+        return row[0] + ":" + row[1];
     }
 
     private void update(String assignments) {
