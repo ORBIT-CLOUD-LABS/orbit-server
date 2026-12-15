@@ -83,14 +83,12 @@ public class VehicleStateService {
     // 모르는 값은 차량과 서버의 계약이 어긋난 것이라 WARN 으로 드러낸다. 차량이 보낸 원문은 길이·내용을 믿을 수 없으므로 남기지 않는다.
     // lastUpdate 와 달리 체크인마다 다시 오므로, 어긋난 차량 수만큼 체크인 주기마다 남는다
     private static VehicleProgress toProgress(Long vehicleId, ReportProgressCommand progress) {
-        try {
-            return progress.toProgress();
-        } catch (InvalidValueException e) {
+        return progress.toProgress().orElseGet(() -> {
             log.atWarn()
                     .addKeyValue(LogKeys.VEHICLE_ID, vehicleId)
                     .log("모르는 업데이트 진행 상태를 알 수 없음으로 기록합니다: vehicleId={}", vehicleId);
             return VehicleProgress.UNKNOWN;
-        }
+        });
     }
 
     /**
