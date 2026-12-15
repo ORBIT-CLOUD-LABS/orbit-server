@@ -1,5 +1,6 @@
 package com.orbit.server.domain.update.service;
 
+import static com.orbit.server.domain.update.dto.command.ReportProgressCommand.NOT_REPORTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -195,8 +196,8 @@ class CheckInServiceTest {
         ReportUpdateResultCommand report =
                 new ReportUpdateResultCommand(campaignId, "SUCCEEDED", null, null, NOW.toString(), null);
 
-        CheckInResult result =
-                service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.1", Optional.empty(), Optional.of(report)));
+        CheckInResult result = service.checkIn(
+                new CheckInCommand(VEHICLE_ID, "1.0.1", Optional.empty(), Optional.of(report), NOT_REPORTED));
 
         assertThat(updateResultsOf(campaignId)).containsExactly("SUCCEEDED");
         assertThat(stateOf()).containsExactly("1.0.1:true");
@@ -219,8 +220,8 @@ class CheckInServiceTest {
         ReportUpdateResultCommand report =
                 new ReportUpdateResultCommand(Long.MAX_VALUE, "SUCCEEDED", null, null, NOW.toString(), null);
 
-        CheckInResult result =
-                service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.1", Optional.empty(), Optional.of(report)));
+        CheckInResult result = service.checkIn(
+                new CheckInCommand(VEHICLE_ID, "1.0.1", Optional.empty(), Optional.of(report), NOT_REPORTED));
 
         assertThat(result.nextCheckInSeconds()).isEqualTo(30);
         assertThat(stateOf()).containsExactly("1.0.1:true");
@@ -233,8 +234,8 @@ class CheckInServiceTest {
         ReportUpdateResultCommand report =
                 new ReportUpdateResultCommand(campaignId, "FAILED", null, null, NOW.toString(), null);
 
-        CheckInResult result =
-                service.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0", Optional.empty(), Optional.of(report)));
+        CheckInResult result = service.checkIn(
+                new CheckInCommand(VEHICLE_ID, "1.0.0", Optional.empty(), Optional.of(report), NOT_REPORTED));
 
         assertThat(result.targetCampaignId()).contains(campaignId);
         assertThat(stateOf()).containsExactly("1.0.0:true");
@@ -268,7 +269,7 @@ class CheckInServiceTest {
     }
 
     private static CheckInCommand checkInWithLocation(VehicleLocation location) {
-        return new CheckInCommand(VEHICLE_ID, "1.0.1", Optional.of(location), Optional.empty());
+        return new CheckInCommand(VEHICLE_ID, "1.0.1", Optional.of(location), Optional.empty(), NOT_REPORTED);
     }
 
     // 영속성 컨텍스트가 아닌 DB 에 실제로 저장된 위치를 확인한다
