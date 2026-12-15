@@ -336,6 +336,48 @@ class CheckInControllerTest {
         assertThat(updateResults()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"DOWNLOADING", "INSTALLING"})
+    @DisplayName("VEHICLE-REQ-001: 업데이트 중인 차량의 진행 단계와 받는 중인 캠페인을 기록한다")
+    void recordsUpdateProgress(String status) throws Exception {
+        checkInWithProgress("""
+                        "status": "%s", "campaignId": 7""".formatted(status)).andExpect(status().isOk());
+
+        assertThat(progresses()).containsExactly(status + ":7");
+    }
+
+    @Test
+    @DisplayName("VEHICLE-REQ-001: 대기 중인 차량이 보낸 캠페인은 받는 중으로 보이지 않도록 버린다")
+    void dropsCampaignOfIdleVehicle() throws Exception {
+        checkInWithProgress("""
+                        "status": "IDLE", "campaignId": 7""").andExpect(status().isOk());
+
+        assertThat(progresses()).containsExactly("IDLE:null");
+    }
+
+    @Test
+    @DisplayName("VEHICLE-REQ-001: 진행 상태를 보내지 않는 구버전 차량은 이전 상태를 지우고 알 수 없음으로 기록한다")
+    void clearsProgressOfVehicleWithoutStatus() throws Exception {
+        checkInWithProgress("""
+                        "status": "DOWNLOADING", "campaignId": 7""").andExpect(status().isOk());
+
+        checkIn(VEHICLE_ID, token, "1.0.0").andExpect(status().isOk());
+
+        assertThat(progresses()).containsExactly("null:null");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"REBOOTING\"", "\"downloading\"", "\"\"", "123"})
+    @DisplayName("VEHICLE-REQ-001: 모르는 진행 상태는 알 수 없음으로 기록하고 체크인에 200 으로 응답한다")
+    void recordsUnknownProgressAsUnknown(String status) throws Exception {
+        checkInWithProgress("""
+                        "status": %s, "campaignId": 7""".formatted(status))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nextCheckInSeconds").value(30));
+
+        assertThat(progresses()).containsExactly("null:null");
+    }
+
     private ResultActions checkIn(String vehicleId, String vehicleToken, String currentVersion) throws Exception {
         return mockMvc.perform(post(URL, vehicleId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + vehicleToken)
@@ -359,6 +401,27 @@ class CheckInControllerTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    // progress 는 요청 JSON 에 그대로 넣을 필드들이다
+    private ResultActions checkInWithProgress(String progress) throws Exception {
+        String body = """
+                {"currentVersion": "1.0.0", %s}""".formatted(progress);
+        return mockMvc.perform(post(URL, VEHICLE_ID)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    // 영속성 컨텍스트가 아닌 DB 에 실제로 기록된 진행 상태를 확인한다
+    @SuppressWarnings("unchecked")
+    private List<String> progresses() {
+        em.flush();
+        return em.createNativeQuery(
+                        "SELECT CONCAT_WS(':', IFNULL(s.update_progress, 'null'), IFNULL(s.progress_campaign_id, 'null'))"
+                                + " FROM vehicle_state s JOIN vehicle v ON v.id = s.vehicle_id WHERE v.external_id = :vehicleId")
+                .setParameter("vehicleId", VEHICLE_ID)
+                .getResultList();
     }
 
     @SuppressWarnings("unchecked")

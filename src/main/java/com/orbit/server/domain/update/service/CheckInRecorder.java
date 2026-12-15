@@ -30,7 +30,7 @@ class CheckInRecorder {
     // 결과가 기록되면 vehicle_state.updated_at 도 함께 바뀌어야 SSE 변경분에 잡히므로, 체크인 트랜잭션 밖에서는 부르지 못하게 한다
     @Transactional(propagation = Propagation.MANDATORY)
     void record(Long vehicleId, CheckInCommand command) {
-        vehicleStateService.recordCheckIn(vehicleId, command.currentVersion());
+        vehicleStateService.recordCheckIn(vehicleId, command.currentVersion(), command.progress());
         command.location().ifPresent(location -> vehicleStateService.recordLocation(vehicleId, location));
         command.lastUpdate().ifPresent(report -> updateResultService.record(vehicleId, report));
     }
