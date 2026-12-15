@@ -29,8 +29,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
-// 커밋 뒤 동작을 확인하느라 트랜잭션 롤백에 기대지 않으므로 지운다
-@Sql(statements = "DELETE FROM artifact", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+// 커밋 뒤 동작을 확인하느라 트랜잭션 롤백에 기대지 않으므로 지운다. 삭제가 커밋되면 퍼지 기록(#269)도 남으므로 함께 지운다
+@Sql(
+        statements = {"DELETE FROM cdn_purge", "DELETE FROM artifact"},
+        executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ArtifactDeletedListenerTest {
 
     @MockitoBean

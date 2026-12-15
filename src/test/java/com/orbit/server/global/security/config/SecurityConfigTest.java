@@ -46,6 +46,7 @@ class SecurityConfigTest {
     private static final String CDN_EDGE_TOKEN = "test-cdn-edge-token";
     private static final String CDN_EDGE_TOKEN_HEADER = CdnEdgeTokenAuthenticationFilter.TOKEN_HEADER;
     private static final String CDN_EDGE_INTERNAL_URL = "/api/v1/internal/cdn/blocklist";
+    private static final String CDN_PURGES_URL = "/api/v1/internal/cdn/purges";
     private static final String WRONG_TOKEN = "wrong-admin-token";
 
     private static final String ADMIN_URL = "/api/v1/admin/artifacts";
@@ -344,9 +345,18 @@ class SecurityConfigTest {
     }
 
     @Test
-    @DisplayName("#209: Edge 토큰이 없으면 Edge 내부 경로에 401 UNAUTHORIZED 로 응답한다")
-    void rejectsCdnEdgeInternalPathWithoutToken() throws Exception {
-        mockMvc.perform(get(CDN_EDGE_INTERNAL_URL))
+    @DisplayName("#269: Edge 토큰이 맞으면 퍼지 목록 API 를 처리한다")
+    void allowsCdnPurgesWithValidToken() throws Exception {
+        mockMvc.perform(get(CDN_PURGES_URL).header(CDN_EDGE_TOKEN_HEADER, CDN_EDGE_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paths").isArray());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {CDN_EDGE_INTERNAL_URL, CDN_PURGES_URL})
+    @DisplayName("#209, #269: Edge 토큰이 없으면 Edge 내부 경로에 401 UNAUTHORIZED 로 응답한다")
+    void rejectsCdnEdgeInternalPathWithoutToken(String url) throws Exception {
+        mockMvc.perform(get(url))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(AuthErrorCode.UNAUTHORIZED.getCode()));
     }
