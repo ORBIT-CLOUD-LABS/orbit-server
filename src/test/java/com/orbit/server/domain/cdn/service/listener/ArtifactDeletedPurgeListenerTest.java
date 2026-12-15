@@ -61,7 +61,9 @@ class ArtifactDeletedPurgeListenerTest {
 
         artifactDeletionService.delete(artifact.getId());
 
-        assertThat(cdnPurgeRepository.findAll()).extracting(CdnPurge::getPath).containsExactly(path(artifact));
+        assertThat(cdnPurgeRepository.findAll())
+                .extracting(CdnPurge::getPath)
+                .containsExactly(artifact.getFile().path());
     }
 
     @Test
@@ -92,9 +94,5 @@ class ArtifactDeletedPurgeListenerTest {
 
     private Artifact save() {
         return artifactRepository.save(ArtifactFixture.of("model-a", "1.0.0"));
-    }
-
-    private static String path(Artifact artifact) {
-        return artifact.getFile().path();
     }
 }
