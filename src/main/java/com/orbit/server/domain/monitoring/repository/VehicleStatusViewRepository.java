@@ -65,7 +65,8 @@ public interface VehicleStatusViewRepository extends Repository<VehicleStatusVie
             select new com.orbit.server.domain.monitoring.dto.projection.VehicleDetail(
                 s.vehicleId, s.model, s.hwVersion, s.region, s.factory, s.currentVersion, s.lastSeenAt, s.updatedAt,
                 s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId,
-                s.campaignId, s.lastResult, s.failureReason, s.failureDetail, s.downloadedEdgeId, s.finishedAt)
+                s.campaignId, s.lastResult, s.failureReason, s.failureDetail, s.downloadedEdgeId, s.finishedAt,
+                s.updateProgress, s.progressCampaignId)
             from VehicleStatusView s
             where s.vehicleId = :vehicleId
             """)
@@ -88,7 +89,8 @@ public interface VehicleStatusViewRepository extends Repository<VehicleStatusVie
             select new com.orbit.server.domain.monitoring.dto.projection.VehicleStatus(
                 s.vehicleId, s.model, s.currentVersion, s.lastSeenAt, s.updatedAt,
                 s.campaignId, s.lastResult, s.failureReason,
-                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId)
+                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId,
+                s.updateProgress, s.progressCampaignId)
             from VehicleStatusView s
             order by s.vehicleId
             """)
@@ -102,7 +104,8 @@ public interface VehicleStatusViewRepository extends Repository<VehicleStatusVie
             select new com.orbit.server.domain.monitoring.dto.projection.VehicleStatus(
                 s.vehicleId, s.model, s.currentVersion, s.lastSeenAt, s.updatedAt,
                 s.campaignId, s.lastResult, s.failureReason,
-                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId)
+                s.latitude, s.longitude, s.locationUpdatedAt, s.assignedEdgeId, s.downloadedEdgeId,
+                s.updateProgress, s.progressCampaignId)
             from VehicleStatusView s
             where s.updatedAt > :since
             order by s.vehicleId

@@ -5,7 +5,8 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * 대시보드의 차량 상세. 차량 상태에 HW 버전·지역·생산 공장과 [Phase2] 위치·배정 Edge, 최근 결과의 실패 상세·종료 시각을 더한다.
+ * 대시보드의 차량 상세. 차량 상태에 HW 버전·지역·생산 공장과 [Phase2] 위치·배정 Edge, 최근 결과의 실패 상세·종료 시각, 업데이트 진행
+ * 상태를 더한다.
  *
  * @param vehicleId 차량이 보내는 식별자
  * @param model 차종
@@ -18,6 +19,8 @@ import java.util.Optional;
  * @param location [Phase2] 마지막 위치. 위치를 받은 적 없으면 null
  * @param assignedEdgeId [Phase2] 매니페스트가 마지막으로 배정한 Edge. 배정한 적 없으면 null
  * @param lastUpdate 최근 업데이트 결과. 결과가 없으면 null
+ * @param updateProgress 차량이 마지막 체크인에서 알려 준 진행 단계(IDLE, DOWNLOADING, INSTALLING). 알 수 없으면 null
+ * @param progressCampaignId 받거나 설치하는 중인 캠페인 ID. 업데이트 중이 아니면 null
  */
 public record VehicleDetailResponse(
         String vehicleId,
@@ -30,7 +33,9 @@ public record VehicleDetailResponse(
         Instant updatedAt,
         VehicleLocationResponse location,
         String assignedEdgeId,
-        VehicleLastUpdateResponse lastUpdate) {
+        VehicleLastUpdateResponse lastUpdate,
+        String updateProgress,
+        Long progressCampaignId) {
 
     /**
      * @param detail 조회한 차량 상세
@@ -52,6 +57,8 @@ public record VehicleDetailResponse(
                 detail.assignedEdgeId(),
                 Optional.ofNullable(detail.lastUpdate())
                         .map(VehicleLastUpdateResponse::from)
-                        .orElse(null));
+                        .orElse(null),
+                detail.updateProgress(),
+                detail.progressCampaignId());
     }
 }

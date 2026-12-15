@@ -1,6 +1,7 @@
 package com.orbit.server.domain.update.service;
 
 import static com.orbit.server.domain.artifact.domain.ArtifactSignatureFixture.SIGNATURE;
+import static com.orbit.server.domain.update.dto.command.ReportProgressCommand.NOT_REPORTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -200,7 +201,8 @@ class ManifestServiceTest {
 
     // 위치는 native UPDATE 로 기록되므로 캐시된 상태 엔티티를 비워 매니페스트가 DB 값을 읽게 한다
     private void checkInAt(VehicleLocation location) {
-        checkInService.checkIn(new CheckInCommand(VEHICLE_ID, "1.0.0", Optional.of(location), Optional.empty()));
+        checkInService.checkIn(
+                new CheckInCommand(VEHICLE_ID, "1.0.0", Optional.of(location), Optional.empty(), NOT_REPORTED));
         em.flush();
         em.clear();
     }

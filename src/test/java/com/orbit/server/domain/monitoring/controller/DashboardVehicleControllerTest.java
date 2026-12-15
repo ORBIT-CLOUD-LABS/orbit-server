@@ -77,7 +77,9 @@ class DashboardVehicleControllerTest {
                 "HASH_MISMATCH",
                 new VehicleLastLocation(37.5665, 126.978, Instant.parse(LAST_SEEN_AT)),
                 "edge-seoul",
-                "edge-daejeon");
+                "edge-daejeon",
+                "DOWNLOADING",
+                2L);
         given(vehicleStatusQueryService.getSnapshot())
                 .willReturn(new VehicleStatusSnapshot(Instant.parse(AS_OF), List.of(vehicle)));
 
@@ -99,14 +101,28 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.vehicles[0].location.longitude").value(126.978))
                 .andExpect(jsonPath("$.data.vehicles[0].location.updatedAt").value(LAST_SEEN_AT))
                 .andExpect(jsonPath("$.data.vehicles[0].assignedEdgeId").value("edge-seoul"))
-                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value("edge-daejeon"));
+                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value("edge-daejeon"))
+                .andExpect(jsonPath("$.data.vehicles[0].updateProgress").value("DOWNLOADING"))
+                .andExpect(jsonPath("$.data.vehicles[0].progressCampaignId").value(2));
     }
 
     @Test
     @DisplayName("MONITORING-REQ-004: 업데이트 결과·위치·Edge 가 없는 차량은 해당 필드를 null 로 응답한다")
     void respondsNullFieldsWithoutUpdateResultAndLocation() throws Exception {
         VehicleStatus vehicle = new VehicleStatus(
-                "vehicle-001", "model-a", "1.0.0", null, Instant.parse(UPDATED_AT), null, null, null, null, null, null);
+                "vehicle-001",
+                "model-a",
+                "1.0.0",
+                null,
+                Instant.parse(UPDATED_AT),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         given(vehicleStatusQueryService.getSnapshot())
                 .willReturn(new VehicleStatusSnapshot(Instant.parse(AS_OF), List.of(vehicle)));
 
@@ -118,7 +134,9 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.vehicles[0].failureReason").value(nullValue()))
                 .andExpect(jsonPath("$.data.vehicles[0].location").value(nullValue()))
                 .andExpect(jsonPath("$.data.vehicles[0].assignedEdgeId").value(nullValue()))
-                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value(nullValue()));
+                .andExpect(jsonPath("$.data.vehicles[0].downloadedEdgeId").value(nullValue()))
+                .andExpect(jsonPath("$.data.vehicles[0].updateProgress").value(nullValue()))
+                .andExpect(jsonPath("$.data.vehicles[0].progressCampaignId").value(nullValue()));
     }
 
     @Test
@@ -169,7 +187,7 @@ class DashboardVehicleControllerTest {
 
     // 차량 상세는 보조 API(제안)라 요구사항 ID 가 없다
     @Test
-    @DisplayName("차량 상세: 차량 정보·위치·배정 Edge·최근 업데이트 결과를 200 으로 응답한다")
+    @DisplayName("차량 상세: 차량 정보·위치·배정 Edge·최근 업데이트 결과·업데이트 진행 상태를 200 으로 응답한다")
     void respondsDetail() throws Exception {
         VehicleDetail detail = new VehicleDetail(
                 "vehicle-001",
@@ -183,7 +201,9 @@ class DashboardVehicleControllerTest {
                 new VehicleLastLocation(37.5665, 126.978, Instant.parse(LAST_SEEN_AT)),
                 "edge-seoul",
                 new VehicleLastUpdate(
-                        7L, "FAILED", "SIGNATURE_INVALID", "unknown keyId: v2", "edge-seoul", Instant.parse(AS_OF)));
+                        7L, "FAILED", "SIGNATURE_INVALID", "unknown keyId: v2", "edge-seoul", Instant.parse(AS_OF)),
+                "DOWNLOADING",
+                8L);
         given(vehicleStatusQueryService.getDetail("vehicle-001")).willReturn(detail);
 
         mockMvc.perform(get(DETAIL_URL, "vehicle-001"))
@@ -206,11 +226,13 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.lastUpdate.failureReason").value("SIGNATURE_INVALID"))
                 .andExpect(jsonPath("$.data.lastUpdate.failureDetail").value("unknown keyId: v2"))
                 .andExpect(jsonPath("$.data.lastUpdate.edgeId").value("edge-seoul"))
-                .andExpect(jsonPath("$.data.lastUpdate.finishedAt").value(AS_OF));
+                .andExpect(jsonPath("$.data.lastUpdate.finishedAt").value(AS_OF))
+                .andExpect(jsonPath("$.data.updateProgress").value("DOWNLOADING"))
+                .andExpect(jsonPath("$.data.progressCampaignId").value(8));
     }
 
     @Test
-    @DisplayName("차량 상세: 위치·업데이트 결과가 없으면 location 과 lastUpdate 를 null 로 응답한다")
+    @DisplayName("차량 상세: 위치·업데이트 결과·진행 상태가 없으면 해당 필드를 null 로 응답한다")
     void respondsDetailWithoutLocationAndLastUpdate() throws Exception {
         VehicleDetail detail = new VehicleDetail(
                 "vehicle-001",
@@ -223,6 +245,8 @@ class DashboardVehicleControllerTest {
                 Instant.parse(UPDATED_AT),
                 null,
                 null,
+                null,
+                null,
                 null);
         given(vehicleStatusQueryService.getDetail("vehicle-001")).willReturn(detail);
 
@@ -232,7 +256,9 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.lastSeenAt").value(nullValue()))
                 .andExpect(jsonPath("$.data.location").value(nullValue()))
                 .andExpect(jsonPath("$.data.assignedEdgeId").value(nullValue()))
-                .andExpect(jsonPath("$.data.lastUpdate").value(nullValue()));
+                .andExpect(jsonPath("$.data.lastUpdate").value(nullValue()))
+                .andExpect(jsonPath("$.data.updateProgress").value(nullValue()))
+                .andExpect(jsonPath("$.data.progressCampaignId").value(nullValue()));
     }
 
     @Test

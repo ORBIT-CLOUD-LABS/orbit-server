@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 차량 상세가 읽는 컬럼과 [Phase2] 위치·Edge 컬럼이 차량 상태 뷰에 나오는지 SQL 로 검증한다. */
+/** 차량 상세가 읽는 컬럼, [Phase2] 위치·Edge 컬럼과 업데이트 진행 상태가 차량 상태 뷰에 나오는지 SQL 로 검증한다. */
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
@@ -77,6 +77,21 @@ class VehicleStatusViewSchemaTest {
     @DisplayName("업데이트 결과가 없으면 실패 상세·종료 시각은 비어 있다")
     void showsEmptyResultDetailWithoutResult() {
         assertThat(specAndResultDetail()).isEqualTo("hw-1:KR:null:null");
+    }
+
+    @Test
+    @DisplayName("차량이 알려 준 업데이트 진행 단계와 받는 중인 캠페인을 보여 준다")
+    void showsUpdateProgress() {
+        em.createNativeQuery("UPDATE vehicle_state SET update_progress = 'INSTALLING', progress_campaign_id = 7"
+                        + " WHERE vehicle_id = :id")
+                .setParameter("id", vehicleId)
+                .executeUpdate();
+
+        Object[] row = (Object[]) em.createNativeQuery("SELECT update_progress, progress_campaign_id"
+                        + " FROM vehicle_status WHERE external_id = 'vehicle-001'")
+                .getSingleResult();
+
+        assertThat(row[0] + ":" + row[1]).isEqualTo("INSTALLING:7");
     }
 
     @Test

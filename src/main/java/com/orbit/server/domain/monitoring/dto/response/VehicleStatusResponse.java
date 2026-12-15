@@ -18,6 +18,8 @@ import java.util.Optional;
  * @param location [Phase2] 마지막 위치. 위치를 받은 적 없으면 null
  * @param assignedEdgeId [Phase2] 매니페스트가 마지막으로 배정한 Edge. 배정한 적 없으면 null
  * @param downloadedEdgeId [Phase2] 최근 업데이트 결과에서 차량이 실제로 파일을 받은 Edge. 없으면 null
+ * @param updateProgress 차량이 마지막 체크인에서 알려 준 진행 단계(IDLE, DOWNLOADING, INSTALLING). 알 수 없으면 null
+ * @param progressCampaignId 받거나 설치하는 중인 캠페인 ID. 업데이트 중이 아니면 null
  */
 public record VehicleStatusResponse(
         String vehicleId,
@@ -30,7 +32,9 @@ public record VehicleStatusResponse(
         String failureReason,
         VehicleLocationResponse location,
         String assignedEdgeId,
-        String downloadedEdgeId) {
+        String downloadedEdgeId,
+        String updateProgress,
+        Long progressCampaignId) {
 
     /**
      * @param status 조회한 차량 상태
@@ -50,6 +54,8 @@ public record VehicleStatusResponse(
                         .map(VehicleLocationResponse::from)
                         .orElse(null),
                 status.assignedEdgeId(),
-                status.downloadedEdgeId());
+                status.downloadedEdgeId(),
+                status.updateProgress(),
+                status.progressCampaignId());
     }
 }

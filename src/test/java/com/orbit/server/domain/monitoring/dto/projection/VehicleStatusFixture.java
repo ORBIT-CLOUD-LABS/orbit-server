@@ -30,7 +30,7 @@ public final class VehicleStatusFixture {
      */
     public static VehicleStatus withVersion(String vehicleId, String currentVersion, Instant updatedAt) {
         return new VehicleStatus(
-                vehicleId, MODEL, currentVersion, updatedAt, updatedAt, null, null, null, null, null, null);
+                vehicleId, MODEL, currentVersion, updatedAt, updatedAt, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -48,6 +48,8 @@ public final class VehicleStatusFixture {
                 FAILED_CAMPAIGN_ID,
                 FAILED_RESULT,
                 FAILURE_REASON,
+                null,
+                null,
                 null,
                 null,
                 null);

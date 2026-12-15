@@ -1,5 +1,6 @@
 package com.orbit.server.domain.update.service;
 
+import static com.orbit.server.domain.update.dto.command.ReportProgressCommand.NOT_REPORTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -75,7 +76,7 @@ class VehicleStateServiceTest {
         // 상태 엔티티가 마지막 체크인 시각 없이 영속성 컨텍스트에 남은 채 체크인이 native UPDATE 로 시각을 기록한다.
         // 재등록이 상태를 읽은 뒤 다른 트랜잭션의 체크인이 커밋된 경우와 같다
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.0");
-        vehicleStateService.recordCheckIn(vehicleId, "1.0.0");
+        vehicleStateService.recordCheckIn(vehicleId, "1.0.0", NOT_REPORTED);
         Object checkedInAt = lastSeenAt();
 
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.1");
@@ -96,7 +97,7 @@ class VehicleStateServiceTest {
     void recordsCheckIn() {
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.0");
 
-        vehicleStateService.recordCheckIn(vehicleId, "1.0.1");
+        vehicleStateService.recordCheckIn(vehicleId, "1.0.1", NOT_REPORTED);
 
         assertThat(currentVersions()).containsExactly("1.0.1");
         assertThat(lastSeenRecorded()).isTrue();
@@ -105,7 +106,7 @@ class VehicleStateServiceTest {
     @Test
     @DisplayName("VEHICLE-REQ-001: 상태가 없는 차량의 체크인은 데이터가 어긋난 것이므로 서버 오류다")
     void failsCheckInWithoutState() {
-        assertThatThrownBy(() -> vehicleStateService.recordCheckIn(vehicleId, "1.0.0"))
+        assertThatThrownBy(() -> vehicleStateService.recordCheckIn(vehicleId, "1.0.0", NOT_REPORTED))
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -114,7 +115,7 @@ class VehicleStateServiceTest {
     void rejectsBlankCheckInVersion() {
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.0");
 
-        assertThatThrownBy(() -> vehicleStateService.recordCheckIn(vehicleId, " "))
+        assertThatThrownBy(() -> vehicleStateService.recordCheckIn(vehicleId, " ", NOT_REPORTED))
                 .isInstanceOf(InvalidValueException.class);
     }
 
@@ -122,7 +123,7 @@ class VehicleStateServiceTest {
     @DisplayName("MANIFEST-POL-001: 매니페스트용 상태로 마지막 체크인 때 기록한 현재 버전을 조회한다")
     void getsCurrentVersionRecordedAtLastCheckIn() {
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.0");
-        vehicleStateService.recordCheckIn(vehicleId, "1.0.1");
+        vehicleStateService.recordCheckIn(vehicleId, "1.0.1", NOT_REPORTED);
 
         ManifestVehicleState state = vehicleStateService.getManifestState(vehicleId);
 
@@ -177,7 +178,7 @@ class VehicleStateServiceTest {
     void assigningEdgeKeepsVersionRecordedByCheckIn() {
         // 상태 엔티티가 1.0.0 으로 영속성 컨텍스트에 남은 채 체크인이 native UPDATE 로 1.0.1 을 기록한다
         vehicleStateService.recordCurrentVersion(vehicleId, "1.0.0");
-        vehicleStateService.recordCheckIn(vehicleId, "1.0.1");
+        vehicleStateService.recordCheckIn(vehicleId, "1.0.1", NOT_REPORTED);
 
         vehicleStateService.assignEdge(vehicleId, "edge-seoul");
 

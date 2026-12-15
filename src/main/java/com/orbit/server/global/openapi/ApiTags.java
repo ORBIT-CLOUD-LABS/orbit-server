@@ -28,7 +28,7 @@ public final class ApiTags {
             new Definition(DASHBOARD_CDN_EDGE, "Edge 별 위치·정상 여부와 배정 차량 수, 캠페인별 다운로드 성공·실패 수 조회"),
             new Definition(VEHICLE_REGISTRATION, "차량 등록과 차량별 토큰 발급"),
             new Definition(VEHICLE_UPDATE, "체크인으로 업데이트 대상을 확인하고 매니페스트로 다운로드 정보를 받는다"),
-            new Definition(INTERNAL_CDN_EDGE, "CDN Edge 가 주기적으로 받아 가는 다운로드 차단 목록"));
+            new Definition(INTERNAL_CDN_EDGE, "CDN Edge 가 주기적으로 받아 가는 다운로드 차단 목록과 캐시 퍼지 목록"));
 
     private ApiTags() {}
 
