@@ -4,6 +4,7 @@ import com.orbit.server.domain.cdn.domain.CdnPurge;
 import com.orbit.server.domain.cdn.dto.projection.CdnPurgeEntry;
 import com.orbit.server.domain.cdn.dto.result.CdnPurges;
 import com.orbit.server.domain.cdn.repository.CdnPurgeRepository;
+import com.orbit.server.domain.cdn.service.config.CdnPurgeProperties;
 import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class CdnPurgeService {
     private static final int MAX_ENTRIES = 1_000;
 
     private final CdnPurgeRepository cdnPurgeRepository;
+    private final CdnPurgeProperties properties;
     private final Clock clock;
 
     /**
@@ -39,6 +41,15 @@ public class CdnPurgeService {
     public void request(String path) {
         CdnPurge purge = cdnPurgeRepository.save(new CdnPurge(path, clock.instant()));
         log.info("CDN 퍼지를 기록했습니다: purgeId={}, path={}", purge.getId(), path);
+    }
+
+    /** 보관 기간이 지난 퍼지 기록을 지운다. 그 뒤로는 연결이 끊겼던 Edge Pod 도 받아 가지 않는다고 본다. */
+    @Transactional
+    public void deleteExpired() {
+        int deleted = cdnPurgeRepository.deleteRequestedBefore(clock.instant().minus(properties.retention()));
+        if (deleted > 0) {
+            log.info("보관 기간이 지난 CDN 퍼지 기록을 지웠습니다: {}건", deleted);
+        }
     }
 
     /**

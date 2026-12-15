@@ -6,6 +6,7 @@ import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.cdn.domain.CdnPurge;
 import com.orbit.server.domain.cdn.dto.result.CdnPurges;
 import com.orbit.server.domain.cdn.repository.CdnPurgeRepository;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,17 @@ class CdnPurgeServiceTest {
     @DisplayName("#269: 기록이 하나도 없으면 위치 없이 불러도 위치 0 을 준다")
     void returnsZeroWhenNoPurge() {
         assertThat(service.getPurges(null)).isEqualTo(new CdnPurges(0L, List.of()));
+    }
+
+    @Test
+    @DisplayName("#269: 보관 기간이 지난 퍼지 기록만 지운다")
+    void deletesExpiredPurges() {
+        cdnPurgeRepository.save(new CdnPurge(OLD_PATH, Instant.parse("2000-01-01T00:00:00Z")));
+        service.request(NEW_PATH);
+
+        service.deleteExpired();
+
+        assertThat(cdnPurgeRepository.findAll()).extracting(CdnPurge::getPath).containsExactly(NEW_PATH);
     }
 
     private Long latestIdAfter(String path) {
