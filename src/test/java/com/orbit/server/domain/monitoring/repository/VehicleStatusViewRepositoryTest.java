@@ -337,13 +337,14 @@ class VehicleStatusViewRepositoryTest {
 
     // 차량 상세는 보조 API(제안)라 요구사항 ID 가 없다
     @Test
-    @DisplayName("차량 상세: 차량 정보·현재 상태·위치·배정 Edge·최근 업데이트 결과를 함께 조회한다")
+    @DisplayName("차량 상세: 차량 정보·현재 상태·위치·배정 Edge·최근 업데이트 결과·업데이트 진행 상태를 함께 조회한다")
     void findsDetailWithLocationAndLastUpdate() {
         Long vehicleId = insertVehicle("vehicle-001");
         checkIn(vehicleId);
         locate(vehicleId);
         insertSucceeded(vehicleId, firstCampaignId, EARLIER);
         insertFailedWithDetail(vehicleId, secondCampaignId, LATER);
+        reportProgress(vehicleId, "DOWNLOADING", firstCampaignId);
 
         assertThat(vehicleStatusViewRepository.findDetail("vehicle-001")).hasValueSatisfying(detail -> {
             assertThat(detail.vehicleId()).isEqualTo("vehicle-001");
@@ -364,11 +365,13 @@ class VehicleStatusViewRepositoryTest {
                             "unknown keyId: v2",
                             "edge-daejeon",
                             LATER));
+            assertThat(detail.updateProgress()).isEqualTo("DOWNLOADING");
+            assertThat(detail.progressCampaignId()).isEqualTo(firstCampaignId);
         });
     }
 
     @Test
-    @DisplayName("차량 상세: 위치를 받은 적 없고 업데이트 결과가 없으면 위치·배정 Edge·최근 결과를 비운다")
+    @DisplayName("차량 상세: 위치를 받은 적 없고 업데이트 결과·진행 상태가 없으면 위치·배정 Edge·최근 결과·진행 상태를 비운다")
     void findsDetailWithoutLocationAndLastUpdate() {
         insertVehicle("vehicle-001");
 
@@ -378,6 +381,8 @@ class VehicleStatusViewRepositoryTest {
             assertThat(detail.location()).isNull();
             assertThat(detail.assignedEdgeId()).isNull();
             assertThat(detail.lastUpdate()).isNull();
+            assertThat(detail.updateProgress()).isNull();
+            assertThat(detail.progressCampaignId()).isNull();
         });
     }
 

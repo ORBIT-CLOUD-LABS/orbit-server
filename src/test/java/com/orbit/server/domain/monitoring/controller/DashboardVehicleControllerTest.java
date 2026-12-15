@@ -187,7 +187,7 @@ class DashboardVehicleControllerTest {
 
     // 차량 상세는 보조 API(제안)라 요구사항 ID 가 없다
     @Test
-    @DisplayName("차량 상세: 차량 정보·위치·배정 Edge·최근 업데이트 결과를 200 으로 응답한다")
+    @DisplayName("차량 상세: 차량 정보·위치·배정 Edge·최근 업데이트 결과·업데이트 진행 상태를 200 으로 응답한다")
     void respondsDetail() throws Exception {
         VehicleDetail detail = new VehicleDetail(
                 "vehicle-001",
@@ -201,7 +201,9 @@ class DashboardVehicleControllerTest {
                 new VehicleLastLocation(37.5665, 126.978, Instant.parse(LAST_SEEN_AT)),
                 "edge-seoul",
                 new VehicleLastUpdate(
-                        7L, "FAILED", "SIGNATURE_INVALID", "unknown keyId: v2", "edge-seoul", Instant.parse(AS_OF)));
+                        7L, "FAILED", "SIGNATURE_INVALID", "unknown keyId: v2", "edge-seoul", Instant.parse(AS_OF)),
+                "DOWNLOADING",
+                8L);
         given(vehicleStatusQueryService.getDetail("vehicle-001")).willReturn(detail);
 
         mockMvc.perform(get(DETAIL_URL, "vehicle-001"))
@@ -224,11 +226,13 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.lastUpdate.failureReason").value("SIGNATURE_INVALID"))
                 .andExpect(jsonPath("$.data.lastUpdate.failureDetail").value("unknown keyId: v2"))
                 .andExpect(jsonPath("$.data.lastUpdate.edgeId").value("edge-seoul"))
-                .andExpect(jsonPath("$.data.lastUpdate.finishedAt").value(AS_OF));
+                .andExpect(jsonPath("$.data.lastUpdate.finishedAt").value(AS_OF))
+                .andExpect(jsonPath("$.data.updateProgress").value("DOWNLOADING"))
+                .andExpect(jsonPath("$.data.progressCampaignId").value(8));
     }
 
     @Test
-    @DisplayName("차량 상세: 위치·업데이트 결과가 없으면 location 과 lastUpdate 를 null 로 응답한다")
+    @DisplayName("차량 상세: 위치·업데이트 결과·진행 상태가 없으면 해당 필드를 null 로 응답한다")
     void respondsDetailWithoutLocationAndLastUpdate() throws Exception {
         VehicleDetail detail = new VehicleDetail(
                 "vehicle-001",
@@ -241,6 +245,8 @@ class DashboardVehicleControllerTest {
                 Instant.parse(UPDATED_AT),
                 null,
                 null,
+                null,
+                null,
                 null);
         given(vehicleStatusQueryService.getDetail("vehicle-001")).willReturn(detail);
 
@@ -250,7 +256,9 @@ class DashboardVehicleControllerTest {
                 .andExpect(jsonPath("$.data.lastSeenAt").value(nullValue()))
                 .andExpect(jsonPath("$.data.location").value(nullValue()))
                 .andExpect(jsonPath("$.data.assignedEdgeId").value(nullValue()))
-                .andExpect(jsonPath("$.data.lastUpdate").value(nullValue()));
+                .andExpect(jsonPath("$.data.lastUpdate").value(nullValue()))
+                .andExpect(jsonPath("$.data.updateProgress").value(nullValue()))
+                .andExpect(jsonPath("$.data.progressCampaignId").value(nullValue()));
     }
 
     @Test

@@ -18,6 +18,8 @@ import java.time.Instant;
  * @param location [Phase2] 마지막 위치. 위치를 받은 적 없으면 null
  * @param assignedEdgeId [Phase2] 매니페스트가 마지막으로 배정한 Edge. 배정한 적 없으면 null
  * @param lastUpdate 최근 업데이트 결과. 결과가 없으면 null
+ * @param updateProgress 차량이 마지막 체크인에서 알려 준 진행 단계(IDLE, DOWNLOADING, INSTALLING). 알 수 없으면 null
+ * @param progressCampaignId 받거나 설치하는 중인 캠페인 ID. 업데이트 중이 아니면 null
  */
 public record VehicleDetail(
         String vehicleId,
@@ -30,7 +32,9 @@ public record VehicleDetail(
         Instant updatedAt,
         VehicleLastLocation location,
         String assignedEdgeId,
-        VehicleLastUpdate lastUpdate) {
+        VehicleLastUpdate lastUpdate,
+        String updateProgress,
+        Long progressCampaignId) {
 
     /**
      * 뷰의 컬럼을 그대로 받는 JPQL 생성자 표현식용 생성자. 위치와 최근 결과가 없으면 각각 null 로 둔다.
@@ -56,7 +60,9 @@ public record VehicleDetail(
             String failureReason,
             String failureDetail,
             String downloadedEdgeId,
-            Instant finishedAt) {
+            Instant finishedAt,
+            String updateProgress,
+            Long progressCampaignId) {
         this(
                 vehicleId,
                 model,
@@ -71,6 +77,8 @@ public record VehicleDetail(
                 campaignId == null
                         ? null
                         : new VehicleLastUpdate(
-                                campaignId, result, failureReason, failureDetail, downloadedEdgeId, finishedAt));
+                                campaignId, result, failureReason, failureDetail, downloadedEdgeId, finishedAt),
+                updateProgress,
+                progressCampaignId);
     }
 }
