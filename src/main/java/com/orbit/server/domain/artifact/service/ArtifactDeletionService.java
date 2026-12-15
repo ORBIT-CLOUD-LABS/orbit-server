@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 캠페인에 쓰이지 않는 Origin 파일을 삭제한다. 잘못 올렸거나 더 이상 두지 않을 파일을 관리자가 정리하는 데 쓴다. (#239)
  *
  * <p>배포에 쓴 파일을 막는 것은 폐기({@link ArtifactRevocationService})다. 캠페인이 참조하는 파일은 캠페인을 먼저 지워야 지울 수 있다.
- * Origin 저장소의 파일은 삭제가 커밋된 뒤 {@link ArtifactDeleted} 를 받아 지운다.
+ * Origin 저장소의 파일과 Edge 캐시는 {@link ArtifactDeleted} 를 받은 쪽이 지운다.
  */
 @Slf4j
 @Service
@@ -30,9 +30,8 @@ public class ArtifactDeletionService {
     /**
      * 파일을 삭제한다. 삭제한 뒤 같은 차종·버전을 다시 등록할 수 있다.
      *
-     * <p>다시 등록한 파일은 같은 Origin 경로를 쓰고, CDN Edge 는 경로로 캐시하며 삭제할 때 캐시를 비우지 않는다. 그래서 Edge 에 옛 파일이 남아
-     * 있는 동안 다른 내용으로 다시 등록해 배포하면 차량이 옛 파일을 받아 해시 검증에 실패할 수 있다. 잘못 올린 파일을 바로잡을 때는 더 높은
-     * 버전으로 등록한다.
+     * <p>다시 등록한 파일은 같은 Origin 경로를 쓰고, CDN Edge 는 경로로 캐시한다. 그래서 삭제와 함께 그 경로의 Edge 캐시 퍼지를 기록하고(#269),
+     * 각 Edge Pod 가 5초 안에 받아 가 캐시를 지운다. 그 전에 다른 내용으로 다시 등록해 배포하면 차량이 옛 파일을 받아 해시 검증에 실패할 수 있다.
      *
      * @param artifactId Artifact ID
      * @throws BusinessException 파일이 없으면 ARTIFACT_NOT_FOUND, 캠페인이 참조하면 ARTIFACT_IN_USE
