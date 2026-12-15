@@ -20,7 +20,7 @@ public interface CdnPurgeRepository extends JpaRepository<CdnPurge, Long> {
      */
     // ID 순서로 읽어야 Edge 가 받은 마지막 ID 까지는 모두 받은 것이 되어, 다음 요청에서 빠짐없이 이어 받는다
     @Query("""
-            select new com.orbit.server.domain.cdn.dto.projection.CdnPurgeEntry(p.id, p.path)
+            select new com.orbit.server.domain.cdn.dto.projection.CdnPurgeEntry(p.id, p.path, p.requestedAt)
             from CdnPurge p
             where p.id > :afterId
             order by p.id
@@ -28,10 +28,11 @@ public interface CdnPurgeRepository extends JpaRepository<CdnPurge, Long> {
     List<CdnPurgeEntry> findAfter(@Param("afterId") long afterId, Limit limit);
 
     /**
-     * @return 가장 최근 기록의 ID. 기록이 없으면 비어 있다
+     * @param threshold 이 시각보다 먼저 기록한 퍼지만 본다
+     * @return 그 가운데 가장 큰 ID. 없으면 비어 있다
      */
-    @Query("select max(p.id) from CdnPurge p")
-    Optional<Long> findLatestId();
+    @Query("select max(p.id) from CdnPurge p where p.requestedAt < :threshold")
+    Optional<Long> findLatestIdRequestedBefore(@Param("threshold") Instant threshold);
 
     /**
      * @param threshold 이 시각보다 먼저 기록한 퍼지를 지운다
