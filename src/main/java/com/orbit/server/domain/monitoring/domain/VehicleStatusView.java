@@ -14,10 +14,11 @@ import org.hibernate.type.SqlTypes;
 /**
  * 대시보드가 읽는 차량별 현재 상태와 최근 업데이트 결과. vehicle_status 뷰에 매핑한다. (MONITORING-REQ-004)
  *
- * <p>스냅샷·SSE 는 목록과 지도에 필요한 컬럼([Phase2] 위치·Edge 포함)만 읽고, 차량 상세는 HW 버전·지역·생산 공장·실패 상세·종료 시각까지 읽는다.
+ * <p>스냅샷·SSE 는 목록과 지도에 필요한 컬럼([Phase2] 위치·Edge, 업데이트 진행 상태 포함)만 읽고, 차량 상세는 HW 버전·지역·생산 공장·실패
+ * 상세·종료 시각까지 읽는다.
  *
  * <p>다른 컨텍스트의 테이블을 조인한 뷰라 쓰기를 막는다. 조회는 필요한 컬럼만 JPQL 생성자 표현식으로 바로 결과 형태로 읽는다.
- * 결과와 실패 사유는 update 컨텍스트의 enum 을 참조하지 않도록 문자열로 둔다.
+ * 결과·실패 사유·진행 단계는 update 컨텍스트의 enum 을 참조하지 않도록 문자열로 둔다.
  */
 @Entity
 @Immutable
@@ -86,4 +87,12 @@ public class VehicleStatusView {
     // 최근 업데이트 결과에서 차량이 실제로 파일을 받은 Edge
     @Column(name = "downloaded_edge_id")
     private String downloadedEdgeId;
+
+    // 차량이 마지막 체크인에서 알려 준 진행 단계. 알 수 없으면 null
+    @Column(name = "update_progress")
+    private String updateProgress;
+
+    // 받거나 설치하는 중인 캠페인. campaignId 는 최근 결과의 캠페인이다
+    @Column(name = "progress_campaign_id")
+    private Long progressCampaignId;
 }
