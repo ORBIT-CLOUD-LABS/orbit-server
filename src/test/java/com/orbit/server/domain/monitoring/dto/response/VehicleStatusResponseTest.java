@@ -32,7 +32,9 @@ class VehicleStatusResponseTest {
                 "SIGNATURE_INVALID",
                 new VehicleLastLocation(37.5665, 126.978, LOCATED_AT),
                 "edge-seoul",
-                "edge-daejeon");
+                "edge-daejeon",
+                "DOWNLOADING",
+                8L);
 
         assertThat(JSON_MAPPER.writeValueAsString(VehicleStatusResponse.from(status)))
                 .isEqualTo(JSON_MAPPER.writeValueAsString(status));
@@ -42,7 +44,7 @@ class VehicleStatusResponseTest {
     @DisplayName("MONITORING-REQ-001: 업데이트 결과·위치·Edge 가 없는 차량도 스냅샷 응답과 SSE 가 내보내는 차량 상태의 JSON 이 같다")
     void serializesSameJsonAsStreamedStatusWithoutOptionalFields() {
         VehicleStatus status = new VehicleStatus(
-                "vehicle-001", "model-a", "1.0.0", null, UPDATED_AT, null, null, null, null, null, null);
+                "vehicle-001", "model-a", "1.0.0", null, UPDATED_AT, null, null, null, null, null, null, null, null);
 
         assertThat(JSON_MAPPER.writeValueAsString(VehicleStatusResponse.from(status)))
                 .isEqualTo(JSON_MAPPER.writeValueAsString(status));

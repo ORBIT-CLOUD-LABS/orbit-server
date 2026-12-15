@@ -2,22 +2,27 @@ package com.orbit.server.domain.update.service;
 
 import com.orbit.server.domain.update.domain.SoftwareVersion;
 import com.orbit.server.domain.update.domain.VehicleLocation;
+import com.orbit.server.domain.update.domain.VehicleProgress;
 import com.orbit.server.domain.update.domain.VehicleState;
+import com.orbit.server.domain.update.dto.command.ReportProgressCommand;
 import com.orbit.server.domain.update.dto.projection.ManifestStateRow;
 import com.orbit.server.domain.update.dto.result.ManifestVehicleState;
 import com.orbit.server.domain.update.dto.result.ManifestVehicleState.LastLocation;
 import com.orbit.server.domain.update.repository.VehicleStateRepository;
 import com.orbit.server.global.error.InvalidValueException;
+import com.orbit.server.global.logging.LogKeys;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 차량의 현재 상태를 기록한다. 다른 컨텍스트(차량 등록)는 VehicleState 를 직접 쓰지 않고 이 서비스로만 기록한다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class VehicleStateService {
@@ -55,20 +60,35 @@ public class VehicleStateService {
     }
 
     /**
-     * 체크인한 차량의 현재 버전과 마지막 체크인 시각을 덮어쓴다.
+     * 체크인한 차량의 현재 버전, 업데이트 진행 상태와 마지막 체크인 시각을 덮어쓴다.
+     *
+     * <p>진행 상태를 보내지 않았거나 모르는 값이면 알 수 없음으로 기록하고 체크인은 그대로 처리한다.
      *
      * @param vehicleId 차량 ID
      * @param currentVersion 차량이 보낸 현재 버전
+     * @param progress 차량이 보낸 업데이트 진행 상태
      * @throws InvalidValueException 버전이 비어 있거나 50자를 넘거나 점으로 나눈 숫자 형식이 아닌 경우
      * @throws IllegalStateException 차량의 상태가 없는 경우
      */
     // 등록할 때 상태를 함께 만들므로 체크인한 차량에 상태가 없다면 데이터가 어긋난 것이라 서버 오류로 본다
     @Transactional
-    public void recordCheckIn(Long vehicleId, String currentVersion) {
-        int updated = vehicleStateRepository.recordCheckIn(vehicleId, new SoftwareVersion(currentVersion));
+    public void recordCheckIn(Long vehicleId, String currentVersion, ReportProgressCommand progress) {
+        SoftwareVersion version = new SoftwareVersion(currentVersion);
+        int updated = vehicleStateRepository.recordCheckIn(vehicleId, version, toProgress(vehicleId, progress));
         if (updated == 0) {
             throw new IllegalStateException("체크인한 차량의 상태가 없습니다: " + vehicleId);
         }
+    }
+
+    // 모르는 값은 차량과 서버의 계약이 어긋난 것이라 WARN 으로 드러낸다. 차량이 보낸 원문은 길이·내용을 믿을 수 없으므로 남기지 않는다.
+    // lastUpdate 와 달리 체크인마다 다시 오므로, 어긋난 차량 수만큼 체크인 주기마다 남는다
+    private static VehicleProgress toProgress(Long vehicleId, ReportProgressCommand progress) {
+        return progress.toProgress().orElseGet(() -> {
+            log.atWarn()
+                    .addKeyValue(LogKeys.VEHICLE_ID, vehicleId)
+                    .log("모르는 업데이트 진행 상태를 알 수 없음으로 기록합니다: vehicleId={}", vehicleId);
+            return VehicleProgress.UNKNOWN;
+        });
     }
 
     /**

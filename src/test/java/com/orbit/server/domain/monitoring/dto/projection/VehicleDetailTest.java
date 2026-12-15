@@ -46,6 +46,8 @@ class VehicleDetailTest {
                 null,
                 null,
                 null,
+                null,
+                null,
                 null);
     }
 }

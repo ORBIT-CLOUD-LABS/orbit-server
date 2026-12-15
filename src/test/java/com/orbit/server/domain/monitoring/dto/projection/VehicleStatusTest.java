@@ -41,6 +41,8 @@ class VehicleStatusTest {
                 longitude,
                 locationUpdatedAt,
                 "edge-seoul",
+                null,
+                null,
                 null);
     }
 }

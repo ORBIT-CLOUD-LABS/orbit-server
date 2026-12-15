@@ -2,6 +2,7 @@ package com.orbit.server.domain.update.repository;
 
 import com.orbit.server.domain.update.domain.SoftwareVersion;
 import com.orbit.server.domain.update.domain.VehicleLocation;
+import com.orbit.server.domain.update.domain.VehicleProgress;
 import com.orbit.server.domain.update.domain.VehicleState;
 import com.orbit.server.domain.update.dto.projection.ManifestStateRow;
 import java.util.Optional;
@@ -76,14 +77,16 @@ public interface VehicleStateRepository extends JpaRepository<VehicleState, Long
     int updateCurrentVersion(@Param("vehicleId") Long vehicleId, @Param("currentVersion") String currentVersion);
 
     /**
-     * 체크인한 차량의 현재 버전과 마지막 체크인 시각을 덮어쓴다. 마지막 체크인 시각은 DB 시계로 기록한다.
+     * 체크인한 차량의 현재 버전, 업데이트 진행 상태와 마지막 체크인 시각을 덮어쓴다. 마지막 체크인 시각은 DB 시계로 기록한다.
      *
      * @param vehicleId 차량 ID
      * @param currentVersion 차량이 보낸 현재 버전
+     * @param progress 차량이 보낸 업데이트 진행 상태. 알 수 없으면 진행 단계와 캠페인을 비운다
      * @return 덮어쓴 행 수. 상태가 없는 차량이면 0
      */
-    default int recordCheckIn(Long vehicleId, SoftwareVersion currentVersion) {
-        return updateCheckIn(vehicleId, currentVersion.value());
+    default int recordCheckIn(Long vehicleId, SoftwareVersion currentVersion, VehicleProgress progress) {
+        String stage = progress.stage() == null ? null : progress.stage().name();
+        return updateCheckIn(vehicleId, currentVersion.value(), stage, progress.campaignId());
     }
 
     /**
@@ -96,10 +99,17 @@ public interface VehicleStateRepository extends JpaRepository<VehicleState, Long
     @Modifying(flushAutomatically = true)
     @Query(value = """
                     UPDATE vehicle_state
-                    SET current_version = :currentVersion, last_seen_at = NOW(3)
+                    SET current_version = :currentVersion,
+                        update_progress = :updateProgress,
+                        progress_campaign_id = :progressCampaignId,
+                        last_seen_at = NOW(3)
                     WHERE vehicle_id = :vehicleId
                     """, nativeQuery = true)
-    int updateCheckIn(@Param("vehicleId") Long vehicleId, @Param("currentVersion") String currentVersion);
+    int updateCheckIn(
+            @Param("vehicleId") Long vehicleId,
+            @Param("currentVersion") String currentVersion,
+            @Param("updateProgress") String updateProgress,
+            @Param("progressCampaignId") Long progressCampaignId);
 
     /**
      * 차량이 체크인으로 보낸 위치와 위치 갱신 시각을 덮어쓴다. 갱신 시각은 마지막 체크인 시각처럼 DB 시계로 기록한다.

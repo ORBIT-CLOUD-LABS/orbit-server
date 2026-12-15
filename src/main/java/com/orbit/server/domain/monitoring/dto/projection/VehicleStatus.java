@@ -19,6 +19,8 @@ import java.time.Instant;
  * @param location [Phase2] 마지막 위치. 위치를 받은 적 없으면 null
  * @param assignedEdgeId [Phase2] 매니페스트가 마지막으로 배정한 Edge. 배정한 적 없으면 null
  * @param downloadedEdgeId [Phase2] 최근 업데이트 결과에서 차량이 실제로 파일을 받은 Edge. 없으면 null
+ * @param updateProgress 차량이 마지막 체크인에서 알려 준 진행 단계(IDLE, DOWNLOADING, INSTALLING). 알 수 없으면 null
+ * @param progressCampaignId 받거나 설치하는 중인 캠페인 ID. 업데이트 중이 아니면 null
  */
 public record VehicleStatus(
         String vehicleId,
@@ -31,7 +33,9 @@ public record VehicleStatus(
         String failureReason,
         VehicleLastLocation location,
         String assignedEdgeId,
-        String downloadedEdgeId) {
+        String downloadedEdgeId,
+        String updateProgress,
+        Long progressCampaignId) {
 
     /**
      * 뷰의 컬럼을 그대로 받는 JPQL 생성자 표현식용 생성자. 위치가 없으면 null 로 둔다.
@@ -51,7 +55,9 @@ public record VehicleStatus(
             Double longitude,
             Instant locationUpdatedAt,
             String assignedEdgeId,
-            String downloadedEdgeId) {
+            String downloadedEdgeId,
+            String updateProgress,
+            Long progressCampaignId) {
         this(
                 vehicleId,
                 model,
@@ -63,6 +69,8 @@ public record VehicleStatus(
                 failureReason,
                 VehicleLastLocation.of(latitude, longitude, locationUpdatedAt).orElse(null),
                 assignedEdgeId,
-                downloadedEdgeId);
+                downloadedEdgeId,
+                updateProgress,
+                progressCampaignId);
     }
 }

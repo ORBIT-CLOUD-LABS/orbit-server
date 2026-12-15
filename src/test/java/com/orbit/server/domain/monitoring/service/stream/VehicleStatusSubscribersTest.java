@@ -107,7 +107,7 @@ class VehicleStatusSubscribersTest {
     }
 
     @Test
-    @DisplayName("MONITORING-REQ-001: vehicles 이벤트의 차량은 스냅샷과 같은 형식으로 위치·배정 Edge·다운로드 Edge 를 담는다")
+    @DisplayName("MONITORING-REQ-001: vehicles 이벤트의 차량은 스냅샷과 같은 형식으로 위치·배정 Edge·다운로드 Edge·업데이트 진행 상태를 담는다")
     void sendsVehicleWithLocationAndEdges() {
         VehicleStatus located = new VehicleStatus(
                 "vehicle-001",
@@ -120,7 +120,9 @@ class VehicleStatusSubscribersTest {
                 "SIGNATURE_INVALID",
                 new VehicleLastLocation(37.5665, 126.978, AS_OF),
                 "edge-seoul",
-                "edge-daejeon");
+                "edge-daejeon",
+                "INSTALLING",
+                8L);
         RecordingEmitter emitter = subscribe();
 
         subscribers.broadcast(new VehicleStatusChanges(AS_OF, List.of(located)));
@@ -131,11 +133,12 @@ class VehicleStatusSubscribersTest {
                         + "\"campaignId\":7,\"lastResult\":\"FAILED\",\"failureReason\":\"SIGNATURE_INVALID\","
                         + "\"location\":{\"latitude\":37.5665,\"longitude\":126.978,"
                         + "\"updatedAt\":\"2026-10-01T12:00:00.123Z\"},"
-                        + "\"assignedEdgeId\":\"edge-seoul\",\"downloadedEdgeId\":\"edge-daejeon\"}]");
+                        + "\"assignedEdgeId\":\"edge-seoul\",\"downloadedEdgeId\":\"edge-daejeon\","
+                        + "\"updateProgress\":\"INSTALLING\",\"progressCampaignId\":8}]");
     }
 
     @Test
-    @DisplayName("MONITORING-REQ-001: 위치·Edge 가 없는 차량은 vehicles 이벤트에 해당 필드를 null 로 담는다")
+    @DisplayName("MONITORING-REQ-001: 위치·Edge·업데이트 진행 상태가 없는 차량은 vehicles 이벤트에 해당 필드를 null 로 담는다")
     void sendsVehicleWithoutLocationAndEdges() {
         RecordingEmitter emitter = subscribe();
 
@@ -144,7 +147,12 @@ class VehicleStatusSubscribersTest {
         assertThat(emitter.json())
                 .singleElement()
                 .asString()
-                .contains("\"location\":null", "\"assignedEdgeId\":null", "\"downloadedEdgeId\":null");
+                .contains(
+                        "\"location\":null",
+                        "\"assignedEdgeId\":null",
+                        "\"downloadedEdgeId\":null",
+                        "\"updateProgress\":null",
+                        "\"progressCampaignId\":null");
     }
 
     @Test
