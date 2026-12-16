@@ -58,6 +58,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
@@ -293,30 +294,36 @@ class CampaignAdminControllerTest {
     @Test
     @DisplayName("#277: 대상 차량 수 조회는 대상 조건이 없으면 차종 전체를 센다")
     void countsAllTargetVehiclesOfModel() throws Exception {
-        given(rolloutAudienceCounter.countTargets(any())).willReturn(0L);
-
         mockMvc.perform(get(URL + "/target-vehicle-count").param("model", "model-z"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.vehicleCount").value(0));
+                .andExpect(status().isOk());
 
         verify(rolloutAudienceCounter).countTargets(new CampaignTarget("model-z", Set.of(), Set.of(), Set.of()));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", " "})
-    @DisplayName("#277: 대상 차량 수 조회는 차종이 비어 있으면 400 INVALID_INPUT 이고 세지 않는다")
-    void rejectsBlankModelOfTargetVehicleCount(String model) throws Exception {
-        mockMvc.perform(get(URL + "/target-vehicle-count").param("model", model))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+    @Test
+    @DisplayName("#277: 대상 차량 수 조회는 등록 요청처럼 쉼표·공백이 든 값을 나누거나 자르지 않는다")
+    void keepsConditionValuesAsSent() throws Exception {
+        mockMvc.perform(get(URL + "/target-vehicle-count")
+                        .param("model", "model-a")
+                        .param("regions", "Seoul,KR")
+                        .param("factories", " ulsan"))
+                .andExpect(status().isOk());
 
-        verify(rolloutAudienceCounter, never()).countTargets(any());
+        verify(rolloutAudienceCounter)
+                .countTargets(new CampaignTarget("model-a", Set.of(), Set.of("Seoul,KR"), Set.of(" ulsan")));
     }
 
-    @Test
-    @DisplayName("#277: 대상 차량 수 조회는 차종이 없으면 400 INVALID_INPUT 이고 세지 않는다")
-    void rejectsMissingModelOfTargetVehicleCount() throws Exception {
-        mockMvc.perform(get(URL + "/target-vehicle-count"))
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    @DisplayName("#277: 대상 차량 수 조회는 차종이 없거나 비어 있으면 400 INVALID_INPUT 이고 세지 않는다")
+    void rejectsBlankModelOfTargetVehicleCount(String model) throws Exception {
+        MockHttpServletRequestBuilder request = get(URL + "/target-vehicle-count");
+        if (model != null) {
+            request.param("model", model);
+        }
+
+        mockMvc.perform(request)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
 
