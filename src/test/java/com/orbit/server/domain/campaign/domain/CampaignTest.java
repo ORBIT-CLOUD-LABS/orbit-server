@@ -219,6 +219,15 @@ class CampaignTest {
         assertThat(campaign.isActiveAt(START)).isFalse();
     }
 
+    @ParameterizedTest
+    @CsvSource({"ACTIVE, false", "PAUSED, false", "INACTIVE, true"})
+    @DisplayName("#274: 비활성으로 끝낸 캠페인만 삭제할 수 있다")
+    void deletableOnlyWhenInactive(CampaignStatus status, boolean deletable) {
+        campaign.changeStatus(status, START);
+
+        assertThat(campaign.isDeletable()).isEqualTo(deletable);
+    }
+
     @Test
     @DisplayName("MANIFEST-POL-001: 일시 중지했고 적용 기간 안이면 일시 중지 중이다")
     void pausedWhenPausedStatusAndInPeriod() {

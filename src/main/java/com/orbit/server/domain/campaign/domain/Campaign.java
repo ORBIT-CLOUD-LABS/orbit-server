@@ -186,6 +186,18 @@ public class Campaign {
     }
 
     /**
+     * 삭제할 수 있는 캠페인인지 판정한다. 비활성으로 끝낸 캠페인만 지울 수 있다. (#274)
+     *
+     * <p>진행 중(활성·일시 중지)에 지우면 설치 중이던 차량이 보내는 결과가 없는 캠페인의 결과로 버려지고, 이미 기록된 결과도 함께 지워진다.
+     * 적용 기간이 끝났어도 상태가 활성이면 진행 중으로 본다.
+     *
+     * @return 비활성이면 true
+     */
+    public boolean isDeletable() {
+        return status == CampaignStatus.INACTIVE;
+    }
+
+    /**
      * 이 캠페인의 상태를 대상 상태로 바꿀 수 있는지 판정한다. 전이 규칙은 {@link CampaignStatus#canChangeTo} 를 따른다.
      *
      * @param target 바꿀 상태

@@ -176,16 +176,16 @@ public class CampaignAdminController {
     }
 
     /**
-     * 캠페인을 삭제한다. 진행 중인 캠페인도 지우며 되돌릴 수 없다. 함께 지우는 데이터는 {@link CampaignDeletionService} 를 따른다.
-     * (#239)
+     * 캠페인을 삭제한다. 비활성 캠페인만 지우며 되돌릴 수 없다. 진행 중(활성·일시 중지)인 캠페인은 먼저 비활성으로 바꾼다. 함께 지우는
+     * 데이터는 {@link CampaignDeletionService} 를 따른다. (#239, #274)
      *
      * @param campaignId 캠페인 ID
-     * @return 200 과 data 가 null 인 공통 응답
+     * @return 200 과 data 가 null 인 공통 응답. 활성·일시 중지면 409 CAMPAIGN_IN_PROGRESS
      */
     @DeleteMapping("/{campaignId}")
     @ApiErrorCodes(
             type = CampaignErrorCode.class,
-            codes = {"CAMPAIGN_NOT_FOUND"})
+            codes = {"CAMPAIGN_NOT_FOUND", "CAMPAIGN_IN_PROGRESS"})
     public ApiResponse<Void> delete(@PathVariable Long campaignId) {
         campaignDeletionService.delete(campaignId);
         return ApiResponse.success(null);

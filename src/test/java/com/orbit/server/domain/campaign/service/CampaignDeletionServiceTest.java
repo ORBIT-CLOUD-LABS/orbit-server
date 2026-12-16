@@ -10,6 +10,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
@@ -25,6 +26,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -105,6 +108,27 @@ class CampaignDeletionServiceTest {
                         table -> assertThat(countRows(table, otherCampaignId)).isPositive());
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = CampaignStatus.class,
+            names = {"ACTIVE", "PAUSED"})
+    @DisplayName("#274: 진행 중(활성·일시 중지)인 캠페인은 CAMPAIGN_IN_PROGRESS 로 거부하고 아무것도 지우지 않는다")
+    void rejectsCampaignInProgress(CampaignStatus status) {
+        // given
+        Long campaignId = persistCampaignWithData(persistArtifact(), "vehicle-001", status);
+
+        // when
+        assertThatThrownBy(() -> service.delete(campaignId))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(CampaignErrorCode.CAMPAIGN_IN_PROGRESS);
+
+        // then
+        assertThat(countCampaigns(campaignId)).isOne();
+        assertThat(DEPENDENT_TABLES)
+                .allSatisfy(table -> assertThat(countRows(table, campaignId)).isPositive());
+    }
+
     @Test
     @DisplayName("#239: 없는 캠페인이면 CAMPAIGN_NOT_FOUND 로 거부한다")
     void rejectsUnknownCampaign() {
@@ -120,9 +144,14 @@ class CampaignDeletionServiceTest {
         return artifact.getId();
     }
 
-    // 딸린 테이블마다 행이 하나 이상 생기도록 대상 조건과 카나리 정책을 모두 채운 활성 캠페인이다.
-    // 결과와 이벤트는 체크인 대신 직접 넣는다. 세션 시간대는 UTC 로 고정돼 있다
+    // 삭제할 수 있는 비활성 캠페인이다 (#274)
     private Long persistCampaignWithData(Long artifactId, String vehicleId) {
+        return persistCampaignWithData(artifactId, vehicleId, CampaignStatus.INACTIVE);
+    }
+
+    // 딸린 테이블마다 행이 하나 이상 생기도록 대상 조건과 카나리 정책을 모두 채운 캠페인이다.
+    // 결과와 이벤트는 체크인 대신 직접 넣는다. 세션 시간대는 UTC 로 고정돼 있다
+    private Long persistCampaignWithData(Long artifactId, String vehicleId, CampaignStatus status) {
         CampaignCondition condition = new CampaignCondition(
                 new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of("factory-1")),
                 VersionRange.unbounded(),
@@ -130,6 +159,7 @@ class CampaignDeletionServiceTest {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR");
         Campaign campaign = new Campaign(
                 new CampaignName("campaign"), artifactId, condition, policy, new StageAudience(0, 0), START_AT);
+        campaign.changeStatus(status, START_AT);
         entityManager.persist(campaign);
         Long vehicleKey = persistVehicle(vehicleId);
         for (String table : List.of("update_result", "vehicle_event")) {
