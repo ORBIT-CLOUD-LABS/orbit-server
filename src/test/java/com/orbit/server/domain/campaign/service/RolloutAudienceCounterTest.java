@@ -93,4 +93,37 @@ class RolloutAudienceCounterTest {
         assertThat(counter.count(kr, new FactoryPrioritySelector(Set.of("ulsan"))))
                 .isEqualTo(new StageAudience(4, 2));
     }
+
+    @Test
+    @DisplayName("#277: 대상 조건이 비면 차종의 차량을 모두 센다")
+    void countsAllVehiclesOfModelWithoutConditions() {
+        assertThat(counter.countTargets(ALL_OF_MODEL_A)).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("#277: HW 버전·지역·생산 공장 조건마다 맞지 않는 차량을 뺀다")
+    void filtersByEachCondition() {
+        assertThat(counter.countTargets(new CampaignTarget("model-a", Set.of("hw-2"), Set.of(), Set.of())))
+                .isEqualTo(1);
+        assertThat(counter.countTargets(new CampaignTarget("model-a", Set.of(), Set.of("US"), Set.of())))
+                .isEqualTo(1);
+        assertThat(counter.countTargets(new CampaignTarget("model-a", Set.of(), Set.of(), Set.of("ulsan", "asan"))))
+                .isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("#277: 차량이 없는 차종은 0 을 센다")
+    void countsZeroForModelWithoutVehicles() {
+        assertThat(counter.countTargets(new CampaignTarget("model-z", Set.of(), Set.of(), Set.of())))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("#277: 등록 전 대상 수는 같은 조건으로 등록했을 때의 단계 대상 수와 같다")
+    void matchesStageAudienceTotal() {
+        CampaignTarget krHw1 = new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of());
+
+        assertThat(counter.countTargets(krHw1))
+                .isEqualTo(counter.count(krHw1, new RatioSelector()).totalCount());
+    }
 }
