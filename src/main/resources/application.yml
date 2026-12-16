@@ -21,10 +21,9 @@ spring:
       # 커넥션을 받지 못한 API 는 503 으로 응답하고 스케줄러는 다음 주기에 다시 돈다. 체크인 트랜잭션 타임아웃(CheckInService)보다 짧아야 한다.
       # HikariConfig 의 long 속성이라 Duration 형식("2s")이 아닌 밀리초로 적는다
       connection-timeout: 2000
-      # 기동 때 풀의 첫 연결만 이 시간 동안 다시 시도한다(#275). Hikari 는 connection-timeout 을 드라이버 로그인 타임아웃으로도 넘겨,
-      # 과부하로 VPN 너머 DB 가 잠깐 느리면 새 Pod 의 첫 연결(Flyway)이 2초 안에 맺어지지 않아 기동이 실패했다.
-      # 운영 중 연결 대기 상한(connection-timeout)은 그대로다. 쿠버네티스 startup probe 가 기다리는 시간(gitops 의 orbit-server Deployment)보다 짧게 둔다.
-      # 기본값(1ms)은 첫 연결을 한 번만 시도한다. long 속성이라 밀리초로 적는다
+      # 기동 때 풀의 첫 연결만 이 시간 동안 다시 시도한다. connection-timeout 이 드라이버 로그인 타임아웃으로도 쓰여
+      # DB 가 잠깐 느리면 새 Pod 의 첫 연결이 2초 안에 맺어지지 않아 기동이 실패했다(#275, DatabaseStartupConnectionTest).
+      # 쿠버네티스 startup probe 가 기다리는 시간(gitops 의 orbit-server Deployment)보다 짧게 둔다. 밀리초로 적는다
       initialization-fail-timeout: 30000
       data-source-properties:
         connectionTimeZone: "+00:00"

@@ -44,8 +44,8 @@ class DatabaseStartupConnectionTest {
     @DisplayName("#275: 첫 DB 연결이 연결 대기 상한 안에 맺어지지 않아도 다시 시도해 연결을 얻는다")
     void retriesFirstConnectionOnStartup() throws Exception {
         MySQLContainer mysql = TestcontainersConfiguration.mysql();
-        try (StallingFirstConnectionProxy proxy =
-                        new StallingFirstConnectionProxy(mysql.getHost(), mysql.getFirstMappedPort());
+        try (StallingFirstConnectionProxy proxy = new StallingFirstConnectionProxy(
+                        new InetSocketAddress(mysql.getHost(), mysql.getFirstMappedPort()));
                 HikariDataSource dataSource = dataSourceThrough(proxy, mysql);
                 Connection connection = dataSource.getConnection()) {
 
@@ -54,12 +54,13 @@ class DatabaseStartupConnectionTest {
         }
     }
 
-    // 운영과 같은 Hikari 설정(대기 상한, 기동 때 재시도 등)을 그대로 쓰고 주소만 중계기로 바꾼다
+    // 운영과 같은 Hikari 설정(대기 상한, 기동 때 재시도 등)을 그대로 쓰고 주소만 중계기로 바꾼다.
+    // 첫 연결만 보면 되므로 나머지 연결을 채우지 않게 풀 크기는 1 로 줄인다
     private HikariDataSource dataSourceThrough(StallingFirstConnectionProxy proxy, MySQLContainer mysql) {
         HikariDataSource dataSource = new HikariDataSource();
         Binder.get(environment).bind("spring.datasource.hikari", Bindable.ofInstance(dataSource));
-        dataSource.setJdbcUrl(mysql.getJdbcUrl()
-                .replace(mysql.getHost() + ":" + mysql.getFirstMappedPort(), "127.0.0.1:" + proxy.port()));
+        dataSource.setMaximumPoolSize(1);
+        dataSource.setJdbcUrl("jdbc:mysql://127.0.0.1:" + proxy.port() + "/" + mysql.getDatabaseName());
         dataSource.setUsername(mysql.getUsername());
         dataSource.setPassword(mysql.getPassword());
         return dataSource;
@@ -69,17 +70,15 @@ class DatabaseStartupConnectionTest {
     private static final class StallingFirstConnectionProxy implements AutoCloseable {
 
         private final ServerSocket server;
-        private final String targetHost;
-        private final int targetPort;
+        private final InetSocketAddress target;
         private final List<Socket> sockets = new CopyOnWriteArrayList<>();
         private final AtomicBoolean firstStalled = new AtomicBoolean();
         private final Thread acceptor;
 
-        StallingFirstConnectionProxy(String targetHost, int targetPort) throws IOException {
+        StallingFirstConnectionProxy(InetSocketAddress target) throws IOException {
             this.server = new ServerSocket();
             this.server.bind(new InetSocketAddress("127.0.0.1", 0));
-            this.targetHost = targetHost;
-            this.targetPort = targetPort;
+            this.target = target;
             this.acceptor = Thread.ofVirtual().start(this::acceptLoop);
         }
 
@@ -100,7 +99,7 @@ class DatabaseStartupConnectionTest {
                     if (firstStalled.compareAndSet(false, true)) {
                         continue;
                     }
-                    Socket upstream = new Socket(targetHost, targetPort);
+                    Socket upstream = new Socket(target.getHostString(), target.getPort());
                     sockets.add(upstream);
                     Thread.ofVirtual().start(() -> pipe(client, upstream));
                     Thread.ofVirtual().start(() -> pipe(upstream, client));
