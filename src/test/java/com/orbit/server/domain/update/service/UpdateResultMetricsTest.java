@@ -35,7 +35,7 @@ class UpdateResultMetricsTest {
         metrics.count(new UpdateOutcome(UpdateStatus.SUCCEEDED, null, FINISHED_AT, null));
 
         assertThat(count("succeeded", "none")).isEqualTo(1);
-        assertThat(totalCount()).isEqualTo(1);
+        assertThat(sumOf(UpdateResultMetrics.RESULTS)).isEqualTo(1);
     }
 
     // 태그 값은 Grafana 쿼리가 그대로 쓰므로 변환 규칙을 다시 구현하지 않고 기대값을 적어 둔다
@@ -52,7 +52,7 @@ class UpdateResultMetricsTest {
         metrics.count(new UpdateOutcome(UpdateStatus.FAILED, new UpdateFailure(reason, null), FINISHED_AT, null));
 
         assertThat(count("failed", failureReasonTag)).isEqualTo(1);
-        assertThat(totalCount()).isEqualTo(1);
+        assertThat(sumOf(UpdateResultMetrics.RESULTS)).isEqualTo(1);
     }
 
     @Test
@@ -71,11 +71,8 @@ class UpdateResultMetricsTest {
         metrics.countDropped(reason);
 
         assertThat(droppedCount(reasonTag)).isEqualTo(1);
-        assertThat(registry.get(UpdateResultMetrics.DROPPED).counters().stream()
-                        .mapToDouble(Counter::count)
-                        .sum())
-                .isEqualTo(1);
-        assertThat(totalCount()).isZero();
+        assertThat(sumOf(UpdateResultMetrics.DROPPED)).isEqualTo(1);
+        assertThat(sumOf(UpdateResultMetrics.RESULTS)).isZero();
     }
 
     private double droppedCount(String reason) {
@@ -93,8 +90,8 @@ class UpdateResultMetricsTest {
                 .count();
     }
 
-    private double totalCount() {
-        return registry.get(UpdateResultMetrics.RESULTS).counters().stream()
+    private double sumOf(String meterName) {
+        return registry.get(meterName).counters().stream()
                 .mapToDouble(Counter::count)
                 .sum();
     }
