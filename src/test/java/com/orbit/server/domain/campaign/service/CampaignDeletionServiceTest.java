@@ -2,6 +2,8 @@ package com.orbit.server.domain.campaign.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.BDDMockito.willThrow;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
@@ -18,6 +20,7 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
+import com.orbit.server.domain.monitoring.service.CampaignStatsService;
 import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -34,7 +37,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -57,6 +62,10 @@ class CampaignDeletionServiceTest {
 
     @Autowired
     private CampaignDeletionService service;
+
+    // 진행 중 차량 수는 별도 트랜잭션에서 세어 이 테스트의 커밋하지 않은 데이터를 보지 못하므로 값을 정해 준다
+    @MockitoSpyBean
+    private CampaignStatsService campaignStatsService;
 
     @Autowired
     private EntityManager entityManager;
@@ -117,13 +126,32 @@ class CampaignDeletionServiceTest {
     void logsResultCountsBeforeDeleting(CapturedOutput output) {
         // given
         Long campaignId = persistCampaignWithData(persistArtifact(), "vehicle-001");
+        willReturn(3L).given(campaignStatsService).countInProgress(campaignId);
 
         // when
         service.delete(campaignId);
 
         // then
         assertThat(output.getOut())
-                .contains("캠페인과 함께 결과를 지웁니다: campaignId=" + campaignId + ", 성공=1, 실패=0, 결과 미보고 진행 중 차량=0");
+                .contains("캠페인과 함께 결과를 지웁니다: campaignId=" + campaignId + ", 성공=1, 실패=0, 결과 미보고 진행 중 차량=3");
+    }
+
+    // 진행 중 차량 수는 무거운 집계라 별도 트랜잭션에서 세고, 로그를 남기려다 삭제를 막지 않는다
+    @Test
+    @DisplayName("#274: 진행 중 차량 수를 세지 못해도 캠페인을 지우고 알 수 없음으로 남긴다")
+    void deletesEvenWhenInProgressCountFails(CapturedOutput output) {
+        // given
+        Long campaignId = persistCampaignWithData(persistArtifact(), "vehicle-001");
+        willThrow(new QueryTimeoutException("시간 초과"))
+                .given(campaignStatsService)
+                .countInProgress(campaignId);
+
+        // when
+        service.delete(campaignId);
+
+        // then
+        assertThat(countCampaigns(campaignId)).isZero();
+        assertThat(output.getOut()).contains("결과 미보고 진행 중 차량=알 수 없음");
     }
 
     @ParameterizedTest
