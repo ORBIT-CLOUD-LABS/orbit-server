@@ -55,6 +55,36 @@ class UpdateResultMetricsTest {
         assertThat(totalCount()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("한 번도 버리지 않은 사유도 모두 0 으로 등록한다")
+    void registersEveryDropReasonAsZero() {
+        assertThat(registry.get(UpdateResultMetrics.DROPPED).counters())
+                .hasSize(UpdateResultMetrics.DropReason.values().length)
+                .allSatisfy(counter -> assertThat(counter.count()).isZero());
+    }
+
+    // 태그 값은 Grafana 쿼리가 그대로 쓰므로 변환 규칙을 다시 구현하지 않고 기대값을 적어 둔다
+    @ParameterizedTest
+    @CsvSource({"INVALID_REPORT, invalid_report", "CAMPAIGN_NOT_FOUND, campaign_not_found"})
+    @DisplayName("버린 보고를 세면 그 사유의 시계열만 1 늘고 기록한 결과 수는 그대로다")
+    void countsDroppedByReason(UpdateResultMetrics.DropReason reason, String reasonTag) {
+        metrics.countDropped(reason);
+
+        assertThat(droppedCount(reasonTag)).isEqualTo(1);
+        assertThat(registry.get(UpdateResultMetrics.DROPPED).counters().stream()
+                        .mapToDouble(Counter::count)
+                        .sum())
+                .isEqualTo(1);
+        assertThat(totalCount()).isZero();
+    }
+
+    private double droppedCount(String reason) {
+        return registry.get(UpdateResultMetrics.DROPPED)
+                .tag(UpdateResultMetrics.DROP_REASON_TAG, reason)
+                .counter()
+                .count();
+    }
+
     private double count(String result, String failureReason) {
         return registry.get(UpdateResultMetrics.RESULTS)
                 .tag(UpdateResultMetrics.RESULT_TAG, result)
