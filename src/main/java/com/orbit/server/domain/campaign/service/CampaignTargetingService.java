@@ -16,14 +16,10 @@ import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.shared.DottedVersion;
 import com.orbit.server.global.error.BusinessException;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,8 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CampaignTargetingService {
 
-    private static final String TARGET_VERSION_NAME = "목표 버전";
-
     private final CampaignRepository campaignRepository;
     private final ArtifactQueryService artifactQueryService;
     private final RolloutAudienceCounter rolloutAudienceCounter;
@@ -54,8 +48,9 @@ public class CampaignTargetingService {
      * <p>카나리 캠페인은 차량이 현재 단계에 포함될 때만 후보가 된다. 포함되지 않으면 같은 차량에 걸린 다른 캠페인이 대상이 될 수 있다.
      * 폐기한 파일을 배포하는 캠페인은 후보에서 뺀다. (#220)
      *
-     * <p>캠페인 등록·상태 변경·단계 승격·파일 폐기는 최대 캐시 보관 시간({@code orbit.campaign.targeting-cache.ttl})만큼 늦게
-     * 반영된다. 매니페스트는 {@link #getTargetArtifact} 가 DB 에서 다시 확인한다. (#273)
+     * <p>캠페인 등록·상태 변경·단계 승격·파일 폐기는 캐시 때문에 늦게 반영된다. 보통 보관 시간({@code
+     * orbit.campaign.targeting-cache.ttl})과 한 번 다시 읽는 시간, 다시 읽기가 계속 실패하면 최대 상한({@code max-age})만큼이다.
+     * 매니페스트는 {@link #getTargetArtifact} 가 DB 에서 다시 확인한다. (#273)
      *
      * @param command 판정할 차량
      * @param now 판정 시각
@@ -65,7 +60,7 @@ public class CampaignTargetingService {
     // 단계 판정은 저장해 둔 경계와 해시만 비교해 집계 쿼리를 더하지 않는다 (#190)
     public Optional<Long> findTargetCampaignId(TargetVehicleCommand command, Instant now) {
         TargetVehicle vehicle = command.toTargetVehicle();
-        return targetCandidateCache.get(vehicle.attributes().model(), this::findCandidates).stream()
+        return targetCandidateCache.get(vehicle.attributes().model()).stream()
                 .filter(candidate -> candidate.targets(command.externalId(), vehicle, now))
                 .map(TargetCandidate::target)
                 .max(TargetCampaign.PRIORITY)
@@ -215,33 +210,7 @@ public class CampaignTargetingService {
                 campaign.isPausedAt(now) ? CampaignErrorCode.CAMPAIGN_PAUSED : CampaignErrorCode.CAMPAIGN_INACTIVE);
     }
 
-    // 차종의 활성 캠페인을 대상 컬렉션까지 모두 읽어 엔티티와 끊긴 후보로 바꾼다.
-    // 대상 컬렉션과 우선 값 컬렉션은 @BatchSize 로 캠페인 수와 상관없이 컬렉션마다 한 번에 읽는다 (#155)
-    private List<TargetCandidate> findCandidates(String model) {
-        List<Campaign> campaigns = campaignRepository.findAllActiveByModel(model);
-        Map<Long, String> targetVersions = deployableTargetVersionsOf(campaigns);
-        return campaigns.stream()
-                .filter(campaign -> targetVersions.containsKey(campaign.getArtifactId()))
-                .map(campaign -> new TargetCandidate(
-                        campaign.targetingRule(),
-                        toTargetCampaign(campaign, targetVersions.get(campaign.getArtifactId()))))
-                .toList();
-    }
-
-    // 캠페인마다 따로 읽지 않도록 한 번에 읽는다. campaign.artifact_id 는 외래 키라 Artifact 가 빠지는 일은 없고,
-    // 폐기한 파일만 빠진다 (#220). 폐기하면 캠페인도 비활성이 되지만, 그 처리가 끝나기 전이나 실패했을 때도 배포하지 않기 위해 여기서도 거른다
-    private Map<Long, String> deployableTargetVersionsOf(List<Campaign> campaigns) {
-        // 활성 캠페인이 없는 차종은 Artifact 를 읽지 않고 끝낸다
-        if (campaigns.isEmpty()) {
-            return Map.of();
-        }
-        Set<Long> artifactIds = campaigns.stream().map(Campaign::getArtifactId).collect(Collectors.toSet());
-        return artifactQueryService.findAllByIds(artifactIds).stream()
-                .filter(artifact -> !artifact.revoked())
-                .collect(Collectors.toMap(ArtifactSummary::artifactId, ArtifactSummary::version));
-    }
-
     private TargetCampaign toTargetCampaign(Campaign campaign, String targetVersion) {
-        return new TargetCampaign(campaign.getId(), DottedVersion.of(targetVersion, TARGET_VERSION_NAME));
+        return TargetCampaign.of(campaign.getId(), targetVersion);
     }
 }

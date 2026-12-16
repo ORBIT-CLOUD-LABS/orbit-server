@@ -30,6 +30,7 @@ orbit:
       # 캠페인을 바꾼 직후의 체크인 판정을 바로 확인하는 테스트가 많아 캐시하지 않는다.
       # 캐시 동작은 TargetCandidateCacheTest 와 보관 시간을 켠 CheckInTargetingCacheTest 가 따로 확인한다
       ttl: 0s
+      max-age: 0s
   origin:
     endpoint: http://localhost:8333
     region: us-east-1

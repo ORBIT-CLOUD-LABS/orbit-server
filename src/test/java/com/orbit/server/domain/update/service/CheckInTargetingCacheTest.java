@@ -50,15 +50,20 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 체크인 대상 판정 캐시를 켠 채로 체크인이 DB 를 덜 왕복하고, 캠페인 변경이 보관 시간 뒤에 반영되는지 확인한다. (#273) */
-@SpringBootTest(properties = "orbit.campaign.targeting-cache.ttl=2s")
+/**
+ * 체크인 대상 판정 캐시를 켠 채로 체크인이 DB 를 덜 왕복하고, 캠페인 변경이 캐시가 끝난 뒤 반영되는지 확인한다. (#273)
+ *
+ * <p>보관 시간이 지나 별도 스레드가 다시 읽는 경로는 그 스레드가 이 테스트의 커밋하지 않은 데이터를 보지 못하므로 여기서 다루지 않고
+ * {@code TargetCandidateCacheTest} 가 확인한다. 여기서는 상한을 넘겨 체크인 안에서 다시 읽게 한다.
+ */
+@SpringBootTest(properties = {"orbit.campaign.targeting-cache.ttl=2s", "orbit.campaign.targeting-cache.max-age=10s"})
 @ActiveProfiles("test")
 @Import({TestcontainersConfiguration.class, CheckInTargetingCacheTest.CacheClockConfig.class})
 @Transactional
 class CheckInTargetingCacheTest {
 
     private static final Instant NOW = Instant.parse("2026-10-01T12:00:00Z");
-    private static final Duration TTL = Duration.ofSeconds(2);
+    private static final Duration MAX_AGE = Duration.ofSeconds(10);
     private static final String VEHICLE_ID = "vehicle-001";
     private static final String MODEL = "model-a";
     private static final VehicleAttributes ATTRIBUTES = new VehicleAttributes(MODEL, "hw-1", "KR", "factory-1");
@@ -90,10 +95,10 @@ class CheckInTargetingCacheTest {
     @Autowired
     private EntityManagerFactory entityManagerFactory;
 
-    // 캐시는 컨텍스트에 남으므로 앞 테스트가 롤백한 캠페인이 보이지 않도록 보관 시간을 넘긴다
+    // 캐시는 컨텍스트에 남으므로 앞 테스트가 롤백한 캠페인이 보이지 않도록 상한을 넘긴다
     @BeforeEach
     void setUp() {
-        ticker.advance(TTL);
+        ticker.advance(MAX_AGE);
         registrationService.register(new RegisterVehicleCommand(
                 new VehicleExternalId(VEHICLE_ID), new VehicleSpec(MODEL, "hw-1", "KR", "factory-1"), "1.0.0"));
     }
@@ -111,32 +116,32 @@ class CheckInTargetingCacheTest {
     }
 
     @Test
-    @DisplayName("#273: 일시 중지한 캠페인은 보관 시간이 지나면 체크인 대상에서 빠진다")
-    void excludesPausedCampaignAfterTtl() {
+    @DisplayName("#273: 일시 중지한 캠페인은 캐시가 끝나면 체크인 대상에서 빠진다")
+    void excludesPausedCampaignAfterCacheEnds() {
         Long campaignId = registerCampaign("1.0.1");
         assertThat(checkIn()).contains(campaignId);
 
         campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.PAUSED);
         assertThat(checkIn()).contains(campaignId);
 
-        ticker.advance(TTL);
+        ticker.advance(MAX_AGE);
         assertThat(checkIn()).isEmpty();
     }
 
     @Test
-    @DisplayName("#273: 비활성으로 바꾼 캠페인은 보관 시간이 지나면 체크인 대상에서 빠진다")
-    void excludesDeactivatedCampaignAfterTtl() {
+    @DisplayName("#273: 비활성으로 바꾼 캠페인은 캐시가 끝나면 체크인 대상에서 빠진다")
+    void excludesDeactivatedCampaignAfterCacheEnds() {
         Long campaignId = registerCampaign("1.0.1");
         assertThat(checkIn()).contains(campaignId);
 
         campaignStatusChangeService.changeStatus(campaignId, CampaignStatus.INACTIVE);
-        ticker.advance(TTL);
+        ticker.advance(MAX_AGE);
 
         assertThat(checkIn()).isEmpty();
     }
 
     @Test
-    @DisplayName("#273: 보관 시간 안에 체크인이 아직 대상이라고 해도 일시 중지한 캠페인의 매니페스트는 내주지 않는다")
+    @DisplayName("#273: 캐시 때문에 체크인이 아직 대상이라고 해도 일시 중지한 캠페인의 매니페스트는 내주지 않는다")
     void rejectsManifestOfPausedCampaignWhileCached() {
         Long campaignId = registerCampaign("1.0.1");
         assertThat(checkIn()).contains(campaignId);
