@@ -3,6 +3,7 @@ package com.orbit.server.global.error;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +23,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -133,6 +135,23 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value(CommonErrorCode.SERVICE_UNAVAILABLE.getCode()));
 
         assertThat(output.getOut()).doesNotContain("예상하지 못한 서버 오류");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/connection-unavailable", "/transaction-not-created", "/hibernate-transaction-timed-out"})
+    @DisplayName("#273: 과부하로 503 을 응답할 때는 다시 보낼 때까지 기다릴 시간(초)을 Retry-After 로 알려 준다")
+    void tellsRetryAfterForOverload(String path) throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "5"));
+    }
+
+    @Test
+    @DisplayName("#273: 과부하가 아닌 서버 오류에는 Retry-After 를 붙이지 않는다")
+    void doesNotTellRetryAfterForUnexpectedError() throws Exception {
+        mockMvc.perform(get("/db-connection-lost"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(header().doesNotExist(HttpHeaders.RETRY_AFTER));
     }
 
     @ParameterizedTest

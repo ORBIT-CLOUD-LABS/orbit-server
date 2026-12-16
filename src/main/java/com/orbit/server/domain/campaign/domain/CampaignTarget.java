@@ -125,6 +125,11 @@ public class CampaignTarget {
         return Objects.hash(model, hwVersions, regions, factories);
     }
 
+    // 생성자가 JPA 가 감싼 컬렉션 대신 일반 컬렉션으로 옮겨 담는다
+    CampaignTarget copy() {
+        return new CampaignTarget(model, hwVersions, regions, factories);
+    }
+
     // JPA 가 컬렉션을 감싸 관리하므로 불변 컬렉션이 아닌 복사본을 둔다
     private static Set<String> copyOf(Set<String> values, String name) {
         Set<String> copied = new HashSet<>();

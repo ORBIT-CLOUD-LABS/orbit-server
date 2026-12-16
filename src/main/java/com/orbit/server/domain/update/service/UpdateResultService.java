@@ -6,6 +6,7 @@ import com.orbit.server.domain.update.domain.UpdateOutcome;
 import com.orbit.server.domain.update.dto.command.ReportUpdateResultCommand;
 import com.orbit.server.domain.update.repository.UpdateResultRepository;
 import com.orbit.server.domain.update.repository.VehicleEventRepository;
+import com.orbit.server.domain.update.service.UpdateResultMetrics.DropReason;
 import com.orbit.server.global.error.InvalidValueException;
 import com.orbit.server.global.logging.LogKeys;
 import java.util.Optional;
@@ -40,7 +41,7 @@ public class UpdateResultService {
      * 보고 검증 → 캠페인 확인 → 결과·시도 이력 기록 순서로 처리한다.
      *
      * <p>형식이 틀린 보고와 없는 캠페인의 결과는 기록하지 않고 버린다. 차량은 체크인이 성공할 때까지 같은 결과를 다시 보내므로, 오류로
-     * 응답하면 그 차량의 체크인이 계속 실패한다.
+     * 응답하면 그 차량의 체크인이 계속 실패한다. 대신 버린 보고는 사유별로 세어 메트릭으로 내보낸다.
      *
      * @param vehicleId 결과를 보고한 차량 ID
      * @param report 차량이 보낸 업데이트 결과
@@ -55,17 +56,17 @@ public class UpdateResultService {
         UpdateOutcome recorded = outcome.get();
         updateResultRepository.record(vehicleId, report.campaignId(), recorded);
         vehicleEventRepository.record(vehicleId, report.campaignId(), recorded);
-        countAfterCommit(recorded);
+        countAfterCommit(() -> updateResultMetrics.count(recorded));
         logRecorded(vehicleId, report.campaignId(), recorded);
     }
 
-    // 바깥 트랜잭션에 참여하므로 이 기록 뒤에 롤백될 수 있다. 롤백된 결과는 차량이 다시 보내므로, 기록 시점에 세면 남지 않은
-    // 결과까지 세어 같은 결과가 두 번 잡힌다. 커밋된 결과만 센다
-    private void countAfterCommit(UpdateOutcome recorded) {
+    // 바깥 트랜잭션에 참여하므로 이 기록 뒤에 롤백될 수 있다. 롤백되면 체크인이 실패해 차량이 같은 결과를 다시 보내므로, 그 시점에 세면
+    // 같은 결과가 두 번 잡힌다. 버린 보고도 같은 이유로 커밋된 체크인의 것만 센다
+    private void countAfterCommit(Runnable count) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                updateResultMetrics.count(recorded);
+                count.run();
             }
         });
     }
@@ -109,6 +110,7 @@ public class UpdateResultService {
                             vehicleId,
                             report.campaignId(),
                             e.getMessage());
+            countAfterCommit(() -> updateResultMetrics.countDropped(DropReason.INVALID_REPORT));
             return Optional.empty();
         }
     }
@@ -125,6 +127,7 @@ public class UpdateResultService {
                         vehicleId,
                         report.campaignId(),
                         report.result());
+        countAfterCommit(() -> updateResultMetrics.countDropped(DropReason.CAMPAIGN_NOT_FOUND));
         return false;
     }
 }

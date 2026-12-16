@@ -21,6 +21,10 @@ spring:
       # 커넥션을 받지 못한 API 는 503 으로 응답하고 스케줄러는 다음 주기에 다시 돈다. 체크인 트랜잭션 타임아웃(CheckInService)보다 짧아야 한다.
       # HikariConfig 의 long 속성이라 Duration 형식("2s")이 아닌 밀리초로 적는다
       connection-timeout: 2000
+      # 기동 때 풀의 첫 연결만 이 시간 동안 다시 시도한다. connection-timeout 이 드라이버 로그인 타임아웃으로도 쓰여
+      # DB 가 잠깐 느리면 새 Pod 의 첫 연결이 2초 안에 맺어지지 않아 기동이 실패했다(#275, DatabaseStartupConnectionTest).
+      # 쿠버네티스 startup probe 가 기다리는 시간(gitops 의 orbit-server Deployment)보다 짧게 둔다. 밀리초로 적는다
+      initialization-fail-timeout: 30000
       data-source-properties:
         connectionTimeZone: "+00:00"
         forceConnectionTimeZoneToSession: true
@@ -71,6 +75,13 @@ orbit:
       judge:
         # 카나리 자동 승격·자동 중단 판정 주기(#193). 판정마다 후보 캠페인의 결과 보고를 모두 읽으므로 너무 짧게 두지 않는다
         interval: ${CAMPAIGN_ROLLOUT_JUDGE_INTERVAL:1m}
+    targeting-cache:
+      # 차종별 체크인 대상 후보를 다시 읽기 전까지 쓰는 시간(#273). 지나면 체크인은 이전 값으로 판정하고 별도 스레드가 다시 읽는다.
+      # 캠페인 변경이 체크인 응답에 보통 이 시간과 한 번 다시 읽는 시간만큼 늦게 반영된다. 0 이면 캐시하지 않는다
+      ttl: ${CAMPAIGN_TARGETING_CACHE_TTL:2s}
+      # 다시 읽기가 실패해도 이전 값을 쓰는 상한. 과부하로 다시 읽지 못해도 체크인이 대상 판정 때문에 DB 를 기다리지 않게 한다.
+      # 지나면 체크인 안에서 읽는다. 체크인 주기보다 짧게 두고, ttl 보다 짧으면 앱이 뜨지 않는다
+      max-age: ${CAMPAIGN_TARGETING_CACHE_MAX_AGE:10s}
   dashboard:
     stream:
       # 요구사항의 약 1초 주기. pod 마다 이 주기로 변경분을 한 번 조회해 연결된 대시보드 전체에 보낸다

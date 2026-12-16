@@ -28,7 +28,9 @@ public enum CampaignErrorCode implements ErrorCode {
     // 관리자가 본 단계와 지금 단계가 다르다. 그 사이 다른 승격이 반영됐으므로 한 단계 더 올리지 않는다
     ROLLOUT_STAGE_CHANGED(HttpStatus.CONFLICT, "카나리 단계가 이미 바뀌었습니다. 현재 단계를 다시 확인하세요."),
     ROLLOUT_LAST_STAGE(HttpStatus.CONFLICT, "카나리 마지막 단계라 승격할 수 없습니다."),
-    ROLLOUT_POLICY_NOT_CHANGEABLE(HttpStatus.CONFLICT, "비활성 캠페인의 카나리 정책은 바꿀 수 없습니다.");
+    ROLLOUT_POLICY_NOT_CHANGEABLE(HttpStatus.CONFLICT, "비활성 캠페인의 카나리 정책은 바꿀 수 없습니다."),
+    // 진행 중에 지우면 설치 중이던 차량의 결과가 버려지고 이미 기록된 결과도 함께 지워진다. 비활성으로 끝낸 뒤 지우게 한다 (#274)
+    CAMPAIGN_IN_PROGRESS(HttpStatus.CONFLICT, "진행 중(활성·일시 중지)인 캠페인은 삭제할 수 없습니다. 비활성으로 바꾼 뒤 삭제하세요.");
 
     private final HttpStatus status;
     private final String message;

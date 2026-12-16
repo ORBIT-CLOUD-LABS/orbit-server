@@ -18,10 +18,21 @@ public record TargetCampaign(Long campaignId, DottedVersion targetVersion) {
             Comparator.comparing(TargetCampaign::targetVersion).thenComparing(TargetCampaign::campaignId);
 
     private static final String CURRENT_NAME = "현재 버전";
+    private static final String TARGET_NAME = "목표 버전";
 
     public TargetCampaign {
         Objects.requireNonNull(campaignId, "campaignId");
         Objects.requireNonNull(targetVersion, "targetVersion");
+    }
+
+    /**
+     * @param campaignId 캠페인 ID. null 불가
+     * @param targetVersion 캠페인이 배포하는 파일의 버전. Artifact 에 저장된 값
+     * @return 목표 버전을 비교할 수 있게 바꾼 값
+     * @throws InvalidValueException 목표 버전이 점으로 나눈 숫자 형식이 아닌 경우
+     */
+    public static TargetCampaign of(Long campaignId, String targetVersion) {
+        return new TargetCampaign(campaignId, DottedVersion.of(targetVersion, TARGET_NAME));
     }
 
     /**

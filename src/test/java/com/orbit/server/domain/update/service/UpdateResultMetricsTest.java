@@ -35,7 +35,7 @@ class UpdateResultMetricsTest {
         metrics.count(new UpdateOutcome(UpdateStatus.SUCCEEDED, null, FINISHED_AT, null));
 
         assertThat(count("succeeded", "none")).isEqualTo(1);
-        assertThat(totalCount()).isEqualTo(1);
+        assertThat(sumOf(UpdateResultMetrics.RESULTS)).isEqualTo(1);
     }
 
     // 태그 값은 Grafana 쿼리가 그대로 쓰므로 변환 규칙을 다시 구현하지 않고 기대값을 적어 둔다
@@ -52,7 +52,34 @@ class UpdateResultMetricsTest {
         metrics.count(new UpdateOutcome(UpdateStatus.FAILED, new UpdateFailure(reason, null), FINISHED_AT, null));
 
         assertThat(count("failed", failureReasonTag)).isEqualTo(1);
-        assertThat(totalCount()).isEqualTo(1);
+        assertThat(sumOf(UpdateResultMetrics.RESULTS)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("한 번도 버리지 않은 사유도 모두 0 으로 등록한다")
+    void registersEveryDropReasonAsZero() {
+        assertThat(registry.get(UpdateResultMetrics.DROPPED).counters())
+                .hasSize(UpdateResultMetrics.DropReason.values().length)
+                .allSatisfy(counter -> assertThat(counter.count()).isZero());
+    }
+
+    // 태그 값은 Grafana 쿼리가 그대로 쓰므로 변환 규칙을 다시 구현하지 않고 기대값을 적어 둔다
+    @ParameterizedTest
+    @CsvSource({"INVALID_REPORT, invalid_report", "CAMPAIGN_NOT_FOUND, campaign_not_found"})
+    @DisplayName("버린 보고를 세면 그 사유의 시계열만 1 늘고 기록한 결과 수는 그대로다")
+    void countsDroppedByReason(UpdateResultMetrics.DropReason reason, String reasonTag) {
+        metrics.countDropped(reason);
+
+        assertThat(droppedCount(reasonTag)).isEqualTo(1);
+        assertThat(sumOf(UpdateResultMetrics.DROPPED)).isEqualTo(1);
+        assertThat(sumOf(UpdateResultMetrics.RESULTS)).isZero();
+    }
+
+    private double droppedCount(String reason) {
+        return registry.get(UpdateResultMetrics.DROPPED)
+                .tag(UpdateResultMetrics.DROP_REASON_TAG, reason)
+                .counter()
+                .count();
     }
 
     private double count(String result, String failureReason) {
@@ -63,8 +90,8 @@ class UpdateResultMetricsTest {
                 .count();
     }
 
-    private double totalCount() {
-        return registry.get(UpdateResultMetrics.RESULTS).counters().stream()
+    private double sumOf(String meterName) {
+        return registry.get(meterName).counters().stream()
                 .mapToDouble(Counter::count)
                 .sum();
     }
