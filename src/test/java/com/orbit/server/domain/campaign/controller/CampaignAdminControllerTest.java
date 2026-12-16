@@ -666,6 +666,19 @@ class CampaignAdminControllerTest {
                 .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_NOT_FOUND.getCode()));
     }
 
+    @Test
+    @DisplayName("#274: 캠페인 삭제: 진행 중인 캠페인이면 409 CAMPAIGN_IN_PROGRESS 로 응답한다")
+    void respondsCampaignInProgressOnDelete() throws Exception {
+        willThrow(new BusinessException(CampaignErrorCode.CAMPAIGN_IN_PROGRESS))
+                .given(campaignDeletionService)
+                .delete(1L);
+
+        mockMvc.perform(delete(URL + "/1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value(CampaignErrorCode.CAMPAIGN_IN_PROGRESS.getCode()));
+    }
+
     private CampaignDetail detailWithoutRollout() {
         return new CampaignDetail(
                 1L,

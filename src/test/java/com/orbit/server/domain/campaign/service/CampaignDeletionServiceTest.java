@@ -2,6 +2,8 @@ package com.orbit.server.domain.campaign.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.BDDMockito.willThrow;
 
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
@@ -10,6 +12,7 @@ import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.CampaignCondition;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
+import com.orbit.server.domain.campaign.domain.CampaignStatus;
 import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicy;
@@ -17,6 +20,7 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutPolicyFixture;
 import com.orbit.server.domain.campaign.domain.rollout.RolloutSelectionMethod;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
+import com.orbit.server.domain.monitoring.service.CampaignStatsService;
 import com.orbit.server.global.error.BusinessException;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -25,16 +29,24 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class CampaignDeletionServiceTest {
 
     private static final Instant START_AT = Instant.parse("2026-10-01T00:00:00Z");
@@ -50,6 +62,10 @@ class CampaignDeletionServiceTest {
 
     @Autowired
     private CampaignDeletionService service;
+
+    // 진행 중 차량 수는 별도 트랜잭션에서 세어 이 테스트의 커밋하지 않은 데이터를 보지 못하므로 값을 정해 준다
+    @MockitoSpyBean
+    private CampaignStatsService campaignStatsService;
 
     @Autowired
     private EntityManager entityManager;
@@ -106,6 +122,60 @@ class CampaignDeletionServiceTest {
     }
 
     @Test
+    @DisplayName("#274: 삭제 로그로 함께 지워지는 결과 수와 결과를 보고하지 않은 진행 중 차량 수를 남긴다")
+    void logsResultCountsBeforeDeleting(CapturedOutput output) {
+        // given
+        Long campaignId = persistCampaignWithData(persistArtifact(), "vehicle-001");
+        willReturn(3L).given(campaignStatsService).countInProgress(campaignId);
+
+        // when
+        service.delete(campaignId);
+
+        // then
+        assertThat(output.getOut())
+                .contains("캠페인과 함께 결과를 지웁니다: campaignId=" + campaignId + ", 성공=1, 실패=0, 결과 미보고 진행 중 차량=3");
+    }
+
+    // 진행 중 차량 수는 무거운 집계라 별도 트랜잭션에서 세고, 로그를 남기려다 삭제를 막지 않는다
+    @Test
+    @DisplayName("#274: 진행 중 차량 수를 세지 못해도 캠페인을 지우고 알 수 없음으로 남긴다")
+    void deletesEvenWhenInProgressCountFails(CapturedOutput output) {
+        // given
+        Long campaignId = persistCampaignWithData(persistArtifact(), "vehicle-001");
+        willThrow(new QueryTimeoutException("시간 초과"))
+                .given(campaignStatsService)
+                .countInProgress(campaignId);
+
+        // when
+        service.delete(campaignId);
+
+        // then
+        assertThat(countCampaigns(campaignId)).isZero();
+        assertThat(output.getOut()).contains("결과 미보고 진행 중 차량=알 수 없음");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = CampaignStatus.class,
+            names = {"ACTIVE", "PAUSED"})
+    @DisplayName("#274: 진행 중(활성·일시 중지)인 캠페인은 CAMPAIGN_IN_PROGRESS 로 거부하고 아무것도 지우지 않는다")
+    void rejectsCampaignInProgress(CampaignStatus status) {
+        // given
+        Long campaignId = persistCampaignWithData(persistArtifact(), "vehicle-001", status);
+
+        // when
+        assertThatThrownBy(() -> service.delete(campaignId))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(CampaignErrorCode.CAMPAIGN_IN_PROGRESS);
+
+        // then
+        assertThat(countCampaigns(campaignId)).isOne();
+        assertThat(DEPENDENT_TABLES)
+                .allSatisfy(table -> assertThat(countRows(table, campaignId)).isPositive());
+    }
+
+    @Test
     @DisplayName("#239: 없는 캠페인이면 CAMPAIGN_NOT_FOUND 로 거부한다")
     void rejectsUnknownCampaign() {
         assertThatThrownBy(() -> service.delete(Long.MAX_VALUE))
@@ -120,9 +190,14 @@ class CampaignDeletionServiceTest {
         return artifact.getId();
     }
 
-    // 딸린 테이블마다 행이 하나 이상 생기도록 대상 조건과 카나리 정책을 모두 채운 활성 캠페인이다.
-    // 결과와 이벤트는 체크인 대신 직접 넣는다. 세션 시간대는 UTC 로 고정돼 있다
+    // 삭제할 수 있는 비활성 캠페인이다 (#274)
     private Long persistCampaignWithData(Long artifactId, String vehicleId) {
+        return persistCampaignWithData(artifactId, vehicleId, CampaignStatus.INACTIVE);
+    }
+
+    // 딸린 테이블마다 행이 하나 이상 생기도록 대상 조건과 카나리 정책을 모두 채운 캠페인이다.
+    // 결과와 이벤트는 체크인 대신 직접 넣는다. 세션 시간대는 UTC 로 고정돼 있다
+    private Long persistCampaignWithData(Long artifactId, String vehicleId, CampaignStatus status) {
         CampaignCondition condition = new CampaignCondition(
                 new CampaignTarget("model-a", Set.of("hw-1"), Set.of("KR"), Set.of("factory-1")),
                 VersionRange.unbounded(),
@@ -130,6 +205,7 @@ class CampaignDeletionServiceTest {
         RolloutPolicy policy = RolloutPolicyFixture.prioritizing(RolloutSelectionMethod.REGION_PRIORITY, "KR");
         Campaign campaign = new Campaign(
                 new CampaignName("campaign"), artifactId, condition, policy, new StageAudience(0, 0), START_AT);
+        campaign.changeStatus(status, START_AT);
         entityManager.persist(campaign);
         Long vehicleKey = persistVehicle(vehicleId);
         for (String table : List.of("update_result", "vehicle_event")) {
