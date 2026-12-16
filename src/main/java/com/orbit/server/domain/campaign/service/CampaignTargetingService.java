@@ -45,6 +45,7 @@ public class CampaignTargetingService {
     private final ArtifactQueryService artifactQueryService;
     private final RolloutAudienceCounter rolloutAudienceCounter;
     private final RolloutResultCounter rolloutResultCounter;
+    private final TargetCandidateCache targetCandidateCache;
 
     /**
      * 차종으로 좁힌 활성 캠페인 중 조건을 모두 만족하고 차량의 현재 버전보다 높은 버전을 배포하는 캠페인을 고른다. 여러 개면 목표 버전이
@@ -53,14 +54,18 @@ public class CampaignTargetingService {
      * <p>카나리 캠페인은 차량이 현재 단계에 포함될 때만 후보가 된다. 포함되지 않으면 같은 차량에 걸린 다른 캠페인이 대상이 될 수 있다.
      * 폐기한 파일을 배포하는 캠페인은 후보에서 뺀다. (#220)
      *
+     * <p>캠페인 등록·상태 변경·단계 승격·파일 폐기는 최대 캐시 보관 시간({@code orbit.campaign.targeting-cache.ttl})만큼 늦게
+     * 반영된다. 매니페스트는 {@link #getTargetArtifact} 가 DB 에서 다시 확인한다. (#273)
+     *
      * @param command 판정할 차량
      * @param now 판정 시각
      * @return 대상 캠페인 ID. 대상이 아니면 빈 값
      */
+    // 후보는 차종별로 잠깐 캐시하고, 적용 기간처럼 시각이 들어가는 판정은 캐시한 값에 대해 매번 now 로 다시 한다 (#273).
     // 단계 판정은 저장해 둔 경계와 해시만 비교해 집계 쿼리를 더하지 않는다 (#190)
     public Optional<Long> findTargetCampaignId(TargetVehicleCommand command, Instant now) {
         TargetVehicle vehicle = command.toTargetVehicle();
-        return findCandidates(vehicle.attributes().model()).stream()
+        return targetCandidateCache.get(vehicle.attributes().model(), this::findCandidates).stream()
                 .filter(candidate -> candidate.targets(command.externalId(), vehicle, now))
                 .map(TargetCandidate::target)
                 .max(TargetCampaign.PRIORITY)
