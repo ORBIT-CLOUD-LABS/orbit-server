@@ -51,8 +51,6 @@ public class CampaignDeletionService {
         eventPublisher.publishEvent(new CampaignDeletionAccepted(campaignId));
         campaignRepository.delete(campaign);
         // 캠페인 집계와 차량 이력이 소급해서 사라지므로 원인을 찾을 수 있게 남긴다
-        log.atInfo()
-                .addKeyValue(LogKeys.CAMPAIGN_ID, campaignId)
-                .log("캠페인을 삭제했습니다: campaignId={}, status={}", campaignId, campaign.getStatus());
+        log.atInfo().addKeyValue(LogKeys.CAMPAIGN_ID, campaignId).log("캠페인을 삭제했습니다: campaignId={}", campaignId);
     }
 }
