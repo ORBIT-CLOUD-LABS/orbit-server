@@ -31,6 +31,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 체크인 대상 판정 값을 Pod 메모리에 잠깐 둔다(#273). 만료와 키별 단일 로딩을 직접 구현하지 않기 위해서다. 버전은 Spring Boot 가 관리한다
+	implementation 'com.github.ben-manes.caffeine:caffeine'
 	implementation platform('software.amazon.awssdk:bom:2.55.14')
 	implementation 'software.amazon.awssdk:s3'
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'

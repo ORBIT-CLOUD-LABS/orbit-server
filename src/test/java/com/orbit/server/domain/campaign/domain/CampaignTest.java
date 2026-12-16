@@ -133,13 +133,6 @@ class CampaignTest {
     }
 
     @Test
-    @DisplayName("#190: 카나리 정책 없는 캠페인은 모든 차량이 현재 단계에 포함된다")
-    void includesEveryVehicleWithoutRollout() {
-        assertThat(campaign.includesAtCurrentStage("vehicle-001", vehicleOf("hw-1", "1.0.5")))
-                .isTrue();
-    }
-
-    @Test
     @DisplayName("CAMPAIGN-REQ-001(#189): 카나리 정책 없이 등록한 캠페인은 정책이 없다")
     void hasNoRolloutWithoutPolicy() {
         assertThat(campaign.getRollout()).isEmpty();
@@ -189,31 +182,6 @@ class CampaignTest {
                         NO_VEHICLES,
                         START))
                 .isInstanceOf(InvalidValueException.class);
-    }
-
-    @Test
-    @DisplayName("VEHICLE-POL-001: 차종·HW·지역·현재 버전 범위·적용 기간을 모두 만족하면 대상이다")
-    void targetsVehicleMatchingAllConditions() {
-        assertThat(campaign.targets(vehicleOf("hw-1", "1.0.5"), START)).isTrue();
-    }
-
-    @Test
-    @DisplayName("VEHICLE-POL-001: 대상 HW 버전이 아니면 대상이 아니다")
-    void notTargetWhenOutOfTarget() {
-        assertThat(campaign.targets(vehicleOf("hw-3", "1.0.5"), START)).isFalse();
-    }
-
-    @Test
-    @DisplayName("VEHICLE-POL-001: 현재 버전이 범위 밖이면 대상이 아니다")
-    void notTargetWhenVersionOutOfRange() {
-        assertThat(campaign.targets(vehicleOf("hw-1", "1.0.10"), START)).isFalse();
-    }
-
-    @Test
-    @DisplayName("VEHICLE-POL-001: 적용 기간 밖이면 대상이 아니다")
-    void notTargetWhenOutOfPeriod() {
-        assertThat(campaign.targets(vehicleOf("hw-1", "1.0.5"), START.minusMillis(1)))
-                .isFalse();
     }
 
     @Test

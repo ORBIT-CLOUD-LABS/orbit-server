@@ -4,6 +4,7 @@ import com.orbit.server.domain.artifact.dto.projection.ArtifactSummary;
 import com.orbit.server.domain.artifact.service.ArtifactQueryService;
 import com.orbit.server.domain.campaign.domain.Campaign;
 import com.orbit.server.domain.campaign.domain.TargetCampaign;
+import com.orbit.server.domain.campaign.domain.TargetCandidate;
 import com.orbit.server.domain.campaign.domain.TargetVehicle;
 import com.orbit.server.domain.campaign.domain.rollout.AutoPromotionProgress;
 import com.orbit.server.domain.campaign.domain.rollout.CampaignRollout;
@@ -15,14 +16,10 @@ import com.orbit.server.domain.campaign.dto.result.CampaignRolloutProgress;
 import com.orbit.server.domain.campaign.dto.result.StageProgress;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
-import com.orbit.server.domain.shared.DottedVersion;
 import com.orbit.server.global.error.BusinessException;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,12 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CampaignTargetingService {
 
-    private static final String TARGET_VERSION_NAME = "목표 버전";
-
     private final CampaignRepository campaignRepository;
     private final ArtifactQueryService artifactQueryService;
     private final RolloutAudienceCounter rolloutAudienceCounter;
     private final RolloutResultCounter rolloutResultCounter;
+    private final TargetCandidateCache targetCandidateCache;
 
     /**
      * 차종으로 좁힌 활성 캠페인 중 조건을 모두 만족하고 차량의 현재 버전보다 높은 버전을 배포하는 캠페인을 고른다. 여러 개면 목표 버전이
@@ -52,25 +48,21 @@ public class CampaignTargetingService {
      * <p>카나리 캠페인은 차량이 현재 단계에 포함될 때만 후보가 된다. 포함되지 않으면 같은 차량에 걸린 다른 캠페인이 대상이 될 수 있다.
      * 폐기한 파일을 배포하는 캠페인은 후보에서 뺀다. (#220)
      *
+     * <p>캠페인 등록·상태 변경·단계 승격·파일 폐기는 캐시 때문에 늦게 반영된다. 보통 보관 시간({@code
+     * orbit.campaign.targeting-cache.ttl})과 한 번 다시 읽는 시간, 다시 읽기가 계속 실패하면 최대 상한({@code max-age})만큼이다.
+     * 매니페스트는 {@link #getTargetArtifact} 가 DB 에서 다시 확인한다. (#273)
+     *
      * @param command 판정할 차량
      * @param now 판정 시각
      * @return 대상 캠페인 ID. 대상이 아니면 빈 값
      */
-    // 대상 컬렉션을 지연 로딩하므로 조회부터 판정까지 한 트랜잭션으로 묶는다.
-    // 단계 판정은 저장해 둔 경계와 해시만 비교해 집계 쿼리를 더하지 않는다. 우선 선정 방식만 우선 값 컬렉션을 한 번에 읽는다 (#155, #190)
+    // 후보는 차종별로 잠깐 캐시하고, 적용 기간처럼 시각이 들어가는 판정은 캐시한 값에 대해 매번 now 로 다시 한다 (#273).
+    // 단계 판정은 저장해 둔 경계와 해시만 비교해 집계 쿼리를 더하지 않는다 (#190)
     public Optional<Long> findTargetCampaignId(TargetVehicleCommand command, Instant now) {
         TargetVehicle vehicle = command.toTargetVehicle();
-        List<Campaign> matched = campaignRepository
-                .findAllActiveByModel(vehicle.attributes().model())
-                .stream()
-                .filter(campaign -> campaign.targets(vehicle, now))
-                .filter(campaign -> campaign.includesAtCurrentStage(command.externalId(), vehicle))
-                .toList();
-        Map<Long, String> targetVersions = deployableTargetVersionsOf(matched);
-        return matched.stream()
-                .filter(campaign -> targetVersions.containsKey(campaign.getArtifactId()))
-                .map(campaign -> toTargetCampaign(campaign, targetVersions.get(campaign.getArtifactId())))
-                .filter(target -> target.upgrades(vehicle.currentVersion()))
+        return targetCandidateCache.get(vehicle.attributes().model()).stream()
+                .filter(candidate -> candidate.targets(command.externalId(), vehicle, now))
+                .map(TargetCandidate::target)
                 .max(TargetCampaign.PRIORITY)
                 .map(TargetCampaign::campaignId);
     }
@@ -106,7 +98,7 @@ public class CampaignTargetingService {
         TargetVehicle vehicle = command.toTargetVehicle();
         Campaign campaign = getActiveCampaign(campaignId, now);
         // 단계 밖 차량도 대상 조건이 안 맞는 차량과 같게 거부한다. 차량은 이 응답을 받으면 체크인으로 돌아간다
-        if (!campaign.targets(vehicle, now) || !campaign.includesAtCurrentStage(command.externalId(), vehicle)) {
+        if (!campaign.targetingRule().admits(command.externalId(), vehicle, now)) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
         ArtifactSummary artifact = artifactQueryService.getById(campaign.getArtifactId());
@@ -116,7 +108,7 @@ public class CampaignTargetingService {
             throw new BusinessException(CampaignErrorCode.CAMPAIGN_INACTIVE);
         }
         // 체크인과 같게, 현재 버전이 목표 버전 이상이면 배포하지 않는다
-        if (!toTargetCampaign(campaign, artifact.version()).upgrades(vehicle.currentVersion())) {
+        if (!TargetCampaign.of(campaign.getId(), artifact.version()).upgrades(vehicle.currentVersion())) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
         return artifact;
@@ -191,8 +183,9 @@ public class CampaignTargetingService {
 
     // 진행 중 기준은 전체 진행 중 수와 단계별 진행 중 수가 이 한 곳을 같이 쓴다
     private List<TargetVehicleCommand> pendingTargets(Campaign campaign, List<TargetVehicleCommand> candidates) {
-        TargetCampaign target = toTargetCampaign(
-                campaign, artifactQueryService.getById(campaign.getArtifactId()).version());
+        TargetCampaign target = TargetCampaign.of(
+                campaign.getId(),
+                artifactQueryService.getById(campaign.getArtifactId()).version());
         return candidates.stream()
                 .filter(command -> awaitsUpdate(campaign, target, command.toTargetVehicle()))
                 .toList();
@@ -216,22 +209,5 @@ public class CampaignTargetingService {
         }
         throw new BusinessException(
                 campaign.isPausedAt(now) ? CampaignErrorCode.CAMPAIGN_PAUSED : CampaignErrorCode.CAMPAIGN_INACTIVE);
-    }
-
-    // 캠페인마다 따로 읽지 않도록 한 번에 읽는다. campaign.artifact_id 는 외래 키라 Artifact 가 빠지는 일은 없고,
-    // 폐기한 파일만 빠진다 (#220). 폐기하면 캠페인도 비활성이 되지만, 그 처리가 끝나기 전이나 실패했을 때도 배포하지 않기 위해 여기서도 거른다
-    private Map<Long, String> deployableTargetVersionsOf(List<Campaign> campaigns) {
-        // 대상 조건에 맞는 캠페인이 없는 차량은 Artifact 를 읽지 않고 끝낸다
-        if (campaigns.isEmpty()) {
-            return Map.of();
-        }
-        Set<Long> artifactIds = campaigns.stream().map(Campaign::getArtifactId).collect(Collectors.toSet());
-        return artifactQueryService.findAllByIds(artifactIds).stream()
-                .filter(artifact -> !artifact.revoked())
-                .collect(Collectors.toMap(ArtifactSummary::artifactId, ArtifactSummary::version));
-    }
-
-    private TargetCampaign toTargetCampaign(Campaign campaign, String targetVersion) {
-        return new TargetCampaign(campaign.getId(), DottedVersion.of(targetVersion, TARGET_VERSION_NAME));
     }
 }

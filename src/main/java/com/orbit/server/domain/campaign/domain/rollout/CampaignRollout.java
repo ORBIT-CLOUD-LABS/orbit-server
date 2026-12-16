@@ -3,6 +3,7 @@ package com.orbit.server.domain.campaign.domain.rollout;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageCutoffs;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageGate;
 import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -44,7 +45,7 @@ public class CampaignRollout {
     private Instant stageStartedAt;
 
     // 현재 단계에 포함되는 차량의 버킷 경계. 단계가 시작될 때 계산해 두고 체크인은 비교만 한다 (#190).
-    // 판정은 includes() 로만 하도록 getter 를 두지 않는다
+    // 판정은 includes()·stageGate() 로만 하도록 getter 를 두지 않는다
     @Getter(AccessLevel.NONE)
     @Embedded
     private StageCutoffs cutoffs;
@@ -143,8 +144,16 @@ public class CampaignRollout {
      * @return 현재 단계에 포함되면 true
      */
     public boolean includes(RolloutBucket bucket, String region, String factory) {
-        boolean prioritized = policy.selector().prioritizes(region, factory);
-        return cutoffs.includes(bucket, prioritized);
+        return stageGate().includes(bucket, region, factory);
+    }
+
+    /**
+     * 현재 단계에 포함되는 차량을 가르는 값을 만든다. 우선 방식이면 우선 값 컬렉션을 읽는다.
+     *
+     * @return 현재 단계의 선정 방식과 경계
+     */
+    public StageGate stageGate() {
+        return new StageGate(policy.selector(), cutoffs);
     }
 
     /**
