@@ -45,7 +45,7 @@ public class CampaignRollout {
     private Instant stageStartedAt;
 
     // 현재 단계에 포함되는 차량의 버킷 경계. 단계가 시작될 때 계산해 두고 체크인은 비교만 한다 (#190).
-    // 판정은 includes() 로만 하도록 getter 를 두지 않는다
+    // 판정은 includes()·stageGate() 로만 하도록 getter 를 두지 않는다
     @Getter(AccessLevel.NONE)
     @Embedded
     private StageCutoffs cutoffs;

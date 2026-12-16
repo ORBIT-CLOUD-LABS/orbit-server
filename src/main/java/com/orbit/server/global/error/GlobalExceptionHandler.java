@@ -132,9 +132,10 @@ public class GlobalExceptionHandler {
                 "DB 를 쓸 수 없어 요청을 처리하지 못했습니다: exception={}, cause={}",
                 e.getClass().getSimpleName(),
                 NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName());
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(OVERLOAD_RETRY_AFTER.toSeconds()));
-        return respond(CommonErrorCode.SERVICE_UNAVAILABLE, headers);
+        ErrorCode errorCode = CommonErrorCode.SERVICE_UNAVAILABLE;
+        return statusOf(errorCode)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(OVERLOAD_RETRY_AFTER.toSeconds()))
+                .body(ApiResponse.failure(errorCode));
     }
 
     // Hibernate 는 SQL 을 준비할 때 남은 트랜잭션 시간이 없으면 전용 하위 타입 없이 TransactionException 을 던져, 시간 초과는 문장으로만 구분된다.
@@ -168,16 +169,13 @@ public class GlobalExceptionHandler {
         return respond(CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
-    // 요청이 text/event-stream 처럼 JSON 이 아닌 형식만 받는 API 여도 오류 본문을 비우지 않도록 형식을 정해 둔다.
-    // 정하지 않으면 핸들러의 produces 로 협상해 JSON 을 쓸 수 없어 본문 없이 상태 코드만 나간다
     private ResponseEntity<ApiResponse<Void>> respond(ErrorCode errorCode) {
-        return respond(errorCode, new HttpHeaders());
+        return statusOf(errorCode).body(ApiResponse.failure(errorCode));
     }
 
-    private ResponseEntity<ApiResponse<Void>> respond(ErrorCode errorCode, HttpHeaders headers) {
-        return ResponseEntity.status(errorCode.getStatus())
-                .headers(headers)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(ApiResponse.failure(errorCode));
+    // 요청이 text/event-stream 처럼 JSON 이 아닌 형식만 받는 API 여도 오류 본문을 비우지 않도록 형식을 정해 둔다.
+    // 정하지 않으면 핸들러의 produces 로 협상해 JSON 을 쓸 수 없어 본문 없이 상태 코드만 나간다
+    private static ResponseEntity.BodyBuilder statusOf(ErrorCode errorCode) {
+        return ResponseEntity.status(errorCode.getStatus()).contentType(MediaType.APPLICATION_JSON);
     }
 }

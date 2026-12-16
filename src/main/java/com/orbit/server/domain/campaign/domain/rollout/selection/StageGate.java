@@ -13,6 +13,7 @@ import java.util.Objects;
 public record StageGate(RolloutSelector selector, StageCutoffs cutoffs) {
 
     private static final int FULL_PERCENT = 100;
+    private static final StageGate ALL = new StageGate(new RatioSelector(), StageCutoffs.uniform(FULL_PERCENT));
 
     public StageGate {
         Objects.requireNonNull(selector, "selector");
@@ -25,7 +26,7 @@ public record StageGate(RolloutSelector selector, StageCutoffs cutoffs) {
      * @return 100% 단계
      */
     public static StageGate all() {
-        return new StageGate(new RatioSelector(), StageCutoffs.uniform(FULL_PERCENT));
+        return ALL;
     }
 
     /**

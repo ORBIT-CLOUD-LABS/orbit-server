@@ -3,18 +3,14 @@ package com.orbit.server.domain.update.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.github.benmanes.caffeine.cache.Ticker;
+import com.orbit.server.FakeTicker;
 import com.orbit.server.QueryCounter;
 import com.orbit.server.TestcontainersConfiguration;
 import com.orbit.server.domain.artifact.domain.Artifact;
 import com.orbit.server.domain.artifact.domain.ArtifactFixture;
-import com.orbit.server.domain.campaign.domain.Campaign;
-import com.orbit.server.domain.campaign.domain.CampaignCondition;
-import com.orbit.server.domain.campaign.domain.CampaignName;
+import com.orbit.server.domain.campaign.domain.CampaignFixture;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
-import com.orbit.server.domain.campaign.domain.CampaignTarget;
-import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.dto.command.TargetVehicleCommand;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
@@ -35,8 +31,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -188,31 +182,12 @@ class CheckInTargetingCacheTest {
     private Long registerCampaign(String targetVersion) {
         Artifact artifact = ArtifactFixture.of(MODEL, targetVersion);
         em.persist(artifact);
-        CampaignTarget target = new CampaignTarget(MODEL, Set.of("hw-1"), Set.of("KR"), Set.of("factory-1"));
         Long campaignId = campaignRepository
-                .save(new Campaign(
-                        new CampaignName("campaign"),
-                        artifact.getId(),
-                        new CampaignCondition(target, VersionRange.unbounded(), PERIOD)))
+                .save(CampaignFixture.campaign(artifact.getId(), PERIOD))
                 .getId();
         em.flush();
         em.clear();
         return campaignId;
-    }
-
-    /** 테스트가 기다리지 않고 캐시 보관 시간을 넘기도록 직접 움직이는 시계. */
-    static class FakeTicker implements Ticker {
-
-        private final AtomicLong nanos = new AtomicLong();
-
-        @Override
-        public long read() {
-            return nanos.get();
-        }
-
-        void advance(Duration duration) {
-            nanos.addAndGet(duration.toNanos());
-        }
     }
 
     @TestConfiguration(proxyBeanMethods = false)

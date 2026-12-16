@@ -108,7 +108,7 @@ public class CampaignTargetingService {
             throw new BusinessException(CampaignErrorCode.CAMPAIGN_INACTIVE);
         }
         // 체크인과 같게, 현재 버전이 목표 버전 이상이면 배포하지 않는다
-        if (!toTargetCampaign(campaign, artifact.version()).upgrades(vehicle.currentVersion())) {
+        if (!TargetCampaign.of(campaign.getId(), artifact.version()).upgrades(vehicle.currentVersion())) {
             throw new BusinessException(CampaignErrorCode.NOT_UPDATE_TARGET);
         }
         return artifact;
@@ -183,8 +183,9 @@ public class CampaignTargetingService {
 
     // 진행 중 기준은 전체 진행 중 수와 단계별 진행 중 수가 이 한 곳을 같이 쓴다
     private List<TargetVehicleCommand> pendingTargets(Campaign campaign, List<TargetVehicleCommand> candidates) {
-        TargetCampaign target = toTargetCampaign(
-                campaign, artifactQueryService.getById(campaign.getArtifactId()).version());
+        TargetCampaign target = TargetCampaign.of(
+                campaign.getId(),
+                artifactQueryService.getById(campaign.getArtifactId()).version());
         return candidates.stream()
                 .filter(command -> awaitsUpdate(campaign, target, command.toTargetVehicle()))
                 .toList();
@@ -208,9 +209,5 @@ public class CampaignTargetingService {
         }
         throw new BusinessException(
                 campaign.isPausedAt(now) ? CampaignErrorCode.CAMPAIGN_PAUSED : CampaignErrorCode.CAMPAIGN_INACTIVE);
-    }
-
-    private TargetCampaign toTargetCampaign(Campaign campaign, String targetVersion) {
-        return TargetCampaign.of(campaign.getId(), targetVersion);
     }
 }

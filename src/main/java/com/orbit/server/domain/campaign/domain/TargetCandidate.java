@@ -26,7 +26,8 @@ public record TargetCandidate(TargetingRule rule, TargetCampaign target) {
      * @param now 판정 시각
      * @return 대상이면 true
      */
+    // 대개 차량은 이미 목표 버전이라, 카나리 버킷 해시를 계산하는 규칙보다 버전 비교를 먼저 한다
     public boolean targets(String externalId, TargetVehicle vehicle, Instant now) {
-        return rule.admits(externalId, vehicle, now) && target.upgrades(vehicle.currentVersion());
+        return target.upgrades(vehicle.currentVersion()) && rule.admits(externalId, vehicle, now);
     }
 }

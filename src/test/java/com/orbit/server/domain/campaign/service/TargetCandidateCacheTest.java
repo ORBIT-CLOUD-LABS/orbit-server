@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.github.benmanes.caffeine.cache.Ticker;
+import com.orbit.server.FakeTicker;
 import com.orbit.server.domain.campaign.domain.TargetCampaign;
 import com.orbit.server.domain.campaign.domain.TargetCandidate;
 import com.orbit.server.domain.campaign.domain.TargetingRule;
@@ -22,7 +22,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,8 +35,7 @@ class TargetCandidateCacheTest {
     private static final List<TargetCandidate> BEFORE = List.of(candidateOf(1L));
     private static final List<TargetCandidate> AFTER = List.of(candidateOf(2L));
 
-    private final AtomicLong nanos = new AtomicLong();
-    private final Ticker ticker = nanos::get;
+    private final FakeTicker ticker = new FakeTicker();
     private final AtomicInteger loads = new AtomicInteger();
     // 별도 스레드에서 도는 갱신을 테스트가 정한 순간에 돌린다
     private final Queue<Runnable> refreshes = new ArrayDeque<>();
@@ -50,7 +48,7 @@ class TargetCandidateCacheTest {
         loadsInOrder(BEFORE);
 
         cache.get(MODEL);
-        advance(TTL.minusNanos(1));
+        ticker.advance(TTL.minusNanos(1));
 
         assertThat(cache.get(MODEL)).isEqualTo(BEFORE);
         assertThat(loads).hasValue(1);
@@ -61,7 +59,7 @@ class TargetCandidateCacheTest {
     void servesPreviousValueWhileReloadingAfterTtl() {
         loadsInOrder(BEFORE, AFTER);
         cache.get(MODEL);
-        advance(TTL.plusNanos(1));
+        ticker.advance(TTL.plusNanos(1));
 
         assertThat(cache.get(MODEL)).isEqualTo(BEFORE);
         runRefreshes();
@@ -81,15 +79,15 @@ class TargetCandidateCacheTest {
         });
         cache.get(MODEL);
 
-        advance(TTL.plusNanos(1));
+        ticker.advance(TTL.plusNanos(1));
         assertThat(cache.get(MODEL)).isEqualTo(BEFORE);
         runRefreshes();
         // 처음 읽은 뒤 상한 1ns 전
-        advance(MAX_AGE.minus(TTL).minusNanos(2));
+        ticker.advance(MAX_AGE.minus(TTL).minusNanos(2));
         assertThat(cache.get(MODEL)).isEqualTo(BEFORE);
         runRefreshes();
 
-        advance(Duration.ofNanos(1));
+        ticker.advance(Duration.ofNanos(1));
         assertThatThrownBy(() -> cache.get(MODEL)).isInstanceOf(IllegalStateException.class);
     }
 
@@ -179,10 +177,6 @@ class TargetCandidateCacheTest {
             loads.incrementAndGet();
             return remaining.remove();
         });
-    }
-
-    private void advance(Duration duration) {
-        nanos.addAndGet(duration.toNanos());
     }
 
     private static TargetCandidate candidateOf(Long campaignId) {
