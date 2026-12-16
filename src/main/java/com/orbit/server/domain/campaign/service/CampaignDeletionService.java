@@ -1,12 +1,14 @@
 package com.orbit.server.domain.campaign.service;
 
 import com.orbit.server.domain.campaign.domain.Campaign;
+import com.orbit.server.domain.campaign.domain.event.CampaignDeletionAccepted;
 import com.orbit.server.domain.campaign.exception.CampaignErrorCode;
 import com.orbit.server.domain.campaign.repository.CampaignRepository;
 import com.orbit.server.global.error.BusinessException;
 import com.orbit.server.global.logging.LogKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CampaignDeletionService {
 
     private final CampaignRepository campaignRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 캠페인과 딸린 데이터를 함께 삭제한다.
@@ -44,6 +47,8 @@ public class CampaignDeletionService {
         if (!campaign.isDeletable()) {
             throw new BusinessException(CampaignErrorCode.CAMPAIGN_IN_PROGRESS);
         }
+        // 지운 뒤에는 결과가 CASCADE 로 사라져 셀 수 없으므로, 받는 쪽이 지우기 전 같은 트랜잭션에서 세도록 먼저 알린다
+        eventPublisher.publishEvent(new CampaignDeletionAccepted(campaignId));
         campaignRepository.delete(campaign);
         // 캠페인 집계와 차량 이력이 소급해서 사라지므로 원인을 찾을 수 있게 남긴다
         log.atInfo()

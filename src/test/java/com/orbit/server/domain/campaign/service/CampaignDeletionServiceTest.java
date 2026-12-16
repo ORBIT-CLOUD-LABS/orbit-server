@@ -26,10 +26,13 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class CampaignDeletionServiceTest {
 
     private static final Instant START_AT = Instant.parse("2026-10-01T00:00:00Z");
@@ -106,6 +110,20 @@ class CampaignDeletionServiceTest {
         assertThat(DEPENDENT_TABLES)
                 .allSatisfy(
                         table -> assertThat(countRows(table, otherCampaignId)).isPositive());
+    }
+
+    @Test
+    @DisplayName("#274: 삭제 로그로 함께 지워지는 결과 수와 결과를 보고하지 않은 진행 중 차량 수를 남긴다")
+    void logsResultCountsBeforeDeleting(CapturedOutput output) {
+        // given
+        Long campaignId = persistCampaignWithData(persistArtifact(), "vehicle-001");
+
+        // when
+        service.delete(campaignId);
+
+        // then
+        assertThat(output.getOut())
+                .contains("캠페인과 함께 결과를 지웁니다: campaignId=" + campaignId + ", 성공=1, 실패=0, 결과 미보고 진행 중 차량=0");
     }
 
     @ParameterizedTest
