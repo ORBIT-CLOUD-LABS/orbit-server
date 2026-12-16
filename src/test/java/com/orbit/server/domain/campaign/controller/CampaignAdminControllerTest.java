@@ -20,6 +20,7 @@ import com.orbit.server.domain.artifact.exception.ArtifactErrorCode;
 import com.orbit.server.domain.campaign.domain.CampaignName;
 import com.orbit.server.domain.campaign.domain.CampaignPeriod;
 import com.orbit.server.domain.campaign.domain.CampaignStatus;
+import com.orbit.server.domain.campaign.domain.CampaignTarget;
 import com.orbit.server.domain.campaign.domain.TargetRelease;
 import com.orbit.server.domain.campaign.domain.VersionRange;
 import com.orbit.server.domain.campaign.domain.rollout.AutoHaltCondition;
@@ -41,6 +42,7 @@ import com.orbit.server.domain.campaign.service.CampaignDetailService;
 import com.orbit.server.domain.campaign.service.CampaignListService;
 import com.orbit.server.domain.campaign.service.CampaignRegistrationService;
 import com.orbit.server.domain.campaign.service.CampaignStatusChangeService;
+import com.orbit.server.domain.campaign.service.RolloutAudienceCounter;
 import com.orbit.server.domain.campaign.service.RolloutPolicyChangeService;
 import com.orbit.server.domain.campaign.service.RolloutPromotionService;
 import com.orbit.server.global.error.BusinessException;
@@ -56,6 +58,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
@@ -81,6 +84,7 @@ class CampaignAdminControllerTest {
     private RolloutPromotionService rolloutPromotionService;
     private RolloutPolicyChangeService rolloutPolicyChangeService;
     private CampaignDeletionService campaignDeletionService;
+    private RolloutAudienceCounter rolloutAudienceCounter;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -92,6 +96,7 @@ class CampaignAdminControllerTest {
         rolloutPromotionService = mock(RolloutPromotionService.class);
         rolloutPolicyChangeService = mock(RolloutPolicyChangeService.class);
         campaignDeletionService = mock(CampaignDeletionService.class);
+        rolloutAudienceCounter = mock(RolloutAudienceCounter.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new CampaignAdminController(
                         campaignRegistrationService,
                         campaignListService,
@@ -99,7 +104,8 @@ class CampaignAdminControllerTest {
                         campaignStatusChangeService,
                         rolloutPromotionService,
                         rolloutPolicyChangeService,
-                        campaignDeletionService))
+                        campaignDeletionService,
+                        rolloutAudienceCounter))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -266,6 +272,62 @@ class CampaignAdminControllerTest {
                         .value(95))
                 .andExpect(jsonPath("$.data.autoPromotion.minReportCount.max").doesNotExist())
                 .andExpect(jsonPath("$.data.autoHalt.maxFailureRate.max").value(99));
+    }
+
+    @Test
+    @DisplayName("#277: 대상 차량 수 조회는 차종과 대상 조건으로 센 수를 200 으로 응답한다")
+    void respondsTargetVehicleCount() throws Exception {
+        CampaignTarget target =
+                new CampaignTarget("model-a", Set.of("hw-1", "hw-2"), Set.of("KR"), Set.of("factory-1"));
+        given(rolloutAudienceCounter.countTargets(target)).willReturn(3L);
+
+        mockMvc.perform(get(URL + "/target-vehicle-count")
+                        .param("model", "model-a")
+                        .param("hwVersions", "hw-1", "hw-2")
+                        .param("regions", "KR")
+                        .param("factories", "factory-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(SuccessCode.OK.getCode()))
+                .andExpect(jsonPath("$.data.vehicleCount").value(3));
+    }
+
+    @Test
+    @DisplayName("#277: 대상 차량 수 조회는 대상 조건이 없으면 차종 전체를 센다")
+    void countsAllTargetVehiclesOfModel() throws Exception {
+        mockMvc.perform(get(URL + "/target-vehicle-count").param("model", "model-z"))
+                .andExpect(status().isOk());
+
+        verify(rolloutAudienceCounter).countTargets(new CampaignTarget("model-z", Set.of(), Set.of(), Set.of()));
+    }
+
+    @Test
+    @DisplayName("#277: 대상 차량 수 조회는 등록 요청처럼 쉼표·공백이 든 값을 나누거나 자르지 않는다")
+    void keepsConditionValuesAsSent() throws Exception {
+        mockMvc.perform(get(URL + "/target-vehicle-count")
+                        .param("model", "model-a")
+                        .param("regions", "Seoul,KR")
+                        .param("factories", " ulsan"))
+                .andExpect(status().isOk());
+
+        verify(rolloutAudienceCounter)
+                .countTargets(new CampaignTarget("model-a", Set.of(), Set.of("Seoul,KR"), Set.of(" ulsan")));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    @DisplayName("#277: 대상 차량 수 조회는 차종이 없거나 비어 있으면 400 INVALID_INPUT 이고 세지 않는다")
+    void rejectsBlankModelOfTargetVehicleCount(String model) throws Exception {
+        MockHttpServletRequestBuilder request = get(URL + "/target-vehicle-count");
+        if (model != null) {
+            request.param("model", model);
+        }
+
+        mockMvc.perform(request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.getCode()));
+
+        verify(rolloutAudienceCounter, never()).countTargets(any());
     }
 
     @Test
