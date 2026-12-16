@@ -39,6 +39,11 @@ public class CampaignCondition {
         this.period = Objects.requireNonNull(period, "period");
     }
 
+    // 대상 컬렉션을 지금 읽어 엔티티와 끊긴 복사본을 만든다. 트랜잭션 밖에서 판정해도 지연 로딩하지 않게 한다 (#273)
+    CampaignCondition copy() {
+        return new CampaignCondition(target.copy(), getCurrentVersionRange(), period);
+    }
+
     /**
      * 적용 기간을 뺀 대상 조건(대상 차량·현재 버전 범위)이 같은지 판정한다. 현재 버전 범위는 표기가 아니라 비교 규칙으로
      * 비교한다. (CAMPAIGN-POL-001)

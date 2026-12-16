@@ -367,8 +367,9 @@ class CampaignTargetingServiceTest {
         assertThat(queries).isEqualTo(5);
     }
 
+    // 차종의 후보를 판정 전에 한꺼번에 읽어 두므로, 차량이 어느 캠페인의 대상도 아니어도 쿼리 수는 같다 (#273)
     @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠지면 나머지 대상 컬렉션과 Artifact 는 읽지 않는다")
+    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 HW 조건에서 빠져도 캠페인 수만큼 쿼리가 늘지 않는다")
     void doesNotQueryPerCampaignWhenNoneMatches() {
         registerActiveCampaigns();
         TargetVehicleCommand otherHw = commandOf(VEHICLE_ID, "hw-9", "KR", "factory-1", "1.0.0");
@@ -376,19 +377,7 @@ class CampaignTargetingServiceTest {
         long queries = countQueries(
                 () -> assertThat(service.findTargetCampaignId(otherHw, NOW)).isEmpty());
 
-        // 캠페인 조회 1 + HW 버전 일괄 조회 1
-        assertThat(queries).isEqualTo(2);
-    }
-
-    @Test
-    @DisplayName("체크인 대상 판정: 활성 캠페인이 모두 적용 기간 밖이면 대상 컬렉션을 읽지 않는다")
-    void skipsTargetCollectionsOutsidePeriod() {
-        registerActiveCampaigns();
-
-        long queries = countQueries(() -> assertThat(service.findTargetCampaignId(VEHICLE, START.minusMillis(1)))
-                .isEmpty());
-
-        assertThat(queries).isEqualTo(1);
+        assertThat(queries).isEqualTo(5);
     }
 
     @Test

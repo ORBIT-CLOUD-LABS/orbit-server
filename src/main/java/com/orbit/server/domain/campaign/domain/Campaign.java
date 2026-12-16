@@ -12,6 +12,7 @@ import com.orbit.server.domain.campaign.domain.rollout.RolloutStages;
 import com.orbit.server.domain.campaign.domain.rollout.StageResults;
 import com.orbit.server.domain.campaign.domain.rollout.selection.RolloutBucket;
 import com.orbit.server.domain.campaign.domain.rollout.selection.StageAudience;
+import com.orbit.server.domain.campaign.domain.rollout.selection.StageGate;
 import com.orbit.server.global.error.InvalidValueException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -124,37 +125,20 @@ public class Campaign {
     }
 
     /**
-     * 차량이 이 캠페인의 대상 조건과 적용 기간을 모두 만족하는지 판정한다. (VEHICLE-POL-001)
+     * 차량이 이 캠페인의 대상인지 가르는 규칙을 만든다. 대상 조건·적용 기간과 카나리 현재 단계를 담는다. (VEHICLE-POL-001, #190)
      *
-     * <p>활성 여부는 호출하는 쪽이 활성 캠페인만 골라 판정한다. 현재 버전이 이미 목표 버전인지는 목표 버전이 Artifact 에 있으므로
-     * 여기서 보지 않고, 대상 캠페인을 고르는 쪽에서 거른다.
+     * <p>활성 여부는 호출하는 쪽이 본다. 현재 버전이 이미 목표 버전인지는 목표 버전이 Artifact 에 있으므로 대상 캠페인을 고르는 쪽에서
+     * 거른다.
      *
-     * @param vehicle 판정할 차량
-     * @param now 판정 시각
-     * @return 대상 조건과 적용 기간을 모두 만족하면 true
+     * <p>카나리 단계에서 같은 차량은 단계가 바뀌어도 포함 여부가 흔들리지 않고, 한 번 포함되면 이후 단계에서도 포함된다. 다만 우선 선정
+     * 방식에서 재등록으로 지역·생산 공장이 바뀌어 우선 그룹을 벗어난 차량은 나머지 차량의 경계로 다시 판정한다. 체크인 경로에 차량별 포함
+     * 이력을 두지 않기 때문이다. (#161)
+     *
+     * @return 지연 로딩 컬렉션을 모두 읽어 복사한 규칙. 트랜잭션 안에서 부른다
      */
-    public boolean targets(TargetVehicle vehicle, Instant now) {
-        return condition.matches(vehicle, now);
-    }
-
-    /**
-     * 차량이 카나리 현재 단계에 포함되는지 판정한다. 대상 조건은 {@link #targets} 로 따로 본다. (#190)
-     *
-     * <p>같은 차량은 단계가 바뀌어도 포함 여부가 흔들리지 않고, 한 번 포함되면 이후 단계에서도 포함된다. 다만 우선 선정 방식에서 재등록으로
-     * 지역·생산 공장이 바뀌어 우선 그룹을 벗어난 차량은 나머지 차량의 경계로 다시 판정한다. 체크인 경로에 차량별 포함 이력을 두지 않기
-     * 때문이다. (#161)
-     *
-     * @param externalId 차량이 보낸 식별자. 포함 순서를 정하는 해시에 쓴다
-     * @param vehicle 판정할 차량. 우선 선정 방식이면 지역·생산 공장으로 우선 그룹을 가린다
-     * @return 현재 단계에 포함되거나 카나리 정책이 없는 캠페인이면 true
-     */
-    public boolean includesAtCurrentStage(String externalId, TargetVehicle vehicle) {
-        return getRollout()
-                .map(rollout -> rollout.includes(
-                        rolloutBucketOf(externalId),
-                        vehicle.attributes().region(),
-                        vehicle.attributes().factory()))
-                .orElse(true);
+    public TargetingRule targetingRule() {
+        StageGate stageGate = getRollout().map(CampaignRollout::stageGate).orElseGet(StageGate::all);
+        return new TargetingRule(id, condition.copy(), stageGate);
     }
 
     /**
