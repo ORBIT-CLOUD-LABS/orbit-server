@@ -2,6 +2,7 @@ package com.orbit.server.global.error;
 
 import com.orbit.server.global.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.TransactionException;
 import org.springframework.core.NestedExceptionUtils;
@@ -9,6 +10,7 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -38,6 +40,10 @@ public class GlobalExceptionHandler {
     // 출처: Hibernate 7.4 JdbcCoordinatorImpl.determineRemainingTransactionTimeOutPeriod. 문장이 바뀌면
     // HibernateTransactionTimeoutTest 가 실패한다
     private static final String HIBERNATE_TRANSACTION_TIMEOUT = "Transaction timeout expired";
+
+    // 과부하로 503 을 받은 클라이언트가 바로 다시 보내 대기열을 더 밀지 않도록 알려 주는 대기 시간(#273).
+    // 커넥션 풀 고갈은 단계 시작 같은 순간적인 몰림이라 짧게 두되, 바로 재시도하지 않을 만큼은 띄운다
+    private static final Duration OVERLOAD_RETRY_AFTER = Duration.ofSeconds(5);
 
     private static final DisconnectedClientHelper DISCONNECTED_CLIENT_HELPER =
             new DisconnectedClientHelper("com.orbit.server.global.error.DisconnectedClient");
@@ -126,7 +132,9 @@ public class GlobalExceptionHandler {
                 "DB 를 쓸 수 없어 요청을 처리하지 못했습니다: exception={}, cause={}",
                 e.getClass().getSimpleName(),
                 NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName());
-        return respond(CommonErrorCode.SERVICE_UNAVAILABLE);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(OVERLOAD_RETRY_AFTER.toSeconds()));
+        return respond(CommonErrorCode.SERVICE_UNAVAILABLE, headers);
     }
 
     // Hibernate 는 SQL 을 준비할 때 남은 트랜잭션 시간이 없으면 전용 하위 타입 없이 TransactionException 을 던져, 시간 초과는 문장으로만 구분된다.
@@ -163,7 +171,12 @@ public class GlobalExceptionHandler {
     // 요청이 text/event-stream 처럼 JSON 이 아닌 형식만 받는 API 여도 오류 본문을 비우지 않도록 형식을 정해 둔다.
     // 정하지 않으면 핸들러의 produces 로 협상해 JSON 을 쓸 수 없어 본문 없이 상태 코드만 나간다
     private ResponseEntity<ApiResponse<Void>> respond(ErrorCode errorCode) {
+        return respond(errorCode, new HttpHeaders());
+    }
+
+    private ResponseEntity<ApiResponse<Void>> respond(ErrorCode errorCode, HttpHeaders headers) {
         return ResponseEntity.status(errorCode.getStatus())
+                .headers(headers)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.failure(errorCode));
     }
